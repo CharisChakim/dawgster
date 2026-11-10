@@ -1,0 +1,132 @@
+//! Satu file SQLite (WAL) untuk semua data. Panggilan pendek dan sinkron di balik satu Mutex: pada skala
+//! homelab itu lebih murah daripada pool koneksi atau thread penulis tersendiri.
+
+use std::{
+    path::Path,
+    sync::{Mutex, MutexGuard},
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+use rusqlite::{Connection, OptionalExtension, Result, params};
+use serde::Serialize;
+
+pub struct Db(Mutex<Connection>);
+
+#[derive(Debug, Serialize, PartialEq)]
+pub struct Message {
+    pub role: String,
+    pub content: String,
+    pub created_at: i64,
+}
+
+const SCHEMA_V1: &str = "
+    CREATE TABLE conversations(
+        id INTEGER PRIMARY KEY,
+        agent_id TEXT NOT NULL,
+        created_at INTEGER NOT NULL
+    );
+    CREATE INDEX conversations_agent ON conversations(agent_id, id);
+    CREATE TABLE messages(
+        id INTEGER PRIMARY KEY,
+        conversation_id INTEGER NOT NULL REFERENCES conversations(id),
+        role TEXT NOT NULL,
+        content TEXT NOT NULL,
+        created_at INTEGER NOT NULL
+    );
+    CREATE INDEX messages_conversation ON messages(conversation_id, id);
+";
+
+impl Db {
+    pub fn open(path: &Path) -> Result<Db> {
+        let conn = Connection::open(path)?;
+        conn.pragma_update(None, "journal_mode", "WAL")?;
+        conn.pragma_update(None, "synchronous", "NORMAL")?;
+        Db::prepare(conn)
+    }
+
+    pub fn open_in_memory() -> Result<Db> {
+        Db::prepare(Connection::open_in_memory()?)
+    }
+
+    fn prepare(conn: Connection) -> Result<Db> {
+        conn.pragma_update(None, "foreign_keys", "ON")?;
+        let version: i64 = conn.pragma_query_value(None, "user_version", |row| row.get(0))?;
+        if version < 1 {
+            conn.execute_batch(&format!("BEGIN; {SCHEMA_V1} PRAGMA user_version = 1; COMMIT;"))?;
+        }
+        Ok(Db(Mutex::new(conn)))
+    }
+
+    fn conn(&self) -> MutexGuard<'_, Connection> {
+        // Mutex yang teracuni hanya berarti thread lain panic; koneksinya sendiri masih sah dipakai.
+        self.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    /// Percakapan terbaru agen ini, kalau sudah ada.
+    pub fn find_conversation(&self, agent_id: &str) -> Result<Option<i64>> {
+        self.conn()
+            .query_row(
+                "SELECT id FROM conversations WHERE agent_id = ?1 ORDER BY id DESC LIMIT 1",
+                [agent_id],
+                |row| row.get(0),
+            )
+            .optional()
+    }
+
+    /// Percakapan terbaru agen ini; dibuat bila belum ada.
+    pub fn conversation_for(&self, agent_id: &str) -> Result<i64> {
+        if let Some(id) = self.find_conversation(agent_id)? {
+            return Ok(id);
+        }
+        let conn = self.conn();
+        conn.execute("INSERT INTO conversations(agent_id, created_at) VALUES (?1, ?2)", params![agent_id, now()])?;
+        Ok(conn.last_insert_rowid())
+    }
+
+    pub fn add_message(&self, conversation_id: i64, role: &str, content: &str) -> Result<()> {
+        self.conn().execute(
+            "INSERT INTO messages(conversation_id, role, content, created_at) VALUES (?1, ?2, ?3, ?4)",
+            params![conversation_id, role, content, now()],
+        )?;
+        Ok(())
+    }
+
+    /// `limit` pesan terakhir, dari yang paling lama.
+    pub fn history(&self, conversation_id: i64, limit: usize) -> Result<Vec<Message>> {
+        let conn = self.conn();
+        let mut statement = conn.prepare(
+            "SELECT role, content, created_at FROM (
+                 SELECT id, role, content, created_at FROM messages
+                 WHERE conversation_id = ?1 ORDER BY id DESC LIMIT ?2
+             ) ORDER BY id ASC",
+        )?;
+        let rows = statement.query_map(params![conversation_id, limit as i64], |row| {
+            Ok(Message { role: row.get(0)?, content: row.get(1)?, created_at: row.get(2)? })
+        })?;
+        rows.collect()
+    }
+}
+
+fn now() -> i64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn history_keeps_the_last_messages_in_order() {
+        let db = Db::open_in_memory().unwrap();
+        assert_eq!(db.find_conversation("a").unwrap(), None);
+        let id = db.conversation_for("a").unwrap();
+        assert_eq!(db.conversation_for("a").unwrap(), id);
+        assert_ne!(db.conversation_for("b").unwrap(), id);
+
+        for text in ["satu", "dua", "tiga"] {
+            db.add_message(id, "user", text).unwrap();
+        }
+        let last: Vec<String> = db.history(id, 2).unwrap().into_iter().map(|m| m.content).collect();
+        assert_eq!(last, ["dua", "tiga"]);
+    }
+}

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dawgster</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="side">
+      <header class="brand">
+        <span class="logo" id="logo"></span>
+        <h1>Dawgster</h1>
+      </header>
+      <nav class="agents" id="agents" aria-label="Agen"></nav>
+    </aside>
+    <main class="chat">
+      <header class="chat-head" id="chat-head"></header>
+      <section class="log" id="log" aria-live="polite"></section>
+      <form class="composer" id="composer">
+        <textarea id="text" rows="1" placeholder="Tulis pesan…" aria-label="Pesan" disabled></textarea>
+        <button type="submit" id="send" disabled>Kirim</button>
+      </form>
+    </main>
+  </div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

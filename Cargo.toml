@@ -1,0 +1,22 @@
+[package]
+name = "dawgster"
+version = "0.0.1"
+edition = "2024"
+publish = false
+description = "Daemon multi-agen AI yang ringan untuk homelab"
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "json"] }
+rusqlite = { version = "0.41", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt", "macros", "net", "time", "signal", "sync"] }
+tokio-stream = "0.1"
+toml = "1"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
