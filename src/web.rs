@@ -1,11 +1,6 @@
 //! Permukaan HTTP: dashboard statis yang ditanam di binary, dan API yang dipakainya.
 
-use std::{
-    collections::HashSet,
-    convert::Infallible,
-    sync::{Arc, Mutex, MutexGuard},
-    time::Instant,
-};
+use std::{convert::Infallible, sync::Arc, time::Instant};
 
 use axum::{
     Json, Router,
@@ -24,54 +19,13 @@ use tokio::sync::mpsc;
 use tokio_stream::wrappers::UnboundedReceiverStream;
 
 use crate::{
-    auth::{self, Auth, LoginError},
-    config::Config,
-    db::Db,
-    llm::{self, ChatMessage},
+    agent::{self, Source, TurnEvent},
+    app::App,
+    auth::{self, LoginError},
 };
 
-/// Berapa pesan terakhir yang dikirim ke model tiap giliran.
-const HISTORY_LIMIT: usize = 40;
 /// Berapa pesan terakhir yang ditampilkan dashboard.
 const DISPLAY_LIMIT: usize = 200;
-
-pub struct App {
-    pub config: Config,
-    pub db: Db,
-    pub http: reqwest::Client,
-    pub auth: Auth,
-    busy: Mutex<HashSet<String>>,
-}
-
-impl App {
-    pub fn new(config: Config, db: Db, http: reqwest::Client) -> Arc<App> {
-        Arc::new(App { config, db, http, auth: Auth::default(), busy: Mutex::new(HashSet::new()) })
-    }
-
-    fn busy(&self) -> MutexGuard<'_, HashSet<String>> {
-        self.busy.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
-    }
-}
-
-/// Menandai agen sedang menjawab. Dua giliran bersamaan untuk satu agen akan saling menyelip di
-/// riwayatnya, jadi giliran kedua ditolak; tanda dilepas saat nilai ini dibuang, juga bila gilirannya gagal.
-struct Turn {
-    app: Arc<App>,
-    agent_id: String,
-}
-
-impl Turn {
-    fn begin(app: &Arc<App>, agent_id: &str) -> Option<Turn> {
-        app.busy().insert(agent_id.to_string()).then(|| Turn { app: app.clone(), agent_id: agent_id.to_string() })
-    }
-}
-
-impl Drop for Turn {
-    fn drop(&mut self) {
-        self.app.busy().remove(&self.agent_id);
-    }
-}
-
 struct ApiError(StatusCode, String);
 
 impl IntoResponse for ApiError {
@@ -89,6 +43,10 @@ fn unknown_agent(id: &str) -> ApiError {
     ApiError(StatusCode::NOT_FOUND, format!("agen \"{id}\" tidak ada"))
 }
 
+fn agent_index(app: &App, id: &str) -> Result<usize, ApiError> {
+    app.config.agents.iter().position(|agent| agent.id == id).ok_or_else(|| unknown_agent(id))
+}
+
 pub fn router(app: Arc<App>) -> Router {
     // Semua yang menyentuh data ada di sini, di belakang penjaga sesi. Rute baru yang memegang data
     // ditambahkan ke `private`, bukan ke router luar.
@@ -96,6 +54,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/agents", get(agents))
         .route("/api/agents/{id}/messages", get(messages))
         .route("/api/agents/{id}/chat", post(chat))
+        .route("/api/approvals/{id}", post(approve))
         .route_layer(middleware::from_fn_with_state(app.clone(), require_session));
 
     Router::new()
@@ -167,9 +126,7 @@ async fn agents(State(app): State<Arc<App>>) -> Json<Vec<Value>> {
 }
 
 async fn messages(State(app): State<Arc<App>>, Path(id): Path<String>) -> Result<Response, ApiError> {
-    if !app.config.agents.iter().any(|a| a.id == id) {
-        return Err(unknown_agent(&id));
-    }
+    agent_index(&app, &id)?;
     let history = match app.db.find_conversation(&id).map_err(db_error)? {
         Some(conversation) => app.db.history(conversation, DISPLAY_LIMIT).map_err(db_error)?,
         None => Vec::new(),
@@ -191,52 +148,37 @@ async fn chat(
     Path(id): Path<String>,
     Json(request): Json<ChatRequest>,
 ) -> Result<Response, ApiError> {
-    let agent_index = app.config.agents.iter().position(|a| a.id == id).ok_or_else(|| unknown_agent(&id))?;
-    let agent = &app.config.agents[agent_index];
-    // config::parse sudah menjamin provider tiap agen ada.
-    let provider_index = app.config.providers.iter().position(|p| p.name == agent.provider).ok_or_else(|| {
-        ApiError(StatusCode::INTERNAL_SERVER_ERROR, format!("provider \"{}\" tidak ada", agent.provider))
-    })?;
-
-    let text = request.text.trim();
+    let index = agent_index(&app, &id)?;
+    let text = request.text.trim().to_string();
     if text.is_empty() {
         return Err(ApiError(StatusCode::BAD_REQUEST, "pesan kosong".into()));
     }
-    let turn = Turn::begin(&app, &id)
-        .ok_or_else(|| ApiError(StatusCode::CONFLICT, format!("{} masih menjawab pesan sebelumnya", agent.name)))?;
-
+    // Kunci diambil sebelum apa pun disimpan, supaya pesan yang ditolak tidak masuk riwayat.
+    let turn = app.turns[index].clone().try_lock_owned().map_err(|_| {
+        ApiError(StatusCode::CONFLICT, format!("{} masih menjawab pesan sebelumnya", app.config.agents[index].name))
+    })?;
     let conversation = app.db.conversation_for(&id).map_err(db_error)?;
-    app.db.add_message(conversation, "user", text).map_err(db_error)?;
-    let history = app.db.history(conversation, HISTORY_LIMIT).map_err(db_error)?;
-
-    let mut prompt = Vec::with_capacity(history.len() + 1);
-    if !agent.system.is_empty() {
-        prompt.push(ChatMessage { role: "system".into(), content: agent.system.clone() });
-    }
-    prompt.extend(history.into_iter().map(|m| ChatMessage { role: m.role, content: m.content }));
 
     let (sender, receiver) = mpsc::unbounded_channel();
     let task_app = app.clone();
     tokio::spawn(async move {
         let _turn = turn;
         let app = task_app;
-        let agent = &app.config.agents[agent_index];
-        let provider = &app.config.providers[provider_index];
-        // Kirim yang gagal berarti browser sudah pergi; jawabannya tetap diselesaikan dan disimpan.
-        let answer = llm::stream_chat(&app.http, provider, &agent.model, &prompt, |delta| {
-            let _ = sender.send(event("delta", json!({ "text": delta })));
-        })
-        .await;
-        let last = match answer {
-            Ok(answer) => match app.db.add_message(conversation, "assistant", &answer) {
-                Ok(()) => event("done", json!({})),
-                Err(error) => {
-                    eprintln!("db: {error}");
-                    event("error", json!({ "message": "jawaban tidak tersimpan" }))
+        // Kirim yang gagal berarti browser sudah pergi; gilirannya tetap diselesaikan dan disimpan.
+        let events = sender.clone();
+        let forward = move |turn_event: TurnEvent| {
+            let _ = events.send(match turn_event {
+                TurnEvent::Delta(text) => event("delta", json!({ "text": text })),
+                TurnEvent::Tool { name, state } => event("tool", json!({ "name": name, "state": state })),
+                TurnEvent::Approval { id, tool, arguments } => {
+                    event("approval", json!({ "id": id, "tool": tool, "arguments": arguments }))
                 }
-            },
+            });
+        };
+        let last = match agent::run_turn(&app, index, conversation, &text, Source::Dashboard, forward).await {
+            Ok(_) => event("done", json!({})),
             Err(message) => {
-                eprintln!("chat {}: {message}", agent.id);
+                eprintln!("chat {}: {message}", app.config.agents[index].id);
                 event("error", json!({ "message": message }))
             }
         };
@@ -244,4 +186,18 @@ async fn chat(
     });
 
     Ok(Sse::new(UnboundedReceiverStream::new(receiver)).keep_alive(KeepAlive::default()).into_response())
+}
+
+#[derive(Deserialize)]
+struct ApprovalRequest {
+    allow: bool,
+}
+
+/// Jawaban pemilik atas permintaan izin menjalankan tool.
+async fn approve(State(app): State<Arc<App>>, Path(id): Path<u64>, Json(request): Json<ApprovalRequest>) -> Result<StatusCode, ApiError> {
+    if app.approvals.answer(id, request.allow) {
+        Ok(StatusCode::NO_CONTENT)
+    } else {
+        Err(ApiError(StatusCode::NOT_FOUND, "permintaan izin itu sudah tidak menunggu".into()))
+    }
 }

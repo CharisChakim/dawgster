@@ -1,9 +1,14 @@
-use std::{path::PathBuf, process::ExitCode, time::Duration};
+use std::{
+    path::PathBuf,
+    process::ExitCode,
+    time::{Duration, Instant},
+};
 
 use dawgster::{
     config::{self, Config},
+    app::App,
     db::Db,
-    web::{self, App},
+    web,
 };
 
 const USAGE: &str = "dawgster [--config <file>] | --version";
@@ -50,7 +55,18 @@ async fn run() -> Result<(), String> {
     let listener = tokio::net::TcpListener::bind(bind).await.map_err(|e| format!("{bind} tidak bisa dipakai: {e}"))?;
     eprintln!("dawgster {} di http://{bind}, {agent_count} agen", env!("CARGO_PKG_VERSION"));
 
-    axum::serve(listener, web::router(App::new(config, db, http)))
+    let app = App::new(config, db, http);
+    let reaper = app.clone();
+    tokio::spawn(async move {
+        // Proses server MCP yang menganggur dimatikan di sini; lihat src/mcp.rs.
+        let mut tick = tokio::time::interval(Duration::from_secs(30));
+        loop {
+            tick.tick().await;
+            reaper.mcp.reap_idle(Instant::now());
+        }
+    });
+
+    axum::serve(listener, web::router(app))
         .with_graceful_shutdown(shutdown())
         .await
         .map_err(|e| format!("server berhenti: {e}"))

@@ -9,6 +9,7 @@ use std::{
 
 use rusqlite::{Connection, OptionalExtension, Result, params};
 use serde::Serialize;
+use serde_json::Value;
 
 pub struct Db(Mutex<Connection>);
 
@@ -16,10 +17,14 @@ pub struct Db(Mutex<Connection>);
 pub struct Message {
     pub role: String,
     pub content: String,
+    /// Untuk jawaban agen: `tool_calls` yang dimintanya. Untuk hasil tool: `tool_call_id` dan `name`.
+    pub meta: Option<Value>,
     pub created_at: i64,
 }
 
-const SCHEMA_V1: &str = "
+/// Skema, satu entri per versi. Yang sudah terpasang tidak pernah diubah; perubahan ditambahkan di akhir.
+const MIGRATIONS: &[&str] = &[
+    "
     CREATE TABLE conversations(
         id INTEGER PRIMARY KEY,
         agent_id TEXT NOT NULL,
@@ -34,7 +39,9 @@ const SCHEMA_V1: &str = "
         created_at INTEGER NOT NULL
     );
     CREATE INDEX messages_conversation ON messages(conversation_id, id);
-";
+    ",
+    "ALTER TABLE messages ADD COLUMN meta TEXT;",
+];
 
 impl Db {
     pub fn open(path: &Path) -> Result<Db> {
@@ -51,8 +58,8 @@ impl Db {
     fn prepare(conn: Connection) -> Result<Db> {
         conn.pragma_update(None, "foreign_keys", "ON")?;
         let version: i64 = conn.pragma_query_value(None, "user_version", |row| row.get(0))?;
-        if version < 1 {
-            conn.execute_batch(&format!("BEGIN; {SCHEMA_V1} PRAGMA user_version = 1; COMMIT;"))?;
+        for (index, migration) in MIGRATIONS.iter().enumerate().skip(version as usize) {
+            conn.execute_batch(&format!("BEGIN; {migration} PRAGMA user_version = {}; COMMIT;", index + 1))?;
         }
         Ok(Db(Mutex::new(conn)))
     }
@@ -83,10 +90,10 @@ impl Db {
         Ok(conn.last_insert_rowid())
     }
 
-    pub fn add_message(&self, conversation_id: i64, role: &str, content: &str) -> Result<()> {
+    pub fn add_message(&self, conversation_id: i64, role: &str, content: &str, meta: Option<&Value>) -> Result<()> {
         self.conn().execute(
-            "INSERT INTO messages(conversation_id, role, content, created_at) VALUES (?1, ?2, ?3, ?4)",
-            params![conversation_id, role, content, now()],
+            "INSERT INTO messages(conversation_id, role, content, meta, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![conversation_id, role, content, meta.map(Value::to_string), now()],
         )?;
         Ok(())
     }
@@ -95,13 +102,15 @@ impl Db {
     pub fn history(&self, conversation_id: i64, limit: usize) -> Result<Vec<Message>> {
         let conn = self.conn();
         let mut statement = conn.prepare(
-            "SELECT role, content, created_at FROM (
-                 SELECT id, role, content, created_at FROM messages
+            "SELECT role, content, meta, created_at FROM (
+                 SELECT id, role, content, meta, created_at FROM messages
                  WHERE conversation_id = ?1 ORDER BY id DESC LIMIT ?2
              ) ORDER BY id ASC",
         )?;
         let rows = statement.query_map(params![conversation_id, limit as i64], |row| {
-            Ok(Message { role: row.get(0)?, content: row.get(1)?, created_at: row.get(2)? })
+            let meta: Option<String> = row.get(2)?;
+            let meta = meta.and_then(|text| serde_json::from_str(&text).ok());
+            Ok(Message { role: row.get(0)?, content: row.get(1)?, meta, created_at: row.get(3)? })
         })?;
         rows.collect()
     }
@@ -124,9 +133,27 @@ mod tests {
         assert_ne!(db.conversation_for("b").unwrap(), id);
 
         for text in ["satu", "dua", "tiga"] {
-            db.add_message(id, "user", text).unwrap();
+            db.add_message(id, "user", text, None).unwrap();
         }
         let last: Vec<String> = db.history(id, 2).unwrap().into_iter().map(|m| m.content).collect();
         assert_eq!(last, ["dua", "tiga"]);
+
+        let meta = serde_json::json!({ "tool_call_id": "a1" });
+        db.add_message(id, "tool", "hasil", Some(&meta)).unwrap();
+        assert_eq!(db.history(id, 1).unwrap()[0].meta, Some(meta));
+    }
+
+    #[test]
+    fn an_older_database_is_brought_up_to_date() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(&format!("{} PRAGMA user_version = 1;", MIGRATIONS[0])).unwrap();
+        conn.execute("INSERT INTO conversations(agent_id, created_at) VALUES ('a', 0)", []).unwrap();
+        conn.execute("INSERT INTO messages(conversation_id, role, content, created_at) VALUES (1, 'user', 'lama', 0)", []).unwrap();
+
+        let db = Db::prepare(conn).unwrap();
+        let version: i64 = db.conn().pragma_query_value(None, "user_version", |row| row.get(0)).unwrap();
+        assert_eq!(version as usize, MIGRATIONS.len());
+        let old = db.history(1, 10).unwrap();
+        assert_eq!((old[0].content.as_str(), &old[0].meta), ("lama", &None));
     }
 }

@@ -1,15 +1,25 @@
-//! Klien streaming untuk protokol OpenAI chat completions. Ditulis langsung di atas HTTP supaya tidak
-//! menarik SDK, dan supaya gateway mana pun yang berbicara protokol ini bisa dipakai.
+//! Klien streaming untuk protokol OpenAI chat completions, termasuk pemanggilan tool. Ditulis langsung
+//! di atas HTTP supaya tidak menarik SDK, dan supaya gateway mana pun yang berbicara protokol ini bisa dipakai.
 
-use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::config::Provider;
 
-#[derive(Debug, Clone, Serialize, PartialEq)]
-pub struct ChatMessage {
-    pub role: String,
-    pub content: String,
+/// Batas jumlah tool yang diminta model dalam satu jawaban; indeks di luar ini diabaikan.
+const MAX_TOOL_CALLS: usize = 16;
+
+#[derive(Debug, Default, Clone, PartialEq)]
+pub struct ToolCall {
+    pub id: String,
+    pub name: String,
+    /// Argumen sebagai teks JSON, persis seperti yang dikirim model.
+    pub arguments: String,
+}
+
+#[derive(Debug, Default, PartialEq)]
+pub struct Reply {
+    pub text: String,
+    pub tool_calls: Vec<ToolCall>,
 }
 
 /// Memotong aliran byte SSE menjadi isi baris `data:`. Potongan jaringan bisa membelah baris, bahkan
@@ -34,70 +44,105 @@ impl SseData {
     }
 }
 
-enum Chunk {
-    Text(String),
-    Error(String),
-    Other,
+/// Menyusun jawaban dari potongan-potongan aliran. Teks datang utuh per potongan; pemanggilan tool
+/// datang terpecah (nama dulu, lalu argumen sedikit demi sedikit) dan disatukan per indeksnya.
+#[derive(Default)]
+struct Accumulator {
+    reply: Reply,
 }
 
-fn read_chunk(payload: &str) -> Chunk {
-    let Ok(value) = serde_json::from_str::<Value>(payload) else {
-        return Chunk::Other;
-    };
-    if let Some(error) = value.get("error") {
-        let message = error.get("message").and_then(Value::as_str).map(str::to_string);
-        return Chunk::Error(message.unwrap_or_else(|| error.to_string()));
+impl Accumulator {
+    /// Potongan teks yang baru datang, bila ada.
+    fn feed(&mut self, payload: &str) -> Result<Option<String>, String> {
+        let Ok(value) = serde_json::from_str::<Value>(payload) else {
+            return Ok(None);
+        };
+        if let Some(error) = value.get("error") {
+            let message = error.get("message").and_then(Value::as_str).map(str::to_string);
+            return Err(message.unwrap_or_else(|| error.to_string()));
+        }
+        let Some(delta) = value.pointer("/choices/0/delta") else {
+            return Ok(None);
+        };
+        for call in delta.get("tool_calls").and_then(Value::as_array).into_iter().flatten() {
+            let index = call.get("index").and_then(Value::as_u64).unwrap_or(0) as usize;
+            if index >= MAX_TOOL_CALLS {
+                continue;
+            }
+            if self.reply.tool_calls.len() <= index {
+                self.reply.tool_calls.resize(index + 1, ToolCall::default());
+            }
+            let slot = &mut self.reply.tool_calls[index];
+            if let Some(id) = call.get("id").and_then(Value::as_str).filter(|id| !id.is_empty()) {
+                slot.id = id.to_string();
+            }
+            if let Some(name) = call.pointer("/function/name").and_then(Value::as_str) {
+                slot.name.push_str(name);
+            }
+            if let Some(arguments) = call.pointer("/function/arguments").and_then(Value::as_str) {
+                slot.arguments.push_str(arguments);
+            }
+        }
+        match delta.get("content").and_then(Value::as_str) {
+            Some(text) if !text.is_empty() => {
+                self.reply.text.push_str(text);
+                Ok(Some(text.to_string()))
+            }
+            _ => Ok(None),
+        }
     }
-    match value.pointer("/choices/0/delta/content").and_then(Value::as_str) {
-        Some(text) if !text.is_empty() => Chunk::Text(text.to_string()),
-        _ => Chunk::Other,
+
+    fn finish(mut self) -> Option<Reply> {
+        self.reply.tool_calls.retain(|call| !call.name.is_empty());
+        for (index, call) in self.reply.tool_calls.iter_mut().enumerate() {
+            // Hasil tool dicocokkan ke panggilannya lewat id, jadi id tidak boleh kosong.
+            if call.id.is_empty() {
+                call.id = format!("call_{index}");
+            }
+        }
+        (!self.reply.text.is_empty() || !self.reply.tool_calls.is_empty()).then_some(self.reply)
     }
 }
 
-/// Mengirim percakapan dan memanggil `on_delta` untuk tiap potongan teks. Mengembalikan jawaban utuh.
-pub async fn stream_chat(
+/// Mengirim percakapan (dalam bentuk kawat OpenAI) dan memanggil `on_delta` untuk tiap potongan teks.
+pub async fn complete(
     http: &reqwest::Client,
     provider: &Provider,
     model: &str,
-    messages: &[ChatMessage],
+    messages: &[Value],
+    tools: &[Value],
     mut on_delta: impl FnMut(&str),
-) -> Result<String, String> {
-    let mut request = http
-        .post(format!("{}/chat/completions", provider.base_url))
-        .json(&json!({ "model": model, "messages": messages, "stream": true }));
+) -> Result<Reply, String> {
+    let mut body = json!({ "model": model, "messages": messages, "stream": true });
+    if !tools.is_empty() {
+        body["tools"] = json!(tools);
+    }
+    let mut request = http.post(format!("{}/chat/completions", provider.base_url)).json(&body);
     if let Some(key) = &provider.api_key {
         request = request.bearer_auth(key.expose());
     }
 
-    let mut response = request.send().await.map_err(|e| format!("provider \"{}\" tidak terjangkau: {e}", provider.name))?;
+    let name = &provider.name;
+    let mut response = request.send().await.map_err(|e| format!("provider \"{name}\" tidak terjangkau: {e}"))?;
     let status = response.status();
     if !status.is_success() {
         let body: String = response.text().await.unwrap_or_default().chars().take(300).collect();
-        return Err(format!("provider \"{}\" menjawab {status}: {body}", provider.name));
+        return Err(format!("provider \"{name}\" menjawab {status}: {body}"));
     }
 
     let mut sse = SseData::default();
-    let mut answer = String::new();
+    let mut accumulator = Accumulator::default();
     'stream: while let Some(bytes) = response.chunk().await.map_err(|e| format!("aliran jawaban terputus: {e}"))? {
         for payload in sse.push(&bytes) {
             if payload == "[DONE]" {
                 break 'stream;
             }
-            match read_chunk(&payload) {
-                Chunk::Text(text) => {
-                    on_delta(&text);
-                    answer.push_str(&text);
-                }
-                Chunk::Error(message) => return Err(format!("provider \"{}\": {message}", provider.name)),
-                Chunk::Other => {}
+            if let Some(text) = accumulator.feed(&payload).map_err(|message| format!("provider \"{name}\": {message}"))? {
+                on_delta(&text);
             }
         }
     }
-
-    if answer.is_empty() {
-        return Err(format!("provider \"{}\" tidak mengirim teks jawaban", provider.name));
-    }
-    Ok(answer)
+    accumulator.finish().ok_or_else(|| format!("provider \"{name}\" tidak mengirim jawaban"))
 }
 
 #[cfg(test)]
@@ -121,10 +166,35 @@ mod tests {
     }
 
     #[test]
-    fn chunk_kinds() {
-        assert!(matches!(read_chunk(r#"{"choices":[{"delta":{"content":"hai"}}]}"#), Chunk::Text(t) if t == "hai"));
-        assert!(matches!(read_chunk(r#"{"choices":[{"delta":{"role":"assistant"}}]}"#), Chunk::Other));
-        assert!(matches!(read_chunk(r#"{"error":{"message":"kuota habis"}}"#), Chunk::Error(m) if m == "kuota habis"));
-        assert!(matches!(read_chunk("bukan json"), Chunk::Other));
+    fn text_and_errors_are_read_from_chunks() {
+        let mut accumulator = Accumulator::default();
+        assert_eq!(accumulator.feed(r#"{"choices":[{"delta":{"role":"assistant"}}]}"#), Ok(None));
+        assert_eq!(accumulator.feed(r#"{"choices":[{"delta":{"content":"hai"}}]}"#), Ok(Some("hai".into())));
+        assert_eq!(accumulator.feed("bukan json"), Ok(None));
+        assert_eq!(accumulator.feed(r#"{"error":{"message":"kuota habis"}}"#), Err("kuota habis".into()));
+        assert_eq!(accumulator.finish().unwrap().text, "hai");
+        assert_eq!(Accumulator::default().finish(), None);
+    }
+
+    #[test]
+    fn tool_calls_are_joined_by_index() {
+        let mut accumulator = Accumulator::default();
+        for payload in [
+            r#"{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"a1","function":{"name":"waktu__sekarang","arguments":""}}]}}]}"#,
+            r#"{"choices":[{"delta":{"tool_calls":[{"index":1,"function":{"name":"cuaca","arguments":"{}"}}]}}]}"#,
+            r#"{"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"{\"zona\":"}}]}}]}"#,
+            r#"{"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\"WIB\"}"}}]}}]}"#,
+            r#"{"choices":[{"delta":{"tool_calls":[{"index":99,"function":{"name":"terlalu_jauh"}}]}}]}"#,
+        ] {
+            assert_eq!(accumulator.feed(payload), Ok(None));
+        }
+        let calls = accumulator.finish().unwrap().tool_calls;
+        assert_eq!(
+            calls,
+            [
+                ToolCall { id: "a1".into(), name: "waktu__sekarang".into(), arguments: "{\"zona\":\"WIB\"}".into() },
+                ToolCall { id: "call_1".into(), name: "cuaca".into(), arguments: "{}".into() },
+            ]
+        );
     }
 }

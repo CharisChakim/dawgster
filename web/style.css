@@ -148,6 +148,33 @@ body {
 .bubble.assistant { align-self: flex-start; background: #fff; border: 2px solid var(--apricot-soft); border-bottom-left-radius: 6px; }
 .bubble.error { align-self: center; background: #fff; border: 2px solid var(--red); color: var(--red-deep); }
 
+.note { align-self: flex-start; color: var(--plum-soft); font-size: 0.85rem; padding: 0 6px; overflow-wrap: anywhere; }
+
+.approval {
+  align-self: stretch;
+  padding: 12px 14px;
+  border: 2px solid var(--pink);
+  border-radius: 18px;
+  background: #fff;
+}
+.approval p { margin: 0 0 8px; font-weight: 700; overflow-wrap: anywhere; }
+.approval pre {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  max-height: 180px;
+  overflow: auto;
+  border-radius: 10px;
+  background: var(--apricot-soft);
+  font-size: 0.85rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.approval-buttons { display: flex; gap: 8px; }
+.approval button { padding: 6px 18px; border: 0; border-radius: 999px; font: inherit; font-weight: 700; cursor: pointer; }
+.approval .allow { background: var(--green); color: #fff; }
+.approval .deny { background: var(--apricot-soft); color: var(--plum); }
+.approval button:disabled { opacity: 0.5; cursor: not-allowed; }
+
 .empty { margin: auto; text-align: center; color: var(--plum-soft); max-width: 36ch; }
 .empty code { background: var(--apricot-soft); padding: 1px 6px; border-radius: 6px; }
 

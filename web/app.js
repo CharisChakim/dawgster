@@ -44,6 +44,43 @@ function bubble(role, text) {
   return node;
 }
 
+function note(text) {
+  const node = el("div", "note", text);
+  log.append(node);
+  log.scrollTop = log.scrollHeight;
+  return node;
+}
+
+const TOOL_STATES = { start: "…", ok: "✓", error: "✗", denied: "tidak diizinkan" };
+
+/** Kartu izin: agen meminta menjalankan tool, pemilik yang memutuskan. */
+function askApproval({ id, tool, arguments: args }) {
+  const card = el("div", "approval");
+  const buttons = el("div", "approval-buttons");
+  const answer = async (allow) => {
+    for (const button of buttons.children) button.disabled = true;
+    try {
+      await request(`/api/approvals/${id}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ allow }),
+      });
+      card.remove();
+    } catch (error) {
+      if (!error.unauthorized) card.replaceChildren(el("p", "", error.message));
+    }
+  };
+  const allow = el("button", "allow", "Izinkan");
+  const deny = el("button", "deny", "Tolak");
+  allow.type = deny.type = "button";
+  allow.addEventListener("click", () => answer(true));
+  deny.addEventListener("click", () => answer(false));
+  buttons.append(allow, deny);
+  card.append(el("p", "", `${current.name} ingin menjalankan ${tool}`), el("pre", "", JSON.stringify(args, null, 2)), buttons);
+  log.append(card);
+  log.scrollTop = log.scrollHeight;
+}
+
 function showEmpty(text) {
   log.replaceChildren(el("p", "empty", text));
 }
@@ -82,7 +119,12 @@ async function open(agent) {
     const messages = await (await request(`/api/agents/${agent.id}/messages`)).json();
     if (agent !== current) return;
     if (messages.length === 0) showEmpty(`Belum ada percakapan dengan ${agent.name}. Sapa dulu.`);
-    for (const message of messages) bubble(message.role, message.content);
+    for (const message of messages) {
+      // Hasil tool tidak ditampilkan; yang tampil adalah tool apa yang dipanggil dan jawaban agen.
+      if (message.role === "tool") continue;
+      if (message.content) bubble(message.role, message.content);
+      for (const call of message.meta?.tool_calls ?? []) note(`🔧 ${call.function.name}`);
+    }
   } catch (error) {
     if (!error.unauthorized) bubble("error", error.message);
   }
@@ -118,6 +160,7 @@ async function send(text) {
   setBusy(true);
   let answer = null;
   let finished = false;
+  const running = new Map();
   try {
     const response = await request(`/api/agents/${current.id}/chat`, {
       method: "POST",
@@ -129,6 +172,16 @@ async function send(text) {
         answer ??= bubble("assistant", "");
         answer.textContent += data.text;
         log.scrollTop = log.scrollHeight;
+      } else if (name === "tool") {
+        // Teks setelah tool adalah gelembung baru, bukan sambungan gelembung sebelum tool.
+        answer = null;
+        const line = running.get(data.name) ?? note("");
+        line.textContent = `🔧 ${data.name} ${TOOL_STATES[data.state] ?? data.state}`;
+        if (data.state === "start") running.set(data.name, line);
+        else running.delete(data.name);
+      } else if (name === "approval") {
+        answer = null;
+        askApproval(data);
       } else if (name === "error") {
         finished = true;
         bubble("error", data.message);

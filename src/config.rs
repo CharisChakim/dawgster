@@ -14,6 +14,8 @@ pub struct Config {
     #[serde(default)]
     pub providers: Vec<Provider>,
     #[serde(default)]
+    pub mcp: Vec<McpServer>,
+    #[serde(default)]
     pub agents: Vec<Agent>,
 }
 
@@ -61,6 +63,49 @@ pub struct Agent {
     pub model: String,
     #[serde(default)]
     pub system: String,
+    /// Nama server di `[[mcp]]` yang tool-nya boleh dipakai agen ini.
+    #[serde(default)]
+    pub mcp: Vec<String>,
+}
+
+/// Satu server MCP: proses lokal (`command`) atau server jauh (`url`), tepat salah satunya.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct McpServer {
+    pub name: String,
+    #[serde(default)]
+    pub command: Option<String>,
+    #[serde(default)]
+    pub args: Vec<String>,
+    /// Nama variabel lingkungan yang diteruskan ke proses server. Yang tidak disebut tidak diwariskan.
+    #[serde(default)]
+    pub env: Vec<String>,
+    #[serde(default)]
+    pub url: Option<String>,
+    /// Nama variabel lingkungan berisi token Bearer untuk server `url`.
+    #[serde(default)]
+    pub auth_env: Option<String>,
+    #[serde(skip)]
+    pub auth: Option<Secret>,
+    #[serde(default)]
+    pub approval: Approval,
+    /// Proses server dimatikan setelah menganggur selama ini.
+    #[serde(default = "default_idle_seconds")]
+    pub idle_seconds: u64,
+}
+
+fn default_idle_seconds() -> u64 {
+    300
+}
+
+/// Apakah pemilik ditanya dulu sebelum tool server ini dijalankan. Bawaannya ya: tool bisa bertindak
+/// di luar percakapan, dan yang memintanya adalah model.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Approval {
+    #[default]
+    Always,
+    Never,
 }
 
 /// Nilai rahasia yang tidak bisa ikut tercetak lewat `{:?}`, supaya log dan pesan panic tidak membocorkannya.
@@ -115,6 +160,39 @@ pub fn parse(text: &str, env: impl Fn(&str) -> Option<String>) -> Result<Config,
         }
     }
 
+    let simple = |text: &str| !text.is_empty() && text.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
+    let mut servers = HashSet::new();
+    for server in &mut config.mcp {
+        let name = &server.name;
+        // Nama server menjadi awalan nama tool di sisi model, jadi dibatasi ke karakter yang aman di sana.
+        if !simple(name) {
+            return Err(format!("mcp: name \"{name}\" hanya boleh berisi a-z, 0-9 dan -"));
+        }
+        if !servers.insert(name.clone()) {
+            return Err(format!("mcp: name \"{name}\" dipakai dua kali"));
+        }
+        match (&server.command, &server.url) {
+            (Some(_), None) if server.auth_env.is_some() => {
+                return Err(format!("mcp \"{name}\": auth_env hanya berlaku untuk server url"));
+            }
+            (Some(_), None) => {}
+            (None, Some(url)) if !url.starts_with("http://") && !url.starts_with("https://") => {
+                return Err(format!("mcp \"{name}\": url harus diawali http:// atau https://"));
+            }
+            (None, Some(_)) if !server.args.is_empty() || !server.env.is_empty() => {
+                return Err(format!("mcp \"{name}\": args dan env hanya berlaku untuk server command"));
+            }
+            (None, Some(_)) => {}
+            _ => return Err(format!("mcp \"{name}\": isi tepat satu dari command atau url")),
+        }
+        if let Some(var) = &server.auth_env {
+            let value = env(var).filter(|v| !v.is_empty()).ok_or_else(|| {
+                format!("mcp \"{name}\": auth_env menunjuk variabel lingkungan {var} yang tidak diisi")
+            })?;
+            server.auth = Some(Secret(value));
+        }
+    }
+
     let mut ids = HashSet::new();
     for agent in &config.agents {
         let id = &agent.id;
@@ -130,6 +208,9 @@ pub fn parse(text: &str, env: impl Fn(&str) -> Option<String>) -> Result<Config,
         }
         if agent.model.is_empty() {
             return Err(format!("agents \"{id}\": model tidak boleh kosong"));
+        }
+        if let Some(missing) = agent.mcp.iter().find(|name| !servers.contains(*name)) {
+            return Err(format!("agents \"{id}\": mcp \"{missing}\" tidak ada di [[mcp]]"));
         }
     }
 
@@ -190,6 +271,32 @@ mod tests {
     #[test]
     fn unknown_field_is_rejected() {
         assert!(parse("[server]\nbnd = \"127.0.0.1:1\"\n", env(None)).unwrap_err().contains("bnd"));
+    }
+
+    #[test]
+    fn mcp_servers_are_checked_at_load() {
+        let stdio = "[[mcp]]\nname = \"waktu\"\ncommand = \"uvx\"\nargs = [\"mcp-server-time\"]\n";
+        let config = parse(stdio, env(None)).unwrap();
+        assert_eq!((config.mcp[0].approval, config.mcp[0].idle_seconds), (Approval::Always, 300));
+
+        let http = "[[mcp]]\nname = \"jauh\"\nurl = \"http://x/mcp\"\nauth_env = \"KEY\"\napproval = \"never\"\n";
+        let config = parse(http, env(Some("token-rahasia"))).unwrap();
+        assert_eq!(config.mcp[0].auth.as_ref().unwrap().expose(), "token-rahasia");
+        assert!(parse(http, env(None)).unwrap_err().contains("KEY"));
+
+        for (bad, word) in [
+            ("[[mcp]]\nname = \"a\"\n", "tepat satu"),
+            ("[[mcp]]\nname = \"a\"\ncommand = \"x\"\nurl = \"http://x\"\n", "tepat satu"),
+            ("[[mcp]]\nname = \"a_b\"\ncommand = \"x\"\n", "a-z"),
+            ("[[mcp]]\nname = \"a\"\nurl = \"ftp://x\"\n", "http"),
+            ("[[mcp]]\nname = \"a\"\ncommand = \"x\"\nauth_env = \"KEY\"\n", "auth_env"),
+        ] {
+            let error = parse(bad, env(Some("k"))).unwrap_err();
+            assert!(error.contains(word), "{bad} -> {error}");
+        }
+
+        let unknown = format!("{BASE}mcp = [\"tidak-ada\"]\n");
+        assert!(parse(&unknown, env(Some("k"))).unwrap_err().contains("tidak-ada"));
     }
 
     #[test]
