@@ -187,10 +187,12 @@ name = "dawgster"
 version = "0.0.1"
 dependencies = [
  "axum",
+ "getrandom 0.4.3",
  "reqwest",
  "rusqlite",
  "serde",
  "serde_json",
+ "subtle",
  "tokio",
  "tokio-stream",
  "toml",

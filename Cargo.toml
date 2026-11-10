@@ -7,10 +7,12 @@ description = "Daemon multi-agen AI yang ringan untuk homelab"
 
 [dependencies]
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
+getrandom = "0.4"
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "json"] }
 rusqlite = { version = "0.41", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+subtle = "2"
 tokio = { version = "1", features = ["rt", "macros", "net", "time", "signal", "sync"] }
 tokio-stream = "0.1"
 toml = "1"

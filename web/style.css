@@ -14,9 +14,8 @@
 
 * { box-sizing: border-box; }
 
-html, body { height: 100%; margin: 0; }
-
 body {
+  margin: 0;
   background: var(--apricot);
   color: var(--plum);
   font: 16px/1.5 ui-rounded, "Nunito", "Segoe UI", system-ui, sans-serif;
@@ -38,6 +37,59 @@ body {
   box-shadow: var(--shadow);
   min-height: 0;
 }
+
+/* .app dan .login memakai display sendiri, yang tanpa ini mengalahkan atribut hidden. */
+[hidden] { display: none !important; }
+
+.login {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(360px, calc(100% - 32px));
+  margin: 12dvh auto 0;
+  padding: 28px;
+  background: var(--cream);
+  border-radius: 24px;
+  box-shadow: var(--shadow);
+}
+.login .logo { align-self: center; }
+.login .logo svg { width: 72px; height: 72px; }
+.login h1 { margin: 0 0 8px; text-align: center; font-size: 1.6rem; }
+.login label { font-weight: 700; }
+.login input {
+  padding: 10px 14px;
+  border: 2px solid var(--apricot-soft);
+  border-radius: 14px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+.login input:focus-visible { outline: 3px solid var(--purple); outline-offset: 2px; }
+.login-error { margin: 0; min-height: 1.5em; color: var(--red-deep); font-size: 0.9rem; }
+.login button {
+  padding: 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--red);
+  color: #fff;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+.login button:hover:not(:disabled) { background: var(--red-deep); }
+.login button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.logout {
+  margin-top: auto;
+  padding: 8px;
+  border: 2px solid var(--apricot-soft);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--plum-soft);
+  font: inherit;
+  cursor: pointer;
+}
+.logout:hover { background: var(--apricot-soft); color: var(--plum); }
 
 .side { display: flex; flex-direction: column; padding: 16px; gap: 12px; }
 

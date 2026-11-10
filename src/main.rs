@@ -65,7 +65,7 @@ fn load_config(path: Option<PathBuf>) -> Result<Config, String> {
         Ok(text) => text,
         Err(error) if !explicit && error.kind() == std::io::ErrorKind::NotFound => {
             eprintln!("dawgster: {} tidak ada, memakai bawaan tanpa agen", path.display());
-            return Ok(Config::default());
+            String::new()
         }
         Err(error) => return Err(format!("{} tidak bisa dibaca: {error}", path.display())),
     };

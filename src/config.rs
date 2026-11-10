@@ -5,7 +5,8 @@ use std::{collections::HashSet, fmt, net::SocketAddr, path::PathBuf};
 
 use serde::Deserialize;
 
-#[derive(Debug, Default, Deserialize)]
+// Sengaja tanpa Default: satu-satunya jalan membuat Config adalah `parse`, yang menjamin kata sandi terisi.
+#[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
     #[serde(default)]
@@ -21,11 +22,20 @@ pub struct Config {
 pub struct Server {
     pub bind: SocketAddr,
     pub data_dir: PathBuf,
+    /// Nama variabel lingkungan yang berisi kata sandi dashboard.
+    pub password_env: String,
+    #[serde(skip)]
+    pub password: Secret,
 }
 
 impl Default for Server {
     fn default() -> Self {
-        Server { bind: SocketAddr::from(([127, 0, 0, 1], 18400)), data_dir: PathBuf::from("./data") }
+        Server {
+            bind: SocketAddr::from(([127, 0, 0, 1], 18400)),
+            data_dir: PathBuf::from("./data"),
+            password_env: "DAWGSTER_PASSWORD".into(),
+            password: Secret::default(),
+        }
     }
 }
 
@@ -54,6 +64,7 @@ pub struct Agent {
 }
 
 /// Nilai rahasia yang tidak bisa ikut tercetak lewat `{:?}`, supaya log dan pesan panic tidak membocorkannya.
+#[derive(Default)]
 pub struct Secret(String);
 
 impl Secret {
@@ -68,9 +79,20 @@ impl fmt::Debug for Secret {
     }
 }
 
+const MIN_PASSWORD: usize = 8;
+
 /// `env` mencari variabel lingkungan; dipisah supaya tes tidak menyentuh lingkungan proses.
 pub fn parse(text: &str, env: impl Fn(&str) -> Option<String>) -> Result<Config, String> {
     let mut config: Config = toml::from_str(text).map_err(|e| e.to_string())?;
+
+    // Tidak ada mode tanpa kata sandi: dashboard memegang percakapan dan, nanti, tool yang bisa bertindak.
+    let variable = &config.server.password_env;
+    let password = env(variable)
+        .ok_or_else(|| format!("kata sandi dashboard belum diisi: isi variabel lingkungan {variable} (server.password_env)"))?;
+    if password.chars().count() < MIN_PASSWORD {
+        return Err(format!("kata sandi dashboard di {variable} terlalu pendek: minimal {MIN_PASSWORD} karakter"));
+    }
+    config.server.password = Secret(password);
 
     let mut names = HashSet::new();
     for provider in &mut config.providers {
@@ -131,31 +153,52 @@ mod tests {
         model = "m"
     "#;
 
+    /// Lingkungan tiruan: kata sandi selalu ada, KEY hanya bila `key` diisi.
+    fn env(key: Option<&'static str>) -> impl Fn(&str) -> Option<String> {
+        move |name| match name {
+            "DAWGSTER_PASSWORD" => Some("guk-guk-123".into()),
+            "KEY" => key.map(str::to_string),
+            _ => None,
+        }
+    }
+
     #[test]
     fn resolves_key_and_trims_base_url() {
-        let config = parse(BASE, |name| (name == "KEY").then(|| "rahasia".to_string())).unwrap();
+        let config = parse(BASE, env(Some("rahasia"))).unwrap();
         assert_eq!(config.providers[0].base_url, "http://localhost:1/v1");
         assert_eq!(config.providers[0].api_key.as_ref().unwrap().expose(), "rahasia");
-        assert!(!format!("{config:?}").contains("rahasia"));
+        assert_eq!(config.server.password.expose(), "guk-guk-123");
+        let printed = format!("{config:?}");
+        assert!(!printed.contains("rahasia") && !printed.contains("guk-guk"), "{printed}");
     }
 
     #[test]
     fn missing_key_variable_names_the_variable() {
-        let error = parse(BASE, |_| None).unwrap_err();
+        let error = parse(BASE, env(None)).unwrap_err();
         assert!(error.contains("KEY"), "{error}");
     }
 
     #[test]
     fn unknown_provider_and_duplicate_id_fail_at_load() {
         let unknown = BASE.replace("provider = \"p\"", "provider = \"x\"");
-        assert!(parse(&unknown, |_| Some("k".into())).unwrap_err().contains("\"x\""));
+        assert!(parse(&unknown, env(Some("k"))).unwrap_err().contains("\"x\""));
 
         let twice = format!("{BASE}\n[[agents]]\nid = \"buddy\"\nname = \"B\"\nprovider = \"p\"\nmodel = \"m\"\n");
-        assert!(parse(&twice, |_| Some("k".into())).unwrap_err().contains("dua kali"));
+        assert!(parse(&twice, env(Some("k"))).unwrap_err().contains("dua kali"));
     }
 
     #[test]
     fn unknown_field_is_rejected() {
-        assert!(parse("[server]\nbnd = \"127.0.0.1:1\"\n", |_| None).is_err());
+        assert!(parse("[server]\nbnd = \"127.0.0.1:1\"\n", env(None)).unwrap_err().contains("bnd"));
+    }
+
+    #[test]
+    fn the_dashboard_password_is_required_and_not_short() {
+        let missing = parse("", |_| None).unwrap_err();
+        assert!(missing.contains("DAWGSTER_PASSWORD"), "{missing}");
+
+        let renamed = parse("[server]\npassword_env = \"SANDI\"\n", |name| (name == "SANDI").then(|| "x9q".into())).unwrap_err();
+        assert!(renamed.contains("SANDI") && renamed.contains("minimal 8"), "{renamed}");
+        assert!(!renamed.contains("x9q"), "kata sandi tidak boleh ikut tercetak: {renamed}");
     }
 }

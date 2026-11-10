@@ -43,7 +43,8 @@ browser ──HTTP/SSE──▶ dawgster (satu proses, satu thread)
 | `src/config.rs` | Membaca dan memeriksa `dawgster.toml`; kunci API diambil dari variabel lingkungan |
 | `src/db.rs` | Skema dan kueri SQLite |
 | `src/llm.rs` | Klien streaming dan pemotong aliran SSE |
-| `src/web.rs` | Rute HTTP, giliran chat, tanda agen sedang sibuk |
+| `src/auth.rs` | Login, sesi, dan kunci setelah tebakan salah |
+| `src/web.rs` | Rute HTTP, penjaga sesi, giliran chat, tanda agen sedang sibuk |
 | `web/` | Dashboard: HTML, CSS, dan JavaScript biasa tanpa langkah build |
 | `web/dogs.js` | Karakter anjing sebagai SVG yang disusun dari bagian-bagian |
 | `tests/chat.rs` | Giliran chat dari ujung ke ujung dengan provider tiruan |
@@ -80,14 +81,30 @@ Protokol asli Anthropic (Messages API) belum didukung.
 | Tahap | Isi | Status |
 |---|---|---|
 | 0 | Daemon, config, database, satu percakapan per agen, chat streaming, dashboard dengan karakter anjing | selesai |
-| 1 | Login dashboard (wajib sebelum dibuka di luar localhost) | belum |
+| 1 | Login dashboard | selesai |
 | 2 | Tool MCP untuk agen, dengan persetujuan sebelum tool dijalankan | belum |
 | 3 | Gateway Telegram | belum |
 | 4 | Jadwal dan memori agen | belum |
 
-## Yang sengaja belum ada di tahap 0
+## Login
 
-- **Login.** API dan dashboard terbuka bagi siapa pun yang bisa menjangkau alamat `bind`. Bawaannya `127.0.0.1`. Jangan diteruskan lewat `tailscale serve` atau reverse proxy sebelum tahap 1 selesai.
+Dawgster punya satu pengguna dan satu kata sandi. Tidak ada mode tanpa kata sandi: daemon menolak start bila variabel lingkungan yang disebut `server.password_env` (bawaan `DAWGSTER_PASSWORD`) kosong atau isinya kurang dari 8 karakter.
+
+- **Yang tertutup:** semua rute `/api/*` selain login dan logout. Rute itu dipasang di satu router `private` di `src/web.rs`, di belakang penjaga sesi; rute baru yang memegang data ditambahkan di sana.
+- **Yang terbuka:** berkas dashboard (tidak berisi data) dan `/health`, supaya layar login bisa dimuat dan pemantau bisa memeriksa daemon.
+- **Sesi:** token acak 256 bit di cookie `HttpOnly; SameSite=Strict`, berlaku 30 hari. `Secure` ditambahkan bila proxy di depan mengirim `X-Forwarded-Proto: https`.
+- **Tebakan:** kata sandi dibandingkan dalam waktu tetap. Setelah 5 tebakan salah berturut-turut, login dikunci 60 detik.
+
+Batas yang perlu diketahui:
+
+- Sesi hanya ada di memori. Setiap restart daemon berarti login ulang. Imbalannya, tidak ada token yang tersimpan di disk.
+- Kunci tebakan berlaku global, bukan per alamat, karena di belakang proxy semua permintaan datang dari alamat yang sama. Akibatnya orang yang bisa menjangkau halaman login bisa menahan pemilik di luar dengan terus menebak.
+- Dawgster tidak menyediakan HTTPS sendiri. Di luar localhost, pasang di belakang proxy yang menyediakannya (misalnya `tailscale serve`); lewat HTTP biasa kata sandi dan cookie berjalan tanpa enkripsi.
+- Perlindungan dari permintaan lintas situs bertumpu pada `SameSite=Strict` dan pada API yang hanya menerima JSON. Tidak ada token CSRF terpisah.
+- Kata sandi hanya bisa diganti dengan mengubah variabel lingkungan lalu restart, yang sekaligus mengakhiri semua sesi.
+
+## Yang sengaja belum ada
+
 - Beberapa percakapan per agen, menghapus percakapan, dan mengubah agen dari dashboard. Agen diatur di `dawgster.toml` dan dibaca saat start.
 - Markdown di gelembung chat. Jawaban ditampilkan sebagai teks biasa.
 - Tema gelap.
@@ -99,4 +116,4 @@ Protokol asli Anthropic (Messages API) belum didukung.
 cargo test
 ```
 
-Tes di `tests/chat.rs` menjalankan Dawgster melawan provider tiruan dan memeriksa aliran jawaban, isi yang dikirim ke model, apa yang tersimpan, kegagalan provider, dan penolakan giliran kedua. Perubahan perilaku membawa tes, dan tesnya dibuktikan dengan merusak perubahannya lalu melihat tes itu gagal.
+Tes di `tests/chat.rs` menjalankan Dawgster melawan provider tiruan dan memeriksa aliran jawaban, isi yang dikirim ke model, apa yang tersimpan, kegagalan provider, dan penolakan giliran kedua. Tes di `tests/auth.rs` memeriksa bahwa data tertutup tanpa sesi, lalu login, logout, atribut cookie, dan kunci setelah tebakan salah. Perubahan perilaku membawa tes, dan tesnya dibuktikan dengan merusak perubahannya lalu melihat tes itu gagal.

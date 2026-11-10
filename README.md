@@ -2,7 +2,7 @@
 
 Daemon multi-agen AI yang ringan untuk homelab, dengan dashboard web dan karakter anjing. Satu binary Rust, satu file SQLite.
 
-Status: tahap 0. Yang sudah ada: chat streaming dengan agen lewat dashboard. Yang belum: login, tool MCP, Telegram, jadwal, dan memori. Rancangan dan tahapannya ada di [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Status: tahap 1. Yang sudah ada: login dashboard dan chat streaming dengan agen. Yang belum: tool MCP, Telegram, jadwal, dan memori. Rancangan dan tahapannya ada di [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Menjalankan
 
@@ -10,15 +10,15 @@ Status: tahap 0. Yang sudah ada: chat streaming dengan agen lewat dashboard. Yan
 cp dawgster.example.toml dawgster.toml
 ```
 
-Isi `base_url` dan `model` di `dawgster.toml`, lalu:
+Isi `base_url` dan `model` di `dawgster.toml`. Kata sandi dashboard (minimal 8 karakter) dan kunci provider diberikan lewat variabel lingkungan, bukan lewat file config:
 
 ```bash
-DAWGSTER_LLM_KEY=... cargo run --release
+DAWGSTER_PASSWORD=... DAWGSTER_LLM_KEY=... cargo run --release
 ```
 
 Dashboard ada di `http://127.0.0.1:18400`.
 
-**Belum ada login.** Jangan buka alamat ini ke jaringan sebelum tahap login selesai.
+Dawgster tidak menyediakan HTTPS sendiri. Untuk membukanya di luar localhost, pasang di belakang proxy yang menyediakan HTTPS. Batas login lainnya ada di bagian "Login" dokumen arsitektur.
 
 ## Menguji
 

@@ -7,13 +7,22 @@
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <div class="app">
+  <form class="login" id="login" hidden>
+    <span class="logo" id="login-logo"></span>
+    <h1>Dawgster</h1>
+    <label for="password">Kata sandi</label>
+    <input id="password" type="password" autocomplete="current-password" required>
+    <p class="login-error" id="login-error" role="alert"></p>
+    <button type="submit" id="login-submit">Masuk</button>
+  </form>
+  <div class="app" id="app" hidden>
     <aside class="side">
       <header class="brand">
         <span class="logo" id="logo"></span>
         <h1>Dawgster</h1>
       </header>
       <nav class="agents" id="agents" aria-label="Agen"></nav>
+      <button type="button" class="logout" id="logout">Keluar</button>
     </aside>
     <main class="chat">
       <header class="chat-head" id="chat-head"></header>

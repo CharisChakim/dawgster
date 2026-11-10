@@ -25,6 +25,11 @@ function avatar(agent, size) {
 
 async function request(path, init) {
   const response = await fetch(path, init);
+  if (response.status === 401 && path !== "/api/login") {
+    // Sesi tidak ada atau sudah habis, di permintaan mana pun: kembali ke layar login.
+    showLogin();
+    throw Object.assign(new Error("belum login"), { unauthorized: true });
+  }
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
     throw new Error(body.error || `${response.status} ${response.statusText}`);
@@ -79,7 +84,7 @@ async function open(agent) {
     if (messages.length === 0) showEmpty(`Belum ada percakapan dengan ${agent.name}. Sapa dulu.`);
     for (const message of messages) bubble(message.role, message.content);
   } catch (error) {
-    bubble("error", error.message);
+    if (!error.unauthorized) bubble("error", error.message);
   }
   input.focus();
 }
@@ -133,7 +138,7 @@ async function send(text) {
     });
     if (!finished) bubble("error", "Sambungan terputus sebelum jawaban selesai.");
   } catch (error) {
-    bubble("error", error.message);
+    if (!error.unauthorized) bubble("error", error.message);
   } finally {
     setBusy(false);
     input.focus();
@@ -161,13 +166,56 @@ input.addEventListener("input", () => {
   input.style.height = `${input.scrollHeight + 4}px`;
 });
 
-$("logo").innerHTML = dogSvg({ id: "dawgster", dog: "shiba" }, 40);
+function showLogin() {
+  current = null;
+  busy = false;
+  $("app").hidden = true;
+  $("login").hidden = false;
+  $("password").focus();
+}
 
-try {
-  agents = await (await request("/api/agents")).json();
+$("login").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const password = $("password");
+  $("login-submit").disabled = true;
+  $("login-error").textContent = "";
+  try {
+    await request("/api/login", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ password: password.value }),
+    });
+    password.value = "";
+    await start();
+  } catch (error) {
+    $("login-error").textContent = error.message;
+    password.select();
+  } finally {
+    $("login-submit").disabled = false;
+  }
+});
+
+$("logout").addEventListener("click", async () => {
+  await fetch("/api/logout", { method: "POST" }).catch(() => {});
+  showLogin();
+});
+
+async function start() {
+  try {
+    agents = await (await request("/api/agents")).json();
+  } catch (error) {
+    if (!error.unauthorized) {
+      $("login").hidden = false;
+      $("login-error").textContent = error.message;
+    }
+    return;
+  }
+  $("login").hidden = true;
+  $("app").hidden = false;
   renderAgents();
   if (agents.length) await open(agents[0]);
   else showEmpty("Belum ada agen. Tambahkan [[agents]] di dawgster.toml, lalu jalankan ulang.");
-} catch (error) {
-  bubble("error", error.message);
 }
+
+$("logo").innerHTML = $("login-logo").innerHTML = dogSvg({ id: "dawgster", dog: "shiba" }, 40);
+await start();
