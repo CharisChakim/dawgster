@@ -23,7 +23,7 @@ pub async fn serve(router: Router) -> SocketAddr {
 pub async fn start(provider: SocketAddr) -> String {
     let text = format!(
         "[[providers]]\nname = \"tiruan\"\nbase_url = \"http://{provider}/v1\"\n\n\
-         [[agents]]\nid = \"buddy\"\nname = \"Buddy\"\nprovider = \"tiruan\"\nmodel = \"m1\"\nsystem = \"Kamu anjing.\"\n"
+         [[agents]]\nid = \"buddy\"\nname = \"Buddy\"\nprovider = \"tiruan\"\nmodel = \"m1\"\nsystem = \"Kamu anjing.\"\nmemory = false\n"
     );
     let config = config::parse(&text, |name| (name == "DAWGSTER_PASSWORD").then(|| PASSWORD.to_string())).unwrap();
     let app = App::new(config, Db::open_in_memory().unwrap(), reqwest::Client::new());
@@ -79,6 +79,10 @@ impl Site {
 }
 
 impl Site {
+    pub async fn delete(&self, path: &str) -> reqwest::Response {
+        reqwest::Client::new().delete(format!("{}{path}", self.base)).header("cookie", &self.cookie).send().await.unwrap()
+    }
+
     pub async fn post(&self, path: &str, body: Value) -> reqwest::Response {
         reqwest::Client::new().post(format!("{}{path}", self.base)).header("cookie", &self.cookie).json(&body).send().await.unwrap()
     }

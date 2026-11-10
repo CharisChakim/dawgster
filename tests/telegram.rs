@@ -63,7 +63,7 @@ fn message(update_id: i64, user: i64, chat: i64, kind: &str, text: &str) -> Valu
 fn config_with(provider: SocketAddr, api: SocketAddr, agent_extra: &str, extra: &str) -> String {
     format!(
         "[[providers]]\nname = \"tiruan\"\nbase_url = \"http://{provider}/v1\"\n\n{extra}\
-         [[agents]]\nid = \"buddy\"\nname = \"Buddy\"\nprovider = \"tiruan\"\nmodel = \"m1\"\n{agent_extra}\n\
+         [[agents]]\nid = \"buddy\"\nname = \"Buddy\"\nprovider = \"tiruan\"\nmodel = \"m1\"\nmemory = false\n{agent_extra}\n\
          [[telegram]]\nagent = \"buddy\"\ntoken_env = \"TOKEN\"\nallowed_users = [111]\napi_base = \"http://{api}\"\n"
     )
 }

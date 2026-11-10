@@ -1,17 +1,38 @@
 # Salin ke dawgster.toml lalu sesuaikan. Tanpa file ini daemon tetap jalan, tanpa agen.
+# Semua rahasia ditulis sebagai NAMA variabel lingkungan, bukan nilainya.
 
 [server]
 bind = "127.0.0.1:18400"
 data_dir = "./data"
-# Nama variabel lingkungan yang berisi kata sandi dashboard (minimal 8 karakter). Wajib diisi saat start.
+# Variabel lingkungan berisi kata sandi dashboard (minimal 8 karakter). Wajib diisi saat start.
 password_env = "DAWGSTER_PASSWORD"
+# Selisih waktu setempat dari UTC, dipakai jadwal. WIB = +07:00.
+utc_offset = "+07:00"
 
 # Provider apa pun yang berbicara protokol OpenAI chat completions.
 [[providers]]
 name = "utama"
 base_url = "https://api.openai.com/v1"
-# Nama variabel lingkungan yang berisi kunci, bukan kuncinya. Hapus baris ini bila provider tidak butuh kunci.
+# Hapus baris ini bila provider tidak butuh kunci.
 api_key_env = "DAWGSTER_LLM_KEY"
+
+# Server MCP lokal. Prosesnya dinyalakan saat tool dipanggil dan dimatikan setelah menganggur.
+[[mcp]]
+name = "waktu"
+command = "uvx"
+args = ["mcp-server-time"]
+# Variabel lingkungan yang diteruskan ke proses server. Yang tidak disebut tidak diwariskan.
+env = []
+# "always": pemilik ditanya di dashboard sebelum tool dijalankan (tidak bisa dipakai dari Telegram
+# atau jadwal). "never": dijalankan tanpa bertanya.
+approval = "never"
+idle_seconds = 300
+
+# Server MCP jauh.
+# [[mcp]]
+# name = "jauh"
+# url = "https://contoh.test/mcp"
+# auth_env = "MCP_JAUH_TOKEN"
 
 [[agents]]
 id = "buddy"
@@ -21,3 +42,22 @@ dog = "shiba"
 provider = "utama"
 model = "ganti-dengan-id-model"
 system = "Kamu Buddy, asisten yang ramah dan ringkas."
+mcp = ["waktu"]
+# Ingatan jangka panjang. Matikan untuk model yang tidak mendukung tool.
+memory = true
+
+# Bot Telegram untuk satu agen. Token dari BotFather.
+# [[telegram]]
+# agent = "buddy"
+# token_env = "BUDDY_TELEGRAM_TOKEN"
+# # ID pengguna Telegram yang dilayani. Kirim pesan ke bot untuk melihat ID kamu.
+# allowed_users = [123456789]
+
+# Tugas terjadwal: menit jam tanggal bulan hari, dalam waktu utc_offset.
+# [[schedules]]
+# id = "pagi"
+# agent = "buddy"
+# cron = "0 7 * * *"
+# prompt = "Beri ringkasan singkat untuk memulai hari."
+# # Butuh [[telegram]] untuk agen yang sama.
+# telegram_chat = 123456789

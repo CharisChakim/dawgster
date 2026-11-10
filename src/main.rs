@@ -8,7 +8,7 @@ use dawgster::{
     config::{self, Config},
     app::App,
     db::Db,
-    telegram, web,
+    schedule, telegram, web,
 };
 
 const USAGE: &str = "dawgster [--config <file>] | --version";
@@ -68,6 +68,10 @@ async fn run() -> Result<(), String> {
 
     for bot in 0..app.config.telegram.len() {
         tokio::spawn(telegram::run(app.clone(), bot));
+    }
+
+    if !app.config.schedules.is_empty() {
+        tokio::spawn(schedule::run(app.clone()));
     }
 
     axum::serve(listener, web::router(app))

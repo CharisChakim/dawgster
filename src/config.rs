@@ -5,6 +5,8 @@ use std::{collections::HashSet, fmt, net::SocketAddr, path::PathBuf};
 
 use serde::Deserialize;
 
+use crate::schedule::{self, Cron};
+
 // Sengaja tanpa Default: satu-satunya jalan membuat Config adalah `parse`, yang menjamin kata sandi terisi.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -19,6 +21,8 @@ pub struct Config {
     pub agents: Vec<Agent>,
     #[serde(default)]
     pub telegram: Vec<Telegram>,
+    #[serde(default)]
+    pub schedules: Vec<Schedule>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -30,6 +34,10 @@ pub struct Server {
     pub password_env: String,
     #[serde(skip)]
     pub password: Secret,
+    /// Selisih waktu setempat dari UTC untuk jadwal, misalnya `+07:00`.
+    pub utc_offset: String,
+    #[serde(skip)]
+    pub offset_seconds: i32,
 }
 
 impl Default for Server {
@@ -39,6 +47,8 @@ impl Default for Server {
             data_dir: PathBuf::from("./data"),
             password_env: "DAWGSTER_PASSWORD".into(),
             password: Secret::default(),
+            utc_offset: "+00:00".into(),
+            offset_seconds: 0,
         }
     }
 }
@@ -68,6 +78,13 @@ pub struct Agent {
     /// Nama server di `[[mcp]]` yang tool-nya boleh dipakai agen ini.
     #[serde(default)]
     pub mcp: Vec<String>,
+    /// Ingatan jangka panjang. Dimatikan untuk model yang tidak mendukung tool, karena ingatan memakai tool.
+    #[serde(default = "yes")]
+    pub memory: bool,
+}
+
+fn yes() -> bool {
+    true
 }
 
 /// Satu server MCP: proses lokal (`command`) atau server jauh (`url`), tepat salah satunya.
@@ -120,6 +137,22 @@ fn default_telegram_api() -> String {
     "https://api.telegram.org".into()
 }
 
+/// Satu tugas terjadwal: `prompt` dikirim ke `agent` setiap kali `cron` jatuh tempo.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Schedule {
+    pub id: String,
+    pub agent: String,
+    /// `menit jam tanggal bulan hari`, dalam waktu `server.utc_offset`.
+    pub cron: String,
+    #[serde(skip)]
+    pub when: Cron,
+    pub prompt: String,
+    /// Obrolan Telegram yang menerima hasilnya, lewat bot milik agen itu.
+    #[serde(default)]
+    pub telegram_chat: Option<i64>,
+}
+
 /// Apakah pemilik ditanya dulu sebelum tool server ini dijalankan. Bawaannya ya: tool bisa bertindak
 /// di luar percakapan, dan yang memintanya adalah model.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Deserialize)]
@@ -160,6 +193,7 @@ pub fn parse(text: &str, env: impl Fn(&str) -> Option<String>) -> Result<Config,
         return Err(format!("kata sandi dashboard di {variable} terlalu pendek: minimal {MIN_PASSWORD} karakter"));
     }
     config.server.password = Secret(password);
+    config.server.offset_seconds = schedule::parse_offset(&config.server.utc_offset).map_err(|e| format!("server: {e}"))?;
 
     let mut names = HashSet::new();
     for provider in &mut config.providers {
@@ -257,6 +291,27 @@ pub fn parse(text: &str, env: impl Fn(&str) -> Option<String>) -> Result<Config,
             format!("telegram \"{agent}\": token_env menunjuk variabel lingkungan {variable} yang tidak diisi")
         })?;
         bot.token = Secret(token);
+    }
+
+    let mut tasks = HashSet::new();
+    for task in &mut config.schedules {
+        let id = &task.id;
+        if !simple(id) {
+            return Err(format!("schedules: id \"{id}\" hanya boleh berisi a-z, 0-9 dan -"));
+        }
+        if !tasks.insert(id.clone()) {
+            return Err(format!("schedules: id \"{id}\" dipakai dua kali"));
+        }
+        if !ids.contains(&task.agent) {
+            return Err(format!("schedules \"{id}\": agent \"{}\" tidak ada di [[agents]]", task.agent));
+        }
+        if task.prompt.trim().is_empty() {
+            return Err(format!("schedules \"{id}\": prompt tidak boleh kosong"));
+        }
+        if task.telegram_chat.is_some() && !bots.contains(&task.agent) {
+            return Err(format!("schedules \"{id}\": telegram_chat butuh [[telegram]] untuk agent \"{}\"", task.agent));
+        }
+        task.when = Cron::parse(&task.cron).map_err(|e| format!("schedules \"{id}\": {e}"))?;
     }
 
     Ok(config)
@@ -358,6 +413,28 @@ mod tests {
         assert!(parse(&twice, env(Some("k"))).unwrap_err().contains("lebih dari satu"));
         let stray = bot("allowed_users = [1]\n").replace("agent = \"buddy\"", "agent = \"kucing\"");
         assert!(parse(&stray, env(Some("k"))).unwrap_err().contains("kucing"));
+    }
+
+    #[test]
+    fn schedules_are_checked_at_load() {
+        let task = |extra: &str| format!("[server]\nutc_offset = \"+07:00\"\n{BASE}\n[[schedules]]\nid = \"pagi\"\nagent = \"buddy\"\nprompt = \"Sapa aku.\"\n{extra}");
+        let config = parse(&task("cron = \"0 7 * * *\"\n"), env(Some("k"))).unwrap();
+        assert_eq!(config.server.offset_seconds, 7 * 3600);
+        assert_eq!(config.schedules[0].when, Cron::parse("0 7 * * *").unwrap());
+
+        let bad_cron = parse(&task("cron = \"0 25 * * *\"\n"), env(Some("k"))).unwrap_err();
+        assert!(bad_cron.contains("pagi") && bad_cron.contains("jam"), "{bad_cron}");
+        let no_bot = parse(&task("cron = \"0 7 * * *\"\ntelegram_chat = 5\n"), env(Some("k"))).unwrap_err();
+        assert!(no_bot.contains("telegram_chat"), "{no_bot}");
+        let bad_offset = parse("[server]\nutc_offset = \"WIB\"\n", env(None)).unwrap_err();
+        assert!(bad_offset.contains("utc_offset"), "{bad_offset}");
+    }
+
+    #[test]
+    fn the_example_file_is_a_valid_config() {
+        let config = parse(include_str!("../dawgster.example.toml"), |_| Some("nilai-contoh".into())).unwrap();
+        assert_eq!((config.agents.len(), config.mcp.len(), config.server.offset_seconds), (1, 1, 7 * 3600));
+        assert_eq!(config.mcp[0].approval, Approval::Never);
     }
 
     #[test]

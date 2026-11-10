@@ -112,7 +112,10 @@ async function open(agent) {
   renderAgents();
   const label = el("span");
   label.append(el("div", "name", agent.name), el("div", "model", agent.model));
-  $("chat-head").replaceChildren(avatar(agent, 40), label, el("span", "dot"));
+  const memoryButton = el("button", "side-button", "Ingatan");
+  memoryButton.type = "button";
+  memoryButton.addEventListener("click", showMemories);
+  $("chat-head").replaceChildren(avatar(agent, 40), label, memoryButton, el("span", "dot"));
   setBusy(false);
   log.replaceChildren();
   try {
@@ -129,6 +132,68 @@ async function open(agent) {
     if (!error.unauthorized) bubble("error", error.message);
   }
   input.focus();
+}
+
+/** Daftar di area percakapan (ingatan atau jadwal). "Kembali" membuka lagi percakapan agen. */
+function showPanel(title, rows) {
+  const head = el("div", "panel-head");
+  const back = el("button", "side-button", "Kembali");
+  back.type = "button";
+  back.addEventListener("click", () => current && open(current));
+  head.append(el("strong", "", title), back);
+  log.replaceChildren(head, ...rows);
+  if (!rows.length) log.append(el("p", "empty", "Belum ada."));
+  input.disabled = sendButton.disabled = true;
+}
+
+async function showMemories() {
+  if (busy || !current) return;
+  const agent = current;
+  try {
+    const memories = await (await request(`/api/agents/${agent.id}/memories`)).json();
+    const rows = memories.map((memory) => {
+      const row = el("div", "row");
+      const remove = el("button", "side-button", "Hapus");
+      remove.type = "button";
+      remove.addEventListener("click", async () => {
+        remove.disabled = true;
+        try {
+          await request(`/api/agents/${agent.id}/memories/${memory.id}`, { method: "DELETE" });
+          row.remove();
+        } catch (error) {
+          if (!error.unauthorized) remove.textContent = error.message;
+        }
+      });
+      row.append(el("span", "", memory.content), remove);
+      return row;
+    });
+    showPanel(`Ingatan ${agent.name}`, rows);
+  } catch (error) {
+    if (!error.unauthorized) bubble("error", error.message);
+  }
+}
+
+async function showSchedules() {
+  if (busy) return;
+  try {
+    const schedules = await (await request("/api/schedules")).json();
+    const rows = schedules.map((schedule) => {
+      const row = el("div", "row column");
+      const last = schedule.last;
+      const state = !last ? "belum pernah jalan" : last.ok === null ? "sedang berjalan" : last.ok ? "berhasil" : "gagal";
+      const when = last ? `${new Date(last.at * 1000).toLocaleString()} · ` : "";
+      row.append(
+        el("strong", "", `${schedule.id} · ${schedule.cron} · ${schedule.agent}`),
+        el("span", "", schedule.prompt),
+        el("span", "model", `${when}${state}`),
+      );
+      if (last?.output) row.append(el("pre", "", last.output));
+      return row;
+    });
+    showPanel("Jadwal", rows);
+  } catch (error) {
+    if (!error.unauthorized) bubble("error", error.message);
+  }
 }
 
 /** Membaca aliran SSE dari jawaban POST; EventSource hanya bisa GET. */
@@ -247,6 +312,8 @@ $("login").addEventListener("submit", async (event) => {
     $("login-submit").disabled = false;
   }
 });
+
+$("schedules").addEventListener("click", showSchedules);
 
 $("logout").addEventListener("click", async () => {
   await fetch("/api/logout", { method: "POST" }).catch(() => {});

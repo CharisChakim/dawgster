@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 
 use crate::{
     app::App,
-    config::Approval,
+    config::{Agent, Approval},
     db::Message,
     llm::{self, ToolCall},
 };
@@ -17,6 +17,16 @@ const HISTORY_LIMIT: usize = 40;
 /// Berapa kali model boleh meminta tool dalam satu giliran sebelum giliran itu dihentikan.
 pub const MAX_STEPS: usize = 8;
 const APPROVAL_WAIT: Duration = Duration::from_secs(300);
+/// Berapa ingatan yang disisipkan ke prompt tiap giliran, dan berapa yang dikembalikan `memory_search`.
+const RECALL_LIMIT: usize = 5;
+const SEARCH_LIMIT: usize = 10;
+/// Ingatan yang lebih panjang dari ini dipotong saat disimpan.
+const MAX_MEMORY: usize = 2000;
+const MAX_TERMS: usize = 12;
+
+const MEMORY_NOTE: &str = "Kamu punya ingatan jangka panjang yang bertahan di semua percakapan. Simpan hal yang layak \
+diingat tentang pengguna (nama, kesukaan, keputusan, hal yang diminta untuk diingat) dengan tool memory_save, satu fakta \
+per panggilan. Pakai memory_search bila butuh sesuatu yang tidak ada di percakapan ini.";
 
 /// Dari mana giliran datang. Menentukan apakah ada orang yang bisa ditanya sebelum tool dijalankan.
 #[derive(Clone, Copy, PartialEq)]
@@ -35,6 +45,8 @@ pub enum TurnEvent {
 
 enum Route {
     Mcp { server: usize, tool: String },
+    MemorySave,
+    MemorySearch,
 }
 
 #[derive(Default)]
@@ -75,7 +87,62 @@ async fn tools_for(app: &App, agent_index: usize) -> Tools {
             tools.routes.insert(public, Route::Mcp { server, tool: tool.name.clone() });
         }
     }
+    if app.config.agents[agent_index].memory {
+        let text = |name: &str, about: &str| json!({ "type": "object", "properties": { name: { "type": "string", "description": about } }, "required": [name] });
+        tools.definitions.push(json!({ "type": "function", "function": {
+            "name": "memory_save",
+            "description": "Menyimpan satu fakta ke ingatan jangka panjang.",
+            "parameters": text("text", "Fakta yang disimpan, sebagai satu kalimat yang berdiri sendiri."),
+        } }));
+        tools.definitions.push(json!({ "type": "function", "function": {
+            "name": "memory_search",
+            "description": "Mencari di ingatan jangka panjang berdasarkan kata.",
+            "parameters": text("query", "Kata-kata yang dicari."),
+        } }));
+        tools.routes.insert("memory_save".into(), Route::MemorySave);
+        tools.routes.insert("memory_search".into(), Route::MemorySearch);
+    }
     tools
+}
+
+/// Kata-kata pencarian dari sebuah teks: huruf kecil, minimal tiga karakter, tanpa ulangan.
+pub(crate) fn search_terms(text: &str) -> Vec<String> {
+    let mut terms: Vec<String> = Vec::new();
+    for word in text.split(|c: char| !c.is_alphanumeric()) {
+        let word = word.to_lowercase();
+        if word.chars().count() >= 3 && !terms.contains(&word) {
+            terms.push(word);
+        }
+        if terms.len() == MAX_TERMS {
+            break;
+        }
+    }
+    terms
+}
+
+/// Prompt sistem untuk satu giliran: milik agen, lalu catatan ingatan dan ingatan yang berkaitan dengan
+/// pesan yang baru masuk. Ingatan dicari sekali per giliran, bukan per langkah tool.
+fn system_prompt(app: &App, agent: &Agent, text: &str) -> String {
+    let mut prompt = agent.system.clone();
+    if !agent.memory {
+        return prompt;
+    }
+    if !prompt.is_empty() {
+        prompt.push_str("\n\n");
+    }
+    prompt.push_str(MEMORY_NOTE);
+    let recalled = app.db.search_memories(&agent.id, &search_terms(text), RECALL_LIMIT).unwrap_or_else(|error| {
+        eprintln!("db: {error}");
+        Vec::new()
+    });
+    if !recalled.is_empty() {
+        prompt.push_str("\n\nIngatan yang mungkin berkaitan dengan pesan terakhir:");
+        for memory in recalled {
+            prompt.push_str("\n- ");
+            prompt.push_str(&memory.content);
+        }
+    }
+    prompt
 }
 
 /// Riwayat tersimpan dalam bentuk kawat OpenAI.
@@ -140,11 +207,12 @@ pub async fn run_turn(
 
     app.db.add_message(conversation, "user", text, None).map_err(db)?;
     let tools = tools_for(app, agent_index).await;
+    let system = system_prompt(app, agent, text);
 
     for _ in 0..MAX_STEPS {
         let mut prompt = Vec::new();
-        if !agent.system.is_empty() {
-            prompt.push(json!({ "role": "system", "content": agent.system }));
+        if !system.is_empty() {
+            prompt.push(json!({ "role": "system", "content": system }));
         }
         prompt.extend(wire(&app.db.history(conversation, HISTORY_LIMIT).map_err(db)?));
 
@@ -162,7 +230,7 @@ pub async fn run_turn(
             .collect();
         app.db.add_message(conversation, "assistant", &reply.text, Some(&json!({ "tool_calls": calls }))).map_err(db)?;
         for call in &reply.tool_calls {
-            let output = run_tool(app, &tools, call, source, &mut emit).await;
+            let output = run_tool(app, &tools, &agent.id, call, source, &mut emit).await;
             let meta = json!({ "tool_call_id": call.id, "name": call.name });
             app.db.add_message(conversation, "tool", &output, Some(&meta)).map_err(db)?;
         }
@@ -175,6 +243,7 @@ pub async fn run_turn(
 async fn run_tool(
     app: &Arc<App>,
     tools: &Tools,
+    agent_id: &str,
     call: &ToolCall,
     source: Source,
     emit: &mut (impl FnMut(TurnEvent) + Send),
@@ -228,6 +297,31 @@ async fn run_tool(
                 }
             }
         }
+        // Tool ingatan hanya menyentuh database sendiri, jadi tidak meminta izin.
+        Route::MemorySave | Route::MemorySearch => {
+            let field = if matches!(route, Route::MemorySave) { "text" } else { "query" };
+            let value = arguments.get(field).and_then(Value::as_str).map(str::trim).unwrap_or_default();
+            let result = if value.is_empty() {
+                Err(format!("Error: {field} kosong"))
+            } else if matches!(route, Route::MemorySave) {
+                let fact: String = value.chars().take(MAX_MEMORY).collect();
+                app.db.add_memory(agent_id, &fact).map(|_| "Tersimpan.".to_string()).map_err(|error| {
+                    eprintln!("db: {error}");
+                    "Error: ingatan gagal disimpan".to_string()
+                })
+            } else {
+                match app.db.search_memories(agent_id, &search_terms(value), SEARCH_LIMIT) {
+                    Ok(found) if found.is_empty() => Ok("Tidak ada ingatan yang cocok.".to_string()),
+                    Ok(found) => Ok(found.iter().map(|memory| format!("- {}", memory.content)).collect::<Vec<_>>().join("\n")),
+                    Err(error) => {
+                        eprintln!("db: {error}");
+                        Err("Error: ingatan gagal dicari".to_string())
+                    }
+                }
+            };
+            emit(TurnEvent::Tool { name: call.name.clone(), state: if result.is_ok() { "ok" } else { "error" } });
+            result.unwrap_or_else(|error| error)
+        }
     }
 }
 
@@ -268,6 +362,13 @@ mod tests {
         let dangling = [message("user", "satu", None), message("assistant", "", Some(call("a1"))), message("user", "dua", None)];
         let roles: Vec<String> = wire(&dangling).iter().map(|m| m["role"].as_str().unwrap().to_string()).collect();
         assert_eq!(roles, ["user", "user"]);
+    }
+
+    #[test]
+    fn search_terms_are_plain_words() {
+        assert_eq!(search_terms("Aku suka KOPI, kopi hitam! di 2026"), ["aku", "suka", "kopi", "hitam", "2026"]);
+        assert!(search_terms("a b \" * ()").is_empty());
+        assert_eq!(search_terms(&"satu dua tiga empat lima enam tujuh delapan sembilan sepuluh sebelas duabelas tigabelas".repeat(2)).len(), MAX_TERMS);
     }
 
     #[test]

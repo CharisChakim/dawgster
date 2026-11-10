@@ -11,7 +11,7 @@ use axum::{
         IntoResponse, Response,
         sse::{Event, KeepAlive, Sse},
     },
-    routing::{get, post},
+    routing::{delete, get, post},
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -26,6 +26,8 @@ use crate::{
 
 /// Berapa pesan terakhir yang ditampilkan dashboard.
 const DISPLAY_LIMIT: usize = 200;
+/// Berapa ingatan terbaru yang ditampilkan dashboard.
+const MEMORY_LIMIT: usize = 200;
 /// Kanal percakapan yang dibuka dari dashboard.
 const CHANNEL: &str = "dashboard";
 struct ApiError(StatusCode, String);
@@ -57,6 +59,9 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/agents/{id}/messages", get(messages))
         .route("/api/agents/{id}/chat", post(chat))
         .route("/api/approvals/{id}", post(approve))
+        .route("/api/agents/{id}/memories", get(memories))
+        .route("/api/agents/{id}/memories/{memory}", delete(forget))
+        .route("/api/schedules", get(schedules))
         .route_layer(middleware::from_fn_with_state(app.clone(), require_session));
 
     Router::new()
@@ -202,4 +207,29 @@ async fn approve(State(app): State<Arc<App>>, Path(id): Path<u64>, Json(request)
     } else {
         Err(ApiError(StatusCode::NOT_FOUND, "permintaan izin itu sudah tidak menunggu".into()))
     }
+}
+
+async fn memories(State(app): State<Arc<App>>, Path(id): Path<String>) -> Result<Response, ApiError> {
+    agent_index(&app, &id)?;
+    Ok(Json(app.db.list_memories(&id, MEMORY_LIMIT).map_err(db_error)?).into_response())
+}
+
+async fn forget(State(app): State<Arc<App>>, Path((id, memory)): Path<(String, i64)>) -> Result<StatusCode, ApiError> {
+    agent_index(&app, &id)?;
+    if app.db.delete_memory(&id, memory).map_err(db_error)? {
+        Ok(StatusCode::NO_CONTENT)
+    } else {
+        Err(ApiError(StatusCode::NOT_FOUND, "ingatan itu tidak ada".into()))
+    }
+}
+
+/// Jadwal dari config, masing-masing dengan hasil jalan terakhirnya.
+async fn schedules(State(app): State<Arc<App>>) -> Result<Json<Vec<Value>>, ApiError> {
+    let mut list = Vec::new();
+    for schedule in &app.config.schedules {
+        let last = app.db.last_run(&schedule.id).map_err(db_error)?;
+        let last = last.map(|run| json!({ "at": run.minute * 60, "ok": run.ok, "output": run.output }));
+        list.push(json!({ "id": schedule.id, "agent": schedule.agent, "cron": schedule.cron, "prompt": schedule.prompt, "last": last }));
+    }
+    Ok(Json(list))
 }

@@ -25,7 +25,7 @@ fn config_with(provider: SocketAddr, approval: &str) -> String {
     format!(
         "[[providers]]\nname = \"tiruan\"\nbase_url = \"http://{provider}/v1\"\n\n\
          [[mcp]]\nname = \"hitung\"\ncommand = \"python3\"\nargs = [{FIXTURE:?}]\napproval = \"{approval}\"\nidle_seconds = 60\n\n\
-         [[agents]]\nid = \"buddy\"\nname = \"Buddy\"\nprovider = \"tiruan\"\nmodel = \"m1\"\nmcp = [\"hitung\"]\n"
+         [[agents]]\nid = \"buddy\"\nname = \"Buddy\"\nprovider = \"tiruan\"\nmodel = \"m1\"\nmcp = [\"hitung\"]\nmemory = false\n"
     )
 }
 
