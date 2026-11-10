@@ -152,3 +152,17 @@ pub async fn read_event(response: &mut reqwest::Response, name: &str) -> (String
         text.push_str(&String::from_utf8_lossy(&chunk));
     }
 }
+
+/// Server MCP stdio tiruan (butuh python3).
+pub const MOCK_MCP: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/mock_mcp.py");
+
+/// Menunggu sampai `ready` benar; untuk pekerjaan yang berjalan di latar, seperti bot dan jadwal.
+pub async fn wait_for(what: &str, mut ready: impl FnMut() -> bool) {
+    for _ in 0..250 {
+        if ready() {
+            return;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    panic!("tidak terjadi dalam 5 detik: {what}");
+}

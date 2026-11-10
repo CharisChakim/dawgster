@@ -26,6 +26,8 @@ use crate::{
 
 /// Berapa pesan terakhir yang ditampilkan dashboard.
 const DISPLAY_LIMIT: usize = 200;
+/// Kanal percakapan yang dibuka dari dashboard.
+const CHANNEL: &str = "dashboard";
 struct ApiError(StatusCode, String);
 
 impl IntoResponse for ApiError {
@@ -127,7 +129,7 @@ async fn agents(State(app): State<Arc<App>>) -> Json<Vec<Value>> {
 
 async fn messages(State(app): State<Arc<App>>, Path(id): Path<String>) -> Result<Response, ApiError> {
     agent_index(&app, &id)?;
-    let history = match app.db.find_conversation(&id).map_err(db_error)? {
+    let history = match app.db.find_conversation(&id, CHANNEL).map_err(db_error)? {
         Some(conversation) => app.db.history(conversation, DISPLAY_LIMIT).map_err(db_error)?,
         None => Vec::new(),
     };
@@ -157,7 +159,7 @@ async fn chat(
     let turn = app.turns[index].clone().try_lock_owned().map_err(|_| {
         ApiError(StatusCode::CONFLICT, format!("{} masih menjawab pesan sebelumnya", app.config.agents[index].name))
     })?;
-    let conversation = app.db.conversation_for(&id).map_err(db_error)?;
+    let conversation = app.db.conversation_for(&id, CHANNEL).map_err(db_error)?;
 
     let (sender, receiver) = mpsc::unbounded_channel();
     let task_app = app.clone();

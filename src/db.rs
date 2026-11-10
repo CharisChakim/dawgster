@@ -41,6 +41,7 @@ const MIGRATIONS: &[&str] = &[
     CREATE INDEX messages_conversation ON messages(conversation_id, id);
     ",
     "ALTER TABLE messages ADD COLUMN meta TEXT;",
+    "ALTER TABLE conversations ADD COLUMN channel TEXT NOT NULL DEFAULT 'dashboard';",
 ];
 
 impl Db {
@@ -69,24 +70,27 @@ impl Db {
         self.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
-    /// Percakapan terbaru agen ini, kalau sudah ada.
-    pub fn find_conversation(&self, agent_id: &str) -> Result<Option<i64>> {
+    /// Percakapan terbaru agen ini di satu kanal (`dashboard`, `telegram:<chat>`, ...), kalau sudah ada.
+    pub fn find_conversation(&self, agent_id: &str, channel: &str) -> Result<Option<i64>> {
         self.conn()
             .query_row(
-                "SELECT id FROM conversations WHERE agent_id = ?1 ORDER BY id DESC LIMIT 1",
-                [agent_id],
+                "SELECT id FROM conversations WHERE agent_id = ?1 AND channel = ?2 ORDER BY id DESC LIMIT 1",
+                [agent_id, channel],
                 |row| row.get(0),
             )
             .optional()
     }
 
-    /// Percakapan terbaru agen ini; dibuat bila belum ada.
-    pub fn conversation_for(&self, agent_id: &str) -> Result<i64> {
-        if let Some(id) = self.find_conversation(agent_id)? {
+    /// Percakapan terbaru agen ini di satu kanal; dibuat bila belum ada.
+    pub fn conversation_for(&self, agent_id: &str, channel: &str) -> Result<i64> {
+        if let Some(id) = self.find_conversation(agent_id, channel)? {
             return Ok(id);
         }
         let conn = self.conn();
-        conn.execute("INSERT INTO conversations(agent_id, created_at) VALUES (?1, ?2)", params![agent_id, now()])?;
+        conn.execute(
+            "INSERT INTO conversations(agent_id, channel, created_at) VALUES (?1, ?2, ?3)",
+            params![agent_id, channel, now()],
+        )?;
         Ok(conn.last_insert_rowid())
     }
 
@@ -127,10 +131,11 @@ mod tests {
     #[test]
     fn history_keeps_the_last_messages_in_order() {
         let db = Db::open_in_memory().unwrap();
-        assert_eq!(db.find_conversation("a").unwrap(), None);
-        let id = db.conversation_for("a").unwrap();
-        assert_eq!(db.conversation_for("a").unwrap(), id);
-        assert_ne!(db.conversation_for("b").unwrap(), id);
+        assert_eq!(db.find_conversation("a", "dashboard").unwrap(), None);
+        let id = db.conversation_for("a", "dashboard").unwrap();
+        assert_eq!(db.conversation_for("a", "dashboard").unwrap(), id);
+        assert_ne!(db.conversation_for("b", "dashboard").unwrap(), id);
+        assert_ne!(db.conversation_for("a", "telegram:7").unwrap(), id, "tiap kanal punya percakapannya sendiri");
 
         for text in ["satu", "dua", "tiga"] {
             db.add_message(id, "user", text, None).unwrap();
@@ -153,6 +158,7 @@ mod tests {
         let db = Db::prepare(conn).unwrap();
         let version: i64 = db.conn().pragma_query_value(None, "user_version", |row| row.get(0)).unwrap();
         assert_eq!(version as usize, MIGRATIONS.len());
+        assert_eq!(db.find_conversation("a", "dashboard").unwrap(), Some(1), "percakapan lama menjadi milik dashboard");
         let old = db.history(1, 10).unwrap();
         assert_eq!((old[0].content.as_str(), &old[0].meta), ("lama", &None));
     }

@@ -18,7 +18,7 @@ use common::{read_event, scripted_provider, serve, site_with, text_stream, tool_
 use dawgster::{config, mcp::Mcp};
 use serde_json::{Value, json};
 
-const FIXTURE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/mock_mcp.py");
+use common::MOCK_MCP as FIXTURE;
 
 /// Satu agen `buddy` dengan server stdio tiruan `hitung`.
 fn config_with(provider: SocketAddr, approval: &str) -> String {

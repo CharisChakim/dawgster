@@ -17,6 +17,8 @@ pub struct Config {
     pub mcp: Vec<McpServer>,
     #[serde(default)]
     pub agents: Vec<Agent>,
+    #[serde(default)]
+    pub telegram: Vec<Telegram>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -96,6 +98,26 @@ pub struct McpServer {
 
 fn default_idle_seconds() -> u64 {
     300
+}
+
+/// Satu bot Telegram untuk satu agen.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Telegram {
+    pub agent: String,
+    /// Nama variabel lingkungan berisi token bot dari BotFather.
+    pub token_env: String,
+    #[serde(skip)]
+    pub token: Secret,
+    /// ID pengguna Telegram yang dilayani. Wajib diisi: bot Telegram bisa dihubungi siapa saja.
+    pub allowed_users: Vec<i64>,
+    /// Alamat Bot API. Hanya perlu diubah untuk server Bot API sendiri atau untuk tes.
+    #[serde(default = "default_telegram_api")]
+    pub api_base: String,
+}
+
+fn default_telegram_api() -> String {
+    "https://api.telegram.org".into()
 }
 
 /// Apakah pemilik ditanya dulu sebelum tool server ini dijalankan. Bawaannya ya: tool bisa bertindak
@@ -214,6 +236,29 @@ pub fn parse(text: &str, env: impl Fn(&str) -> Option<String>) -> Result<Config,
         }
     }
 
+    let mut bots = HashSet::new();
+    for bot in &mut config.telegram {
+        let agent = &bot.agent;
+        if !ids.contains(agent) {
+            return Err(format!("telegram: agent \"{agent}\" tidak ada di [[agents]]"));
+        }
+        if !bots.insert(agent.clone()) {
+            return Err(format!("telegram: agent \"{agent}\" punya lebih dari satu bot"));
+        }
+        if bot.allowed_users.is_empty() {
+            return Err(format!("telegram \"{agent}\": allowed_users kosong; isi ID pengguna Telegram yang boleh memakai bot"));
+        }
+        if !bot.api_base.starts_with("http://") && !bot.api_base.starts_with("https://") {
+            return Err(format!("telegram \"{agent}\": api_base harus diawali http:// atau https://"));
+        }
+        bot.api_base = bot.api_base.trim_end_matches('/').to_string();
+        let variable = &bot.token_env;
+        let token = env(variable).filter(|v| !v.is_empty()).ok_or_else(|| {
+            format!("telegram \"{agent}\": token_env menunjuk variabel lingkungan {variable} yang tidak diisi")
+        })?;
+        bot.token = Secret(token);
+    }
+
     Ok(config)
 }
 
@@ -297,6 +342,22 @@ mod tests {
 
         let unknown = format!("{BASE}mcp = [\"tidak-ada\"]\n");
         assert!(parse(&unknown, env(Some("k"))).unwrap_err().contains("tidak-ada"));
+    }
+
+    #[test]
+    fn telegram_bots_are_checked_at_load() {
+        let bot = |extra: &str| format!("{BASE}\n[[telegram]]\nagent = \"buddy\"\ntoken_env = \"KEY\"\n{extra}");
+        let config = parse(&bot("allowed_users = [42]\n"), env(Some("1:token-bot"))).unwrap();
+        assert_eq!(config.telegram[0].api_base, "https://api.telegram.org");
+        assert_eq!(config.telegram[0].token.expose(), "1:token-bot");
+        assert!(!format!("{config:?}").contains("token-bot"));
+
+        let open = parse(&bot("allowed_users = []\n"), env(Some("k"))).unwrap_err();
+        assert!(open.contains("allowed_users"), "{open}");
+        let twice = bot("allowed_users = [1]\n") + "\n[[telegram]]\nagent = \"buddy\"\ntoken_env = \"KEY\"\nallowed_users = [1]\n";
+        assert!(parse(&twice, env(Some("k"))).unwrap_err().contains("lebih dari satu"));
+        let stray = bot("allowed_users = [1]\n").replace("agent = \"buddy\"", "agent = \"kucing\"");
+        assert!(parse(&stray, env(Some("k"))).unwrap_err().contains("kucing"));
     }
 
     #[test]

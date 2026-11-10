@@ -8,7 +8,7 @@ use dawgster::{
     config::{self, Config},
     app::App,
     db::Db,
-    web,
+    telegram, web,
 };
 
 const USAGE: &str = "dawgster [--config <file>] | --version";
@@ -65,6 +65,10 @@ async fn run() -> Result<(), String> {
             reaper.mcp.reap_idle(Instant::now());
         }
     });
+
+    for bot in 0..app.config.telegram.len() {
+        tokio::spawn(telegram::run(app.clone(), bot));
+    }
 
     axum::serve(listener, web::router(app))
         .with_graceful_shutdown(shutdown())
