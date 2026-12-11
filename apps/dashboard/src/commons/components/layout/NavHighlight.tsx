@@ -59,8 +59,8 @@ export function NavHighlight({ nav }: { nav: RefObject<HTMLElement | null> }) {
       aria-hidden="true"
       data-current-mark=""
       className={cn(
-        "pointer-events-none absolute top-0 left-0 -z-10 rounded-[14px] bg-secondary/10",
-        moves && "transition-[translate] duration-200 ease-out",
+        "pointer-events-none absolute top-0 left-0 -z-10 rounded-xl border border-secondary/15 bg-secondary/10",
+        moves && "transition-[translate] duration-200 ease-[cubic-bezier(0.2,0.8,0.2,1)]",
         !place && "invisible",
       )}
       style={place ? { translate: `${place.left}px ${place.top}px`, width: place.width, height: place.height } : undefined}

@@ -89,7 +89,7 @@ describe("an account of a file CLI signed in on the Models page", () => {
     const read = await service.useOf(WORDS, "own", [coder]);
     expect(read.seen).toBeNull();
     // Coder has no sign-in of its own either: its words printed none, which is no use, said of Coder alone.
-    expect(read.agents).toEqual([{ id: "coder", seen: null }]);
+    expect(read.agents).toEqual([{ id: "coder", seen: null, readFailed: false }]);
     expect(service.rotation.limited("words", "own", "any-model")).toBeNull();
     expect(existsSync(join(accounts, "words", "own"))).toBe(false);
   });

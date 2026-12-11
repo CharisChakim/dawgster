@@ -35,12 +35,10 @@ type UpdateModule = typeof import("nouride-update");
 let provider: UpdateModule | null = null;
 
 /**
- * Where releases come from, when something other than the public GitHub mirror should answer.
+ * The release feed is separate from the code that verifies and installs its builds.
  *
- * Null on every public edition, which is what keeps them on GitHub. A Device build's appliance
- * plugin sets it through the engine seam: its source
- * asks the Nouverse service and downloads from short-lived storage URLs. Nothing about verifying
- * or swapping changes with it — those stay the update plugin's.
+ * A Dawgster checkout has no feed by default. Using the upstream feed here would offer
+ * a Nouride binary as a successor to the fork, so the updater only runs with an explicit source.
  */
 let releaseSource: import("nouride-update").ReleaseSource | null = null;
 
@@ -56,11 +54,6 @@ let trackOf: () => import("nouride-update").UpdateTrack = () => "latest";
 
 export function followUpdateTrack(read: () => import("nouride-update").UpdateTrack): void {
   trackOf = read;
-}
-
-/** The source in force: the one set above, else the plugin's own GitHub source. */
-function activeSource(mod: UpdateModule): import("nouride-update").ReleaseSource {
-  return releaseSource ?? mod.githubSource();
 }
 
 export type UpdateCheck = Awaited<ReturnType<UpdateModule["checkForUpdate"]>>;
@@ -101,7 +94,7 @@ export async function resolveUpdateProvider(): Promise<boolean> {
 }
 
 export function updateSupported(): boolean {
-  return provider !== null;
+  return provider !== null && releaseSource !== null;
 }
 
 /** What this daemon is, in the shape the plugin and the dashboard both read. */
@@ -109,16 +102,10 @@ export async function describeInstall(dataDir: string): ReturnType<typeof gather
   return await gatherInstallFacts(dataDir);
 }
 
-class UpdatesUnavailable extends Error {
-  override name = "UpdatesUnavailable";
-  constructor() {
-    super("this build cannot check for updates: it was built without the update provider");
-  }
-}
-
-function required(): UpdateModule {
-  if (!provider) throw new UpdatesUnavailable();
-  return provider;
+function required(): { mod: UpdateModule; source: import("nouride-update").ReleaseSource } {
+  if (!releaseSource) throw new Error("No release channel is configured for this Dawgster build.");
+  if (!provider) throw new Error("This build does not include the update provider.");
+  return { mod: provider, source: releaseSource };
 }
 
 /**
@@ -129,8 +116,8 @@ function required(): UpdateModule {
  * API allows sixty requests an hour.
  */
 export async function checkForUpdate(dataDir: string, force = false): Promise<UpdateCheck> {
-  const mod = required();
-  return await mod.checkForUpdate({ facts: await gatherInstallFacts(dataDir), force, source: activeSource(mod), track: trackOf() });
+  const { mod, source } = required();
+  return await mod.checkForUpdate({ facts: await gatherInstallFacts(dataDir), force, source, track: trackOf() });
 }
 
 /** Where the transfer has got to. `idle` in a build with no provider, rather than an error. */
@@ -150,9 +137,9 @@ export function downloadState(): DownloadSnapshot {
  * and starts again when it differs, which it can only do if it is told the current one.
  */
 export async function startDownload(dataDir: string): Promise<{ check: UpdateCheck; download: DownloadSnapshot }> {
-  const mod = required();
+  const { mod, source } = required();
   const facts = await gatherInstallFacts(dataDir);
-  const check = await mod.checkForUpdate({ facts, source: activeSource(mod), track: trackOf() });
+  const check = await mod.checkForUpdate({ facts, source, track: trackOf() });
 
   if (!check.newer || !check.plan) throw new Error(`already on the newest release for this edition (${check.current})`);
   if (!check.plan.can) throw new Error(`${check.plan.reason}. Instead: ${check.plan.instead.join(" ; ")}`);
@@ -193,10 +180,10 @@ async function settleDownload(): Promise<DownloadSnapshot> {
  * disk and report the right one.
  */
 export async function installDownloaded(dataDir: string): Promise<{ report: ApplyReport; plan: UpdatePlan }> {
-  const mod = required();
+  const { mod, source } = required();
   return await installStagedDownload({
     mod,
-    source: activeSource(mod),
+    source,
     facts: await gatherInstallFacts(dataDir),
     download: download ?? { snapshot: downloadState, discard: async () => downloadState() },
     fetchImpl: fetch,

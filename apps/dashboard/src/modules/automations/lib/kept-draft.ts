@@ -19,6 +19,7 @@ import type { Step } from "./steps";
 
 /** The key of the one being made, among the ids of those that exist. No automation's id is this word. */
 export const NEW = "new";
+export const NEW_WORKFLOW = ":new-workflow";
 /** The most kept for one person: each can hold scripts, and a browser gives a page a few megabytes. The oldest go first. */
 export const KEPT_MOST = 20;
 

@@ -53,13 +53,13 @@ describe("Reload, in the menu", () => {
     });
   });
 
-  test("folded to icons on Chats, it is a tile with its name under it, and loads the dashboard again too", async () => {
+  test("folded to icons on Chats, its icon has an accessible name and reloads the dashboard", async () => {
     const reload = watched();
     try {
       await renderPage("/chat", async (host) => {
         await eventually(() => host.querySelector('button[aria-label="Expand the menu"]') !== null && reloads(host).length === 1, 4_000, "the folded menu's tile");
         const tile = reloads(host)[0]!;
-        expect(tile.textContent?.trim()).toBe("Reload");
+        expect(tile.title).toBe("Reload");
         expect(tile.getAttribute("aria-label")).toBe("Reload the dashboard");
         tile.click();
         expect(reload.count()).toBe(1);

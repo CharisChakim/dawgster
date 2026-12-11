@@ -101,7 +101,7 @@ export default function SetupPage({ place = {} }: { place?: SetupPlace }) {
         <HomeAppLeave className="mb-3 ml-0" />
         <header className="text-center space-y-2">
           <Mascot pose="waving" decorative className="mx-auto w-28" />
-          <h1 className="text-2xl text-base-content sm:text-3xl">Set up Nouride</h1>
+          <h1 className="text-2xl text-base-content sm:text-3xl">Set up Dawgster</h1>
           <p className="text-base-content/65 text-sm max-w-md mx-auto">
             Connect a model, create your first agent, and choose how it remembers. Three short steps.
           </p>

@@ -1,5 +1,5 @@
 /**
- * Every field that suggests says when its whole list is shown. A model's field shows it on a press in a wide window
+ * Every field that uses the shared Combobox says when its whole list is shown. A model's field shows it on a press in a wide window
  * (`listOnPress={wide}`), and waits for typing or its arrow on a phone, where a list opened on a press moves under the
  * keyboard; a field answered by picking from what is listed shows it on focus. One that said neither listed nothing
  * until something was typed: an agent's Coding CLI page had a model field that looked empty of choices.
@@ -33,7 +33,6 @@ const MODEL_FIELDS = [
   "modules/models/components/ModelTiers.tsx",
   "modules/memories/model-field.tsx",
   "modules/setup/AgentStep.tsx",
-  "commons/components/chat/ChatChoice.tsx",
 ];
 
 describe("a field that suggests", () => {

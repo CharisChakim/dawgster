@@ -13,6 +13,7 @@ import { createMcpSearchTool } from "@/modules/tools/builtins/mcp-search.ts";
 import {
   createLogger,
   isOpenAgent,
+  type ExecSecret,
   type LoadedAgent,
   type GateAsk,
   type GateDecision,
@@ -379,6 +380,8 @@ export interface AgentToolset {
   gate(name: string, args: Record<string, unknown>, ctx: ToolContext): GateDecision;
   /** Per-agent blocked command patterns, applied by `exec`. */
   blockedPatterns: string[];
+  /** Command credentials this turn may use, as names and bindings only. */
+  execSecrets?: ExecSecret[];
   /**
    * How many helpers `delegate` may have working in the background for this agent, as this toolset was resolved —
    * `[delegate] max_background`. 0, or absent: `delegate`'s schema has no `background`, and the harness says nothing of it.
@@ -752,6 +755,7 @@ export function resolveToolset(
       };
     },
     blockedPatterns: blocked,
+    ...(childEnv?.bindingsFor ? { execSecrets: childEnv.bindingsFor(agent.config.id) } : {}),
     ...(delegate && backgroundHelpers > 0 ? { backgroundHelpers } : {}),
     ...(deps?.machine ? { machine: deps.machine(agent.config.id) } : {}),
   };

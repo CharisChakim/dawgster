@@ -66,6 +66,7 @@ export function claudeUse(answer: unknown): CliUse | null {
 
 export const claudeCode: CliRow = {
   id: "claude-code",
+  mark: "asterisk",
   name: "Claude Code",
   maker: "Anthropic",
   terms: "https://www.anthropic.com/legal/consumer-terms",

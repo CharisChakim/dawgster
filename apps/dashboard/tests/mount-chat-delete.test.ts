@@ -166,8 +166,15 @@ describe("deleting the chat or room on screen", () => {
     expect(recorded.deletes).toEqual(["/sessions/ses_a", "/sessions/ses_b"]);
   });
 
-  test("a new chat has nothing to delete, so no menu", async () => {
-    const html = await renderPage("/chat");
-    expect(html).not.toContain('aria-label="More for this');
+  test("a new chat links to the agent files without offering deletion", async () => {
+    await renderPage("/chat", async (host) => {
+      const menu = byLabel(header(host), "More for this conversation");
+      expect(menu).not.toBeNull();
+      menu!.click();
+      const files = () => [...dom.document.body.querySelectorAll("a")].find((link) => link.textContent?.trim() === "Agent files");
+      await eventually(() => files() !== undefined, 2_000, "the agent files link");
+      expect(files()!.getAttribute("href")).toMatch(/^\/dashboard\/agents\/[^/]+$/);
+      expect(bodyButton("Delete conversation")).toBeUndefined();
+    });
   });
 });

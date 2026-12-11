@@ -4,14 +4,16 @@
  */
 
 import { describe, expect, test } from "bun:test";
-import { DAILY, SETTINGS, isCurrent, visible } from "@/commons/components/layout/nav";
+import { DAILY, OCCASIONAL, SETTINGS, isCurrent, visible } from "@/commons/components/layout/nav";
 import { sectionTabs } from "@/commons/components/layout/SectionTabs";
 
 const item = (to: string) => DAILY.find((one) => one.to === to)!;
 
 describe("the page you are on", () => {
   test("is a section's item on the pages it holds, and on the pages under them", () => {
-    expect(["/work", "/automations", "/automations/cron_1", "/automations/new", "/missions", "/missions/msn_1", "/jobs/job_1"].every((path) => isCurrent(item("/work"), path))).toBe(true);
+    expect(["/work", "/missions", "/missions/msn_1", "/jobs/job_1"].every((path) => isCurrent(item("/work"), path))).toBe(true);
+    const automations = OCCASIONAL.find((one) => one.to === "/automations")!;
+    expect(["/automations", "/automations/cron_1", "/automations/new"].every((path) => isCurrent(automations, path) && !isCurrent(item("/work"), path))).toBe(true);
     // The agents' workspace is a page of Agents, and not one of Work for the letters its name begins with.
     expect(isCurrent(item("/agents"), "/workspace")).toBe(true);
     expect(isCurrent(item("/work"), "/workspace")).toBe(false);
@@ -27,9 +29,9 @@ describe("the page you are on", () => {
   });
 });
 
-test("Agents is drawn as a cat, in the sidebar and the tab bar alike (both read DAILY)", async () => {
-  const { Cat } = await import("lucide-react");
-  expect(item("/agents").icon).toBe(Cat);
+test("Agents is drawn as a dog in the sidebar and the tab bar", async () => {
+  const { Dog } = await import("lucide-react");
+  expect(item("/agents").icon).toBe(Dog);
 });
 
 test("the menu leaves the dashboard nowhere: the manual is at the foot of Settings", async () => {
@@ -59,10 +61,10 @@ test("the community is beside the manual at the foot of Settings, and only there
 
 describe("a section's tabs", () => {
   test("over its list pages, and none over one mission or one agent", () => {
-    expect(sectionTabs("/jobs")?.map((tab) => tab.label)).toEqual(["Overview", "Automations", "Missions", "Helpers"]);
+    expect(sectionTabs("/jobs")?.map((tab) => tab.label)).toEqual(["Overview", "Automations", "Workflows", "Missions", "Helpers"]);
     // The first one alone carries a count: what waits is answered there.
-    expect(sectionTabs("/jobs")?.map((tab) => tab.badge !== undefined)).toEqual([true, false, false, false]);
-    expect(sectionTabs("/automations")?.map((tab) => tab.to)).toEqual(["/work", "/automations", "/missions", "/jobs"]);
+    expect(sectionTabs("/jobs")?.map((tab) => tab.badge !== undefined)).toEqual([true, false, false, false, false]);
+    expect(sectionTabs("/automations")?.map((tab) => tab.to)).toEqual(["/work", "/automations", "/workflows", "/missions", "/jobs"]);
     // Schedule and Webhooks are not pages of the section any more: their addresses land on Automations.
     expect(sectionTabs("/schedule")).toBeNull();
     expect(sectionTabs("/webhooks")).toBeNull();
@@ -92,11 +94,11 @@ describe("what a person may see", () => {
     expect(shown({ admin: true, onBox: true })).not.toContain("Logs");
     expect(shown({ admin: true, onBox: true })).not.toContain("Update");
     expect(shown({ admin: true, onBox: false })).not.toContain("My Box");
-    expect(shown({ admin: true, onBox: true })).toEqual(expect.arrayContaining(["My Box", "Models", "Secrets"]));
+    expect(shown({ admin: true, onBox: true })).toEqual(expect.arrayContaining(["My Box", "Models", "Vault"]));
   });
 
   test("Nougate's page is opened from Models, not the menu: Models is the page you are on there", () => {
-    expect(SETTINGS[0]!.items.map((one) => one.label)).toEqual(["Models", "Secrets"]);
+    expect(SETTINGS[0]!.items.map((one) => one.label)).toEqual(["Models", "Vault"]);
     expect(SETTINGS[0]!.items[0]!.holds).toEqual(["/llm-gateway"]);
   });
 
@@ -114,6 +116,6 @@ describe("System, an admin's", () => {
     // Update is theirs to open from Settings, as Logs is: no bar over it either.
     expect(sectionTabs("/update", false)).toBeNull();
     // The other sections are everyone's.
-    expect(sectionTabs("/work", false)?.map((tab) => tab.label)).toEqual(["Overview", "Automations", "Missions", "Helpers"]);
+    expect(sectionTabs("/work", false)?.map((tab) => tab.label)).toEqual(["Overview", "Automations", "Workflows", "Missions", "Helpers"]);
   });
 });

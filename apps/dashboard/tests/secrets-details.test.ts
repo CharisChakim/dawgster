@@ -192,7 +192,10 @@ describe("how the secrets are kept", () => {
   test("said by how far the key is, and the one worth acting on marked so", async () => {
     const { lockWords } = await import("@/modules/secrets/components/LockNote");
     expect(lockWords({ encrypted: true, key: { where: "/etc/nouride/nouride.env", level: "outside" } })).toEqual({ text: "Your secrets are saved locked, and the key that opens them is kept apart from them.", warn: false });
-    expect(lockWords({ encrypted: true, key: { where: "/srv/nouride/.env", level: "install" } }).text).toContain("moves somewhere safer the next time Nouride is installed again");
+    expect(lockWords({ encrypted: true, key: { where: "/srv/nouride/.env", level: "install" } })).toMatchObject({
+      text: expect.stringContaining("move the key outside the installation folder"),
+      warn: true,
+    });
     expect(lockWords({ encrypted: true, key: { where: "/app/.nouride/encryption.key", level: "data" } })).toMatchObject({ warn: true });
     expect(lockWords({ encrypted: false }).text).toBe("Your secrets will be locked a few minutes after this update finishes.");
     for (const lock of [{ encrypted: true, key: { where: "/x", level: "outside" as const } }, { encrypted: true, key: { where: "/x", level: "install" as const } }, { encrypted: true, key: { where: "/x", level: "data" as const } }, { encrypted: false }]) {

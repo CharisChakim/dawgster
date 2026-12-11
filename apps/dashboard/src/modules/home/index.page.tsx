@@ -58,7 +58,7 @@ export default function HomePage() {
 
   if (health.error || !health.data) {
     return (
-      <EmptyState pose="offline" title="Nouride is not answering" description="Whoever runs this server can check that Nouride is running." />
+      <EmptyState pose="offline" title="Dawgster is not answering" description="Check that the server is running, then reload this page." />
     );
   }
 
@@ -75,7 +75,7 @@ export default function HomePage() {
 
   return (
     <div className="space-y-6">
-      <Hero name={name} line={summaryLine(awake, roads.length, answers, needs.facts)} aside={<BoxLine health={health.data} agents={status.data?.agents ?? []} />} />
+      <Hero name={name} line={summaryLine(awake, roads.length, answers, needs.facts)} {...(agents[0] ? { agentId: agents[0].id } : {})} aside={<BoxLine health={health.data} agents={status.data?.agents ?? []} />} />
       <BoxWarnings health={health.data} />
 
       {/* A grid's column is as wide as its widest word unless its cards may be narrower: a path in one card pushed the next. */}

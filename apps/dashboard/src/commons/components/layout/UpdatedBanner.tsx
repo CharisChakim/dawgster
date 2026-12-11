@@ -1,34 +1,33 @@
 /**
- * "Nouride was updated", in a strip above the page. A reload, not a forced one: something typed in a form here would go
- * with the page.
- *
- * Two ways a tab learns it: the shell's service worker kept a new build while something was being typed
- * (`NewBuildBar`, `commons/lib/shell-worker.ts`), or, where no worker runs, the tab's code is older than the daemon it
- * talks to (`UpdatedBanner`, `commons/lib/bundle.ts`).
+ * Two ways an open tab learns of a newer dashboard. Its service worker can stage a fresh shell
+ * while someone is typing, or the running server can report a version different from the tab's.
+ * Either way, the person chooses when to reload.
  */
 
 import { useSyncExternalStore } from "react";
-import { RotateCw } from "lucide-react";
+import { ArrowUpCircle, RotateCw } from "lucide-react";
 import { reloadPage } from "@/commons/lib/reload";
 import { newBuildWaiting, onNewBuildWaiting } from "@/commons/lib/shell-worker";
 
-const STRIP = "alert alert-info bg-info/10 text-info border-0 border-b border-info/20 rounded-none px-4 py-2 text-xs flex flex-wrap items-center gap-2 shrink-0";
-
-function ReloadButton() {
+function DashboardUpdateNotice({ detail }: { detail: string }) {
   return (
-    <button type="button" className="btn btn-info btn-xs gap-1" onClick={reloadPage}>
-      <RotateCw size={12} aria-hidden="true" /> Reload
-    </button>
+    <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-primary/20 bg-primary/8 px-3 py-2.5 sm:px-4 motion-safe:animate-workspace-enter">
+      <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/15">
+        <ArrowUpCircle size={17} aria-hidden="true" />
+      </span>
+      <div role="status" className="min-w-40 flex-1">
+        <p className="text-sm font-semibold">Dashboard update ready</p>
+        <p className="text-xs leading-relaxed text-base-content/70">{detail}</p>
+      </div>
+      <button type="button" className="workspace-control btn btn-primary btn-sm ml-auto gap-1.5 max-sm:min-h-11" onClick={reloadPage}>
+        <RotateCw size={14} aria-hidden="true" /> Reload dashboard
+      </button>
+    </div>
   );
 }
 
 export function UpdatedBanner({ running }: { running: string }) {
-  return (
-    <div role="status" className={STRIP}>
-      <span className="font-medium flex-1 min-w-0">Nouride was updated to {running}. This page is still the dashboard from before.</span>
-      <ReloadButton />
-    </div>
-  );
+  return <DashboardUpdateNotice detail={`Dawgster is running ${running}. Reload to see the new dashboard.`} />;
 }
 
 /** Whether the shell's worker is waiting on a reload: the bar below is then the page's word on the update. */
@@ -37,10 +36,5 @@ export function useNewBuildWaiting(): boolean {
 }
 
 export function NewBuildBar() {
-  return (
-    <div role="status" aria-live="polite" className={STRIP}>
-      <span className="font-medium flex-1 min-w-0">Nouride was updated.</span>
-      <ReloadButton />
-    </div>
-  );
+  return <DashboardUpdateNotice detail="Finish any unsaved edits, then reload to see what changed." />;
 }

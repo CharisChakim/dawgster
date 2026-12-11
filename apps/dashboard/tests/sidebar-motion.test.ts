@@ -128,28 +128,12 @@ describe("on a phone, More and the tab bar", () => {
     expect(seen.at).toMatch(/\/agents$/);
   });
 
-  test("among Settings' pages, the sheet's Settings is one line and the one marked; the pages are listed from a laptop up only", async () => {
-    let seen = { phone: [] as string[], phoneCurrent: null as string | null, laptop: [] as string[], laptopCurrent: null as string | null, pages: [] as string[], listed: 0 };
+  test("keeps one Settings entry while browsing a settings page", async () => {
     await renderPage("/models", async (host) => {
-      await eventually(() => host.querySelectorAll(`${MENU} a[href$="/settings"]`).length === 2, 4_000, "the menu's Settings");
-      const [phone, laptop] = [...host.querySelectorAll<HTMLElement>(`${MENU} a[href$="/settings"]`)];
-      const models = host.querySelector<HTMLElement>(`${MENU} a[href$="/models"]`);
-      seen = {
-        phone: words(phone),
-        phoneCurrent: phone!.getAttribute("aria-current"),
-        laptop: words(laptop),
-        laptopCurrent: laptop!.getAttribute("aria-current"),
-        pages: words(models?.parentElement),
-        listed: models ? 1 : 0,
-      };
+      await eventually(() => host.querySelector(`${MENU} a[href$="/settings"][aria-current="page"]`) !== null, 4_000, "the current Settings link");
+      expect(host.querySelectorAll(`${MENU} a[href$="/settings"]`)).toHaveLength(1);
+      expect(host.querySelector(`${MENU} a[href$="/models"]`)).toBeNull();
     });
-    expect(seen.phone).toContain("lg:hidden");
-    expect(seen.phoneCurrent).toBe("page");
-    expect(seen.laptop).toContain("max-lg:hidden");
-    // From a laptop up the page itself is the one marked, as before.
-    expect(seen.laptopCurrent).toBeNull();
-    expect(seen.listed).toBe(1);
-    expect(seen.pages).toContain("max-lg:hidden");
   });
 });
 

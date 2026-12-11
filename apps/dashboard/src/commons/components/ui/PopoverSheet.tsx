@@ -71,30 +71,35 @@ function UnderButton({ onClose, anchor, label, width = 400, align = "end", child
     };
   }, [anchor, width, align]);
 
+  const placed = place !== null;
+  useLayoutEffect(() => {
+    // Browsers refuse to focus children until the first measurement makes the panel visible.
+    if (placed) box.current?.querySelector<HTMLElement>("input, button, a[href]")?.focus({ preventScroll: true });
+  }, [placed]);
+
   useEffect(() => {
     const button = anchor.current;
-    // The panel's own first field or button, so typing a search needs no reach for the mouse.
-    box.current?.querySelector<HTMLElement>("input, button, a[href]")?.focus();
+    const panel = box.current;
     const escape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") closing.current();
     };
     const away = (event: PointerEvent) => {
       const target = event.target as Node;
       // A list one of the panel's own fields opened is drawn at the body (`Combobox`): a press on it picks from the
       // panel, and closing on it took the panel away before the pick landed.
       if (target instanceof Element && target.closest('[role="listbox"]')) return;
-      if (!box.current?.contains(target) && !button?.contains(target)) onClose();
+      if (!panel?.contains(target) && !button?.contains(target)) closing.current();
     };
     document.addEventListener("keydown", escape);
     document.addEventListener("pointerdown", away);
     return () => {
       document.removeEventListener("keydown", escape);
       document.removeEventListener("pointerdown", away);
-      // Without bringing it into view: closed because its button scrolled away, the page would jump back to the button.
-      button?.focus({ preventScroll: true });
+      // Leave a clicked field focused and avoid jumping back to a scrolled-away trigger.
+      const focus = document.activeElement;
+      if (focus === document.body || panel?.contains(focus)) button?.focus({ preventScroll: true });
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per opening; `onClose` is read when it fires
-  }, []);
+  }, [anchor]);
 
   return overPage(
     <div

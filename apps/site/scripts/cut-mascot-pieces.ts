@@ -29,11 +29,12 @@
  */
 
 import { existsSync, mkdirSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import { CUTS, type Colour, type Cut, type Lift, type Part, type Point, type Region } from "./mascot-piece-cuts.ts";
 
 // The repository root, from where this file is: apps/site/scripts/.
-const ROOT = new URL("../../..", import.meta.url).pathname.replace(/\/$/, "");
+const ROOT = fileURLToPath(new URL("../../..", import.meta.url)).replace(/\/$/, "");
 const MASCOT = `${ROOT}/packages/shared/assets/mascot`;
 const PIECES = `${MASCOT}/pieces`;
 /** More pixels than this far from the pose, and a part was lost rather than an edge softened. */
@@ -250,7 +251,9 @@ function farFromPose(pose: Pose, pieces: readonly Piece[]): number {
 
 /** A pose cut into its parts, each on the pose's canvas. */
 async function cutPose(cut: Cut): Promise<{ W: number; H: number; pieces: Piece[] }> {
-  const pose = sharp(`${MASCOT}/${cut.pose}`).ensureAlpha();
+  const sharedPose = `${MASCOT}/${cut.pose}`;
+  const source = existsSync(sharedPose) ? sharedPose : `${ROOT}/docs/design/mascot/${cut.pose}`;
+  const pose = sharp(source).ensureAlpha();
   const [left, top, width, height] = cut.crop ?? [0, 0, 0, 0];
   const { data: src, info } = await (cut.crop ? pose.extract({ left, top, width, height }) : pose).raw().toBuffer({ resolveWithObject: true });
   const { width: W, height: H } = info;

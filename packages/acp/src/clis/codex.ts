@@ -25,6 +25,7 @@ export function codexUse(answer: unknown): CliUse | null {
 
 export const codex: CliRow = {
   id: "codex",
+  mark: "command",
   name: "Codex",
   maker: "OpenAI",
   terms: "https://openai.com/policies/terms-of-use/",

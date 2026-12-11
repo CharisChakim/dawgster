@@ -10,8 +10,11 @@ import { ChevronLeft, LogOut, Moon, PanelLeftClose, RotateCw, Sun } from "lucide
 import type { Principal } from "@nouride/wire";
 import { Mascot } from "@/commons/components/brand/Mascot";
 import { BoxCard } from "@/commons/components/layout/BoxCard";
+import { ProviderShortcuts } from "@/commons/components/layout/ProviderShortcuts";
 import { SidebarNav } from "@/commons/components/layout/nav";
+import { MobileWorkspaceActions, UpdatesLink } from "@/commons/components/layout/WorkspaceHeader";
 import { SidebarVersion } from "@/commons/components/layout/SidebarVersion";
+import { onChats } from "@/commons/lib/chat-place";
 import { HOME_APP_BACK, inHomeApp } from "@/commons/lib/home-app";
 import { reloadPage } from "@/commons/lib/reload";
 import type { Theme } from "@/commons/lib/theme";
@@ -23,10 +26,12 @@ const FOOT = "btn btn-ghost btn-square size-10 text-base-content/70 hover:text-b
 /** Nouride's name, its head and its version: the sidebar's head, and the head of More's sheet. */
 export function SidebarBrand() {
   return (
-    <Link to="/" className="group flex items-center gap-2.5">
-      <Mascot pose="head" decorative className="w-9 transition-transform duration-150 group-active:scale-95" />
+    <Link to="/" className="group flex min-h-11 items-center gap-2.5 rounded-xl focus-visible:ring-2 focus-visible:ring-secondary/60">
+      <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary/10">
+        <Mascot pose="head" decorative className="w-9 transition-transform duration-150 group-active:scale-95" />
+      </span>
       <div className="leading-tight">
-        <p className="font-display text-lg font-medium tracking-tight text-base-content">Nouride</p>
+        <p className="text-base font-extrabold tracking-tight text-base-content">Dawgster</p>
         <SidebarVersion />
       </div>
     </Link>
@@ -43,6 +48,7 @@ export function Sidebar({
   reload = reloadPage,
   inSheet = false,
   onFold,
+  onNavigate,
 }: {
   pathname: string;
   where: { admin: boolean; onBox: boolean };
@@ -57,13 +63,14 @@ export function Sidebar({
   inSheet?: boolean;
   /** Folds the menu to its icons: offered on the pages where it folds (`side-menu-fold.ts`). */
   onFold?: () => void;
+  onNavigate?: (() => void) | undefined;
 }) {
   const label = principal?.user?.displayName?.trim() ?? "";
   return (
-    <div className="flex h-full w-full flex-col lg:w-64">
+    <div className="flex h-full w-full flex-col lg:w-60">
       {/* In More's sheet, the sheet's own head carries the name and the close (`Sheet`). */}
       {inSheet ? null : (
-        <div className="flex h-16 shrink-0 items-center justify-between px-5">
+        <div className="flex h-16 shrink-0 items-center justify-between gap-2 border-b border-base-content/[0.07] px-4">
           <SidebarBrand />
           {onFold ? (
             <button type="button" className="btn btn-ghost btn-square size-10 text-base-content/70 hover:text-base-content" onClick={onFold} aria-label="Fold the menu to icons" title="Icons only">
@@ -74,8 +81,10 @@ export function Sidebar({
       )}
       <SidebarNav pathname={pathname} where={where} />
 
-      <div className="shrink-0 space-y-2 p-3">
-        <BoxCard />
+      <div className="shrink-0 space-y-2 border-t border-base-content/[0.07] p-3">
+        {inSheet ? <MobileWorkspaceActions admin={where.admin} expanded onNavigate={onNavigate} /> : where.admin && <ProviderShortcuts />}
+        {!inSheet && onChats(pathname) && <UpdatesLink />}
+        <BoxCard admin={where.admin} />
         <div className="flex items-center gap-2 px-1">
           <span className="grid size-8 shrink-0 place-items-center rounded-full bg-secondary/10 text-xs font-bold text-secondary">
             {(label || principal?.actor || "?").slice(0, 1).toUpperCase()}

@@ -44,6 +44,7 @@ describe("the rule", () => {
       "modules/home/components/UsageRoutes.tsx",
       "modules/logs/components/AuditLog.tsx",
       "modules/people/index.page.tsx",
+      "modules/usage/report.tsx",
       "modules/users/index.page.tsx",
     ]);
     for (const path of tables) {

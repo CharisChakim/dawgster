@@ -40,6 +40,7 @@ import { registerUserRoutes } from "./routes/users.ts";
 import { registerApprovalRoutes } from "./routes/approvals.ts";
 import { registerAccessRoutes } from "./routes/access.ts";
 import { registerPolicyRoutes } from "./routes/policy.ts";
+import { registerUsageRoutes } from "./routes/usage.ts";
 import { registerJobQuietRoutes } from "./routes/job-quiet.ts";
 import { registerQuietHoursRoutes } from "./routes/quiet-hours.ts";
 import { registerMissionSettingsRoutes } from "./routes/mission-settings.ts";
@@ -125,6 +126,7 @@ export function mountControlRoutes(app: Hono, deps: ControlDeps): void {
   registerApprovalRoutes(control, deps);
   registerAccessRoutes(control, deps);
   registerPolicyRoutes(control, deps);
+  registerUsageRoutes(control, deps);
   registerJobQuietRoutes(control, deps);
   registerQuietHoursRoutes(control, deps);
   registerMissionSettingsRoutes(control, deps);

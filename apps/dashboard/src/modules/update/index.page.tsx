@@ -29,6 +29,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowUpCircle,
+  BookOpenText,
   CheckCircle2,
   Download,
   Pause,
@@ -46,13 +47,46 @@ import { InstallCard } from "./InstallCard";
 import { FloorCard } from "./FloorCard";
 import { TrackCard } from "./TrackCard";
 import { RestartingCard } from "./RestartingCard";
-import { UPDATE_QUERY_KEY, useUpdate } from "@/commons/hooks/use-update";
+import { canCheckUpdates, UPDATE_PROGRESS_KEY, UPDATE_QUERY_KEY, useDownloadProgress, useUpdate } from "@/commons/hooks/use-update";
 import { formatBytes } from "@/commons/lib/format";
-import { UPDATE_PROGRESS_KEY, useDownloadProgress, useInstall } from "./useUpdate";
+import { useInstall } from "./useUpdate";
 import { CardLoading } from "@/commons/components/ui/Skeleton";
+import { Changelog } from "./Changelog";
+import { LocalBuildCard } from "./LocalBuildCard";
 
 export default function UpdatePage() {
   const status = useUpdate();
+  const data = status.data;
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Updates & changelog"
+        description="See what is running and read what changed in Dawgster."
+        actions={
+          <a href="#changelog" className="btn btn-sm btn-soft gap-2 max-sm:min-h-11">
+            <BookOpenText size={15} aria-hidden="true" /> Read changelog
+          </a>
+        }
+      />
+      {data?.install ? (
+        canCheckUpdates(data) ? <ManagedUpdates data={data} /> : <LocalBuildCard install={data.install} />
+      ) : status.isLoading ? (
+        <CardLoading lines={3} />
+      ) : (
+        <Card title="Could not read the running version">
+          <ErrorNote error={status.error} />
+          <button type="button" className="btn btn-sm btn-outline mt-3 gap-2 max-sm:min-h-11" onClick={() => void status.refetch()}>
+            <RefreshCw size={14} aria-hidden="true" /> Try again
+          </button>
+        </Card>
+      )}
+      <Changelog />
+    </div>
+  );
+}
+
+function ManagedUpdates({ data }: { data: UpdateStatus }) {
   const queryClient = useQueryClient();
   const { ask, dialog } = useConfirm();
 
@@ -63,77 +97,47 @@ export default function UpdatePage() {
    * rather than a blank one for the length of the first request.
    */
   const live = useDownloadProgress();
-  const download = live.data?.download ?? status.data?.download;
+  const download = live.data?.download ?? data.download;
 
   const refreshProgress = () => queryClient.invalidateQueries({ queryKey: UPDATE_PROGRESS_KEY });
 
   /**
    * Check again reaches past the daemon's channel cache; nothing else does.
    *
-   * Written as a mutation rather than a refetch so the button can spin on its own without the
-   * background poll — which shares this query key — showing a spinner every second.
+   * The busy state belongs to this action. Progress reads do not announce a release check.
    */
   const recheck = useMutation({
     mutationFn: () => api.updateStatus(true),
     onSuccess: (fresh) => queryClient.setQueryData(UPDATE_QUERY_KEY, fresh),
   });
 
-  const start = useMutation({ mutationFn: api.startDownload, onSuccess: refreshProgress });
+  const start = useMutation({
+    mutationFn: api.startDownload,
+    onSuccess: ({ check, download }) => {
+      queryClient.setQueryData<UpdateStatus>(UPDATE_QUERY_KEY, (latest) => latest && { ...latest, check, download });
+      void refreshProgress();
+    },
+  });
   const pause = useMutation({ mutationFn: api.pauseDownload, onSuccess: refreshProgress });
   const discard = useMutation({ mutationFn: api.discardDownload, onSuccess: refreshProgress });
   const install = useInstall();
 
-  if (status.isLoading) {
-    return (
-      <div className="space-y-6">
-        <PageHeader title="Update" description="Which version of Nouride runs here, and whether a newer one is out." />
-        <CardLoading lines={3} />
-      </div>
-    );
-  }
-
-  const data = status.data;
-  // `install` as well as `data`: an error body carries neither, and every panel below reads it.
-  if (!data?.install) {
-    return (
-      <div className="space-y-6">
-        <PageHeader title="Update" description="Could not reach Nouride." />
-        <ErrorNote error={status.error} />
-      </div>
-    );
-  }
-
   return (
-    <div className="space-y-6">
-      <PageHeader
-        pose="update"
-        title="Update"
-        description="Which version of Nouride runs here, and whether a newer one is out."
-        actions={
-          <button
-            type="button"
-            className="btn btn-sm btn-ghost gap-2"
-            disabled={recheck.isPending}
-            onClick={() => recheck.mutate()}
-          >
-            <RefreshCw size={14} className={recheck.isPending ? "animate-spin" : undefined} />
-            Check again
-          </button>
-        }
-      />
-
+    <>
       <InstallCard data={data} />
+      <div className="flex items-center justify-end">
+        <button
+          type="button"
+          className="btn btn-sm btn-outline gap-2 max-sm:min-h-11"
+          disabled={recheck.isPending}
+          onClick={() => recheck.mutate()}
+        >
+          <RefreshCw size={14} aria-hidden="true" className={recheck.isPending ? "animate-spin" : undefined} />
+          {recheck.isPending ? "Checking for updates" : "Check again"}
+        </button>
+      </div>
       {data.check && <FloorCard check={data.check} />}
       {data.check && <TrackCard check={data.check} />}
-
-      {!data.supported && (
-        <Card title="This version cannot check for updates" description="It was built without a way to ask.">
-          <p className="text-xs opacity-70">Nothing is wrong with it. Whoever runs this server updates it the way it was installed.</p>
-          <Details className="mt-2">
-            <p>It was compiled without the update provider. Replace it with a build that carries the provider, or update it the way it was installed.</p>
-          </Details>
-        </Card>
-      )}
 
       {data.error && (
         <Card
@@ -208,12 +212,12 @@ export default function UpdatePage() {
 
       {data.check?.newer && data.check.plan && !data.check.plan.can && <BlockedCard plan={data.check.plan} />}
 
-      <ErrorNote error={start.error ?? pause.error ?? install.error ?? discard.error} />
+      <ErrorNote error={recheck.error ?? start.error ?? pause.error ?? install.error ?? discard.error} />
       {install.isSuccess && (
         <RestartingCard note={install.data.plain ?? install.data.note} expected={install.data.to} before={install.data.before} />
       )}
       {dialog}
-    </div>
+    </>
   );
 }
 

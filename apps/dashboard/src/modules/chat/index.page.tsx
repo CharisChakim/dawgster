@@ -21,12 +21,14 @@ export default function ChatPage({
   agent,
   draft,
   group,
+  showHistory = false,
 }: {
   sessionId?: string;
   roomChatId?: string;
   agent?: string;
   draft?: string;
   group?: { platform: string; chatId: string };
+  showHistory?: boolean;
 } = {}) {
   const data = useChatList();
   // The same rule the shell reads from the address (`chatOpen`): a conversation, a room, a group, or a new chat named.
@@ -42,7 +44,7 @@ export default function ChatPage({
       <ChatList
         data={data}
         onOpened={(at) => setSeenAt({ openId, at })}
-        open={{ ...(sessionId ? { sessionId } : {}), ...(roomChatId ? { roomChatId } : {}), ...(group ? { group: groupKey(group) } : {}) }}
+        open={{ ...(agent ? { agentId: agent } : {}), ...(sessionId ? { sessionId } : {}), ...(roomChatId ? { roomChatId } : {}), ...(group ? { group: groupKey(group) } : {}) }}
         className={cn(
           "flex h-full min-h-0 w-full shrink-0 flex-col border-base-content/[0.08] bg-base-100/50 md:w-[19rem] md:border-r lg:w-[21rem]",
           open && "max-md:hidden",
@@ -61,6 +63,7 @@ export default function ChatPage({
             {...(draft ? { draft } : {})}
             data={data}
             lastSeen={lastSeen}
+            showHistory={showHistory}
           />
         )}
       </div>

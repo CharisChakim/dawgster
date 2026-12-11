@@ -9,7 +9,7 @@
 
 import { describe, expect, test } from "bun:test";
 import { readFileSync, readdirSync, statSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 
 const SRC = join(dirname(import.meta.path), "..", "src");
 const BRAND = join(SRC, "..", "..", "..", "packages", "shared", "assets");
@@ -26,27 +26,28 @@ function sources(dir: string): string[] {
 }
 
 const imports = sources(SRC).flatMap((path) =>
-  [...readFileSync(path, "utf8").matchAll(/["']@brand\/([^"']+)["']/g)].map((m) => ({ from: relative(SRC, path), file: m[1]! })),
+  [...readFileSync(path, "utf8").matchAll(/["']((?:@brand\/[^"']+|\.\/dawgster-companion\.webp(?:\?inline)?))["']/g)]
+    .map((m) => ({ from: relative(SRC, path), file: m[1]! })),
 );
 
 describe("brand images in the dashboard", () => {
-  test("there is at least one, so the check below reads something", () => {
-    expect(imports.length).toBeGreaterThan(0);
-  });
-
   test("each is small enough to be fetched on a cold load", () => {
     const heavy = imports
       // `?inline` is how the file is built in, not part of its name.
-      .map(({ from, file }) => ({ from, file, bytes: statSync(join(BRAND, file.replace(/\?.*$/, ""))).size }))
+      .map(({ from, file }) => {
+        const name = file.replace(/\?.*$/, "");
+        const path = name.startsWith("@brand/") ? join(BRAND, name.slice("@brand/".length)) : resolve(SRC, dirname(from), name);
+        return { from, file, bytes: statSync(path).size };
+      })
       .filter(({ bytes }) => bytes > MAX_BYTES)
-      .map(({ from, file, bytes }) => `${from}: @brand/${file} is ${bytes} B`);
+      .map(({ from, file, bytes }) => `${from}: ${file} is ${bytes} B`);
     expect(heavy).toEqual([]);
   });
 
-  test("one picture alone is built into the script, the one the waiting screen shows with the daemon gone (0.8.24)", () => {
-    // Each `?inline` is a `data:` URL in the bundle every page loads, a third larger than the file: the mascot's other
-    // poses are fetched by the page that draws one.
-    expect(imports.filter(({ file }) => file.endsWith("?inline"))).toEqual([{ from: "commons/components/brand/Mascot.tsx", file: "mascot/states/01-error.webp?inline" }]);
+  test("the waiting screen needs no downloaded or inlined mascot image", () => {
+    const mascotSource = readFileSync(join(SRC, "commons/components/brand/Mascot.tsx"), "utf8");
+    expect(imports.filter(({ from, file }) => file.endsWith("?inline") || from.endsWith("/Mascot.tsx"))).toEqual([]);
+    expect(mascotSource).toContain("<DogPortrait");
   });
 });
 

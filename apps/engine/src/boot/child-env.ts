@@ -36,6 +36,8 @@ export function childEnvFor(deps: {
   execSecrets: (agentId: string) => ExecSecret[];
   /** The pack's `[security] ssh_agent`, read per call for the same reason. Absent, no agent gets the socket. */
   sshAgent?: (agentId: string) => boolean;
+  /** Credentials that reach every process require OS-level agent isolation and a separately kept store key. */
+  allowBroadCredentials: () => boolean;
   resolve: (name: string) => string | undefined;
 }): ChildEnv {
   // The file tools learn where it is here too: a `read` of anything inside it is refused, whatever the
@@ -78,9 +80,22 @@ export function childEnvFor(deps: {
     return { env, secrets: handed };
   };
   const all = (agentId: string) => valuesOf(agentId, deps.execSecrets(agentId).map((secret) => secret.name)).env;
+  const bindingsFor = (agentId: string): ExecSecret[] => {
+    const configured = deps.execSecrets(agentId);
+    if (!configured.some((secret) => secret.commands.includes("*")) || deps.allowBroadCredentials()) return configured;
+    if (!warned.has(`wildcard:${agentId}`)) {
+      warned.add(`wildcard:${agentId}`);
+      log.warn("Vault withheld credentials bound to every command. Bind them to named commands, or enable separate agent users and keep the Vault key outside the install.", { agent_id: agentId });
+    }
+    // A mixed binding still works for the named commands. Keep all the values in `all` for redaction.
+    return configured
+      .map((secret) => ({ ...secret, commands: secret.commands.filter((command) => command !== "*") }))
+      .filter((secret) => secret.commands.length > 0);
+  };
   return Object.assign(all, {
+    bindingsFor,
     forCommand: (agentId: string, argv: readonly string[] | null) => {
-      const secrets = deps.execSecrets(agentId);
+      const secrets = bindingsFor(agentId);
       const everywhere = new Set(secrets.filter((secret) => secret.commands.includes("*")).map((secret) => secret.name));
       const handed = valuesOf(agentId, secretsFor(argv, secrets));
       // Spawning only, never masking: a socket path printed is not a secret printed, and `all` is what output is

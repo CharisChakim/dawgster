@@ -10,7 +10,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useShownMutation } from "@/commons/hooks/use-shown-mutation";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Check, ExternalLink, Plus, Trash2 } from "lucide-react";
+import { Check, Cpu, ExternalLink, Gauge, Plus, SquareTerminal, Trash2 } from "lucide-react";
 import { api } from "@/commons/lib/api";
 import type { ProviderProfileView } from "@nouride/wire";
 import { Card, EmptyState, ErrorNote, Field, PageHeader } from "@/commons/components/ui/ui";
@@ -24,6 +24,7 @@ import { StickyBar } from "@/commons/components/ui/StickyBar";
 import { ModelTiersButton } from "./components/ModelTiers";
 import { OpenNougate, ProfileBadge } from "./components/ProviderState";
 import { CodingClis } from "./components/CodingClis";
+import { ProviderQuota } from "./components/ProviderQuota";
 import { ListLoading } from "@/commons/components/ui/Spinner";
 import { PAGE_ASKS } from "@/commons/components/agents/page-asks";
 import { KeyHints } from "@/commons/components/providers/KeyHints";
@@ -44,21 +45,26 @@ const KINDS = [
  * `tab` and `cli`: where the address says the page is, the Coding CLIs and one of them open. `onWhere`: told as the
  * person moves, so the address follows and a reload comes back to the same tab and the same CLI.
  */
-export default function ModelsPage({ tab, cli, onWhere }: { tab?: "clis" | undefined; cli?: string | undefined; onWhere?: (where: { tab?: "clis"; cli?: string }) => void } = {}) {
+type Source = "providers" | "clis" | "quota";
+type Where = { tab?: Exclude<Source, "providers">; cli?: string };
+
+export default function ModelsPage({ tab, cli, account, onWhere }: { tab?: Where["tab"]; cli?: string | undefined; account?: string; onWhere?: (where: Where) => void } = {}) {
   const queryClient = useQueryClient();
   const providers = useQuery({ queryKey: ["providers"], queryFn: api.providers });
   const status = useQuery({ queryKey: ["status"], queryFn: api.status });
   const setup = useQuery({ queryKey: ["setup"], queryFn: api.setupState });
   const [adding, setAdding] = useState(false);
-  const [source, setSourceOnly] = useState<"providers" | "clis">(tab ?? "providers");
-  const setSource = (next: "providers" | "clis") => {
-    setSourceOnly(next);
-    onWhere?.(next === "clis" ? { tab: "clis" } : {});
+  const [localSource, setLocalSource] = useState<Source>(tab ?? "providers");
+  const source = onWhere ? tab ?? "providers" : localSource;
+  const setSource = (next: Source) => {
+    if (onWhere) onWhere(next === "providers" ? {} : { tab: next });
+    else setLocalSource(next);
   };
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["providers"] });
   const list = providers.data?.providers ?? [];
-  const onSubscription = (status.data?.agents ?? []).some((agent) => agent.external !== undefined);
+  const agents = status.data?.agents ?? [];
+  const onSubscription = agents.some((agent) => agent.external !== undefined);
   // By wire format: the one thing that decides which models and features a profile can carry.
   const [wire, setWire] = useState<"all" | "openai" | "anthropic">("all");
   const shown = list.filter((profile) => wire === "all" || profile.kind === wire);
@@ -68,11 +74,11 @@ export default function ModelsPage({ tab, cli, onWhere }: { tab?: "clis" | undef
     <div className="space-y-6 *:animate-fade">
       <PageHeader
         // The Coding CLIs have their own ask, in their explanation: "to add a model" is the other tab's, and two on a screen say nothing of which asks what.
-        {...(source === "clis" ? {} : { ask: PAGE_ASKS.models })}
-        title="Models"
-        description="Where your agents' answers come from: the AI providers and their keys, and the coding CLIs some agents work inside (Claude Code, Codex), with their accounts."
+        {...(source === "providers" ? { ask: PAGE_ASKS.models } : {})}
+        title={source === "quota" ? "Provider quota" : "Models"}
+        description={source === "quota" ? "How much of your connected subscriptions is left and when each limit resets." : "Manage the AI providers and coding CLIs your agents use."}
         actions={
-          source === "clis" ? undefined : (
+          source !== "providers" ? undefined : (
             <div className="flex flex-wrap items-center gap-2">
               {/* Nougate's own page, where its accounts are signed in: opened from here, beside its two providers. */}
               {gatewayPage(setup.data) ? <OpenNougate /> : null}
@@ -108,14 +114,16 @@ export default function ModelsPage({ tab, cli, onWhere }: { tab?: "clis" | undef
       >
         <SegmentedTabs
           tabs={[
-            { value: "providers" as const, label: "Model providers" },
-            { value: "clis" as const, label: "Coding CLIs" },
+            { value: "providers" as const, label: "Model providers", icon: Cpu },
+            { value: "clis" as const, label: "Coding CLIs", icon: SquareTerminal },
+            { value: "quota" as const, label: "Quota", icon: Gauge },
           ]}
           value={source}
           onChange={setSource}
         />
       </StickyBar>
 
+      {source === "quota" ? <ProviderQuota profiles={list} agents={agents} account={account} /> : null}
       {source === "clis" ? <CodingClis open={cli} onOpen={(open) => onWhere?.(open ? { tab: "clis", cli: open } : { tab: "clis" })} /> : null}
 
       {source === "providers" && adding && (

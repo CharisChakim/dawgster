@@ -37,4 +37,10 @@ describe("what /chat takes from its URL", () => {
     expect(parseChatSearch({ draft: ["a"] })).toEqual({});
     expect(parseChatSearch({ draft: "x".repeat(5_000) }).draft).toHaveLength(2_000);
   });
+
+  test("a History shortcut requires a named agent and an explicit boolean", () => {
+    expect(parseChatSearch({ agent: " nix ", history: true })).toEqual({ agent: "nix", history: true });
+    expect(parseChatSearch({ history: true })).toEqual({});
+    expect(parseChatSearch({ agent: "nix", history: "yes" })).toEqual({ agent: "nix" });
+  });
 });

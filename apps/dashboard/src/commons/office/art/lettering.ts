@@ -6,6 +6,11 @@
  */
 
 const GLYPHS: Record<string, string[]> = {
+  A: [".TTT.", "T...T", "T...T", "TTTTT", "T...T", "T...T", "T...T"],
+  W: ["T...T", "T...T", "T...T", "T.T.T", "T.T.T", "T.T.T", ".T.T."],
+  G: [".TTT.", "T...T", "T....", "T.TTT", "T...T", "T...T", ".TTT."],
+  S: [".TTTT", "T....", "T....", ".TTT.", "....T", "....T", "TTTT."],
+  T: ["TTTTT", "..T..", "..T..", "..T..", "..T..", "..T..", "..T.."],
   N: ["T...T", "TT..T", "T.T.T", "T..TT", "T...T", "T...T", "T...T"],
   O: [".TTT.", "T...T", "T...T", "T...T", "T...T", "T...T", ".TTT."],
   U: ["T...T", "T...T", "T...T", "T...T", "T...T", "T...T", ".TTT."],

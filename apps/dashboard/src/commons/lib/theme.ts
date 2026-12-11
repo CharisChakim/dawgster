@@ -37,8 +37,8 @@ export const DAISY: Record<Theme, string> = {
  * and `tests/app-manifest.test.ts` works each out from `main.css`.
  */
 export const GROUNDS: Record<Theme, string> = {
-  dark: "#1f1d29",
-  light: "#f9f7f3",
+  dark: "#1f1f1d",
+  light: "#fbfaf7",
 };
 
 /** The theme the person chose in this browser, or null when they have not. */

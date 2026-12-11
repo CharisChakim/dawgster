@@ -1,5 +1,7 @@
 # Nouride — Architecture
 
+> This guide describes the runtime inherited by the Dawgster development branch. The [Dawgster README](../README.md) covers its dashboard and source build.
+
 > How the code is laid out, which module may import which, and how it runs in dev and prod.
 > `SPEC.md` says *what* Nouride does. `TECH_DECISION.md` says *why* the stack was chosen.
 > This document says *where things live and what talks to what*.

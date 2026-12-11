@@ -176,7 +176,9 @@ export interface CliAccountUse {
   use: CliUse | null;
   at: number | null;
   said?: boolean;
-  agents?: { id: string; use: CliUse | null; at: number | null; said?: boolean }[];
+  /** A read was attempted and failed. No reading can also mean the CLI is idle or does not report quota. */
+  readFailed?: boolean;
+  agents?: { id: string; use: CliUse | null; at: number | null; said?: boolean; readFailed?: boolean }[];
 }
 
 export interface CliAccountsView {
@@ -201,6 +203,9 @@ export interface CliAccountsView {
   shared: boolean;
   /** A limit of its accounts is told (a refusal's shape, or a read of its use): an agent with several moves to its next. */
   moves?: true;
+  /** Its adapter can report plan quota, by request or during a turn. Absent from older daemons. */
+  reportsQuota?: boolean;
+  mark?: "asterisk" | "command" | "sparkle" | "orbit";
   canLogin: boolean;
   loginNote?: string;
   accounts: CliAccountView[];

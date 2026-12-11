@@ -14,18 +14,25 @@ import { join } from "node:path";
 import { openDatabase } from "@nouride/runtime";
 import type { DaemonContext } from "@/commons/context.ts";
 import { migrate } from "@/db/index.ts";
+import { setReleaseSource } from "@/modules/update/index.ts";
 import { installTarget } from "@/modules/update/facts.ts";
 import { UserStore } from "@/modules/users/users.store.ts";
 import { targetFor } from "../../../../packages/update/src/edition.ts";
 
-/** Everything `createAppliance` was called with. Null back, so the seam goes on as for an ordinary daemon. */
+/** Everything `createAppliance` was called with. Most cases have no paired device. */
 let handed: Record<string, unknown> | null = null;
+let runner: {
+  releaseSource(): Parameters<typeof setReleaseSource>[0];
+  reportUpdate(): Promise<void>;
+  sync(): Promise<{ nextInSeconds: null; events: [] }>;
+  onboard(): Promise<{ nextInSeconds: null; events: [] }>;
+} | null = null;
 // Process-wide, as `mock.module` is: only the seam ever imports this name, and it does so dynamically.
 mock.module("nouride-appliance", () => ({
   verifyApplianceEdition: () => "appliance pairing and licensing active in this daemon process",
   createAppliance: (options: Record<string, unknown>) => {
     handed = options;
-    return null;
+    return runner ? { runner, events: [] } : null;
   },
 }));
 const { startApplianceIfPresent } = await import("@/boot/appliance.ts");
@@ -52,7 +59,7 @@ const deps = {
   pipeline: { stats: () => ({ running: 0, waiting: 0, completed: 0 }) },
   jobs: { listSnapshots: () => [] },
   requestRestart: () => {},
-} as never;
+};
 
 describe("the appliance seam", () => {
   test("hands the plugin the engine's own facts: the ports it set, the install directory and the target", async () => {
@@ -65,6 +72,34 @@ describe("the appliance seam", () => {
     expect(handed!.gatewayPort).toBe(19001);
     expect(handed!.installDir).toBe(join(DIR, "install"));
     expect(handed!.target).toBe(installTarget({ platform: process.platform, arch: process.arch, musl: false }) ?? null);
+  });
+
+  test("registers update tools only after a device installs its explicit release source", async () => {
+    const { ctx, db } = context();
+    const order: string[] = [];
+    const enableReleaseTool = () => void order.push("tool");
+    try {
+      await startApplianceIfPresent(ctx, "0.7.9", null, { ...deps, enableReleaseTool });
+      expect(order).toEqual([]);
+
+      const stop = async () => ({ nextInSeconds: null, events: [] as [] });
+      runner = {
+        releaseSource: () => {
+          order.push("source");
+          return { name: "device", releases: async () => [], tarballUrl: () => "", checksumUrl: () => "", staleness: () => null };
+        },
+        reportUpdate: async () => {},
+        sync: stop,
+        onboard: stop,
+      };
+      await startApplianceIfPresent(ctx, "0.7.9", null, { ...deps, enableReleaseTool });
+      expect(order).toEqual(["source", "tool"]);
+    } finally {
+      for (const timer of ctx.backgroundTimers) clearInterval(timer);
+      runner = null;
+      setReleaseSource(null);
+      db.close();
+    }
   });
 
   test("no gateway in this process is a null port, not the default one", async () => {

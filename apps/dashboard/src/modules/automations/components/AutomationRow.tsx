@@ -19,11 +19,12 @@ import { useToast } from "@/commons/components/ui/toast";
 import { useAgentFace } from "@/commons/hooks/use-agent-face";
 import { ENTER, type Motion } from "@/commons/hooks/use-motion-list";
 import { api } from "@/commons/lib/api";
+import { clockAt, whenNextRuns } from "@/commons/lib/automation-day";
 import { readsOnly, whoseWords } from "@/commons/lib/by-person";
 import { cn } from "@/commons/lib/utils";
 import { stepsOf } from "../lib/draft";
 import { lastRunLine, previewOf, stateOf } from "../lib/list";
-import { whenWords, type Tone } from "../lib/runs";
+import type { Tone } from "../lib/runs";
 import { startWords } from "../lib/trigger";
 import { KIND, START, stepLine } from "../lib/words";
 import { TONES } from "./StepRun";
@@ -72,6 +73,7 @@ export function AutomationRow({
   motion = "",
   onChanged,
   unsaved = false,
+  workflow = false,
 }: {
   automation: AutomationSummary;
   /** The server's own time zone. */
@@ -84,12 +86,16 @@ export function AutomationRow({
   onChanged: () => void;
   /** The reader left changes to it unsaved in this browser: its page opens on them. */
   unsaved?: boolean;
+  workflow?: boolean;
 }) {
   const toast = useToast();
   const face = useAgentFace(automation.agentId);
   const { icon: Icon, tile } = START[automation.start];
   const state = stateOf(automation, agentName);
   const last = lastRunLine(automation);
+  const zone = typeof automation.trigger.tz === "string" ? automation.trigger.tz : home;
+  const next = automation.start === "scheduled" && automation.enabled ? automation.nextRunAt : undefined;
+  const nextLabel = next ? whenNextRuns(next, Date.now(), zone) : "";
   const only = readsOnly(automation);
   const toggle = useMutation({
     mutationFn: (on: boolean) => api.cronAction(automation.id, on ? "enable" : "disable"),
@@ -106,7 +112,7 @@ export function AutomationRow({
         </span>
         <div className="min-w-0 flex-1">
           <h2 className="text-lg leading-snug text-base-content [overflow-wrap:anywhere]">
-            <Link to="/automations/$id" params={{ id: automation.id }} className="outline-none after:absolute after:inset-0 after:rounded-[22px] focus-visible:after:ring-2 focus-visible:after:ring-secondary/50">
+            <Link to="/automations/$id" params={{ id: automation.id }} search={workflow ? { from: "workflows" } : {}} className="outline-none after:absolute after:inset-0 after:rounded-[22px] focus-visible:after:ring-2 focus-visible:after:ring-secondary/50">
               {automation.name}
             </Link>
           </h2>
@@ -160,7 +166,7 @@ export function AutomationRow({
             ) : (
               <span>Has not run yet</span>
             )}
-            {automation.start === "scheduled" && automation.enabled && automation.nextRunAt ? <span>Next: {whenWords(automation.nextRunAt).replace(/^Today /, "today ").replace(/^Tomorrow /, "tomorrow ")}</span> : null}
+            {next ? <time dateTime={new Date(next).toISOString()} title={zone}>Next {nextLabel}{nextLabel.startsWith("on ") ? ` at ${clockAt(next, zone)}` : ""} · {zone}</time> : null}
           </span>
         )}
       </footer>

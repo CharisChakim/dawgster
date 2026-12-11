@@ -64,7 +64,7 @@ describe("brand marks", () => {
   test("the dashboard's tab says which of the two it is", () => {
     // "Nouride" alone was on both, which is the other half of the same confusion.
     const html = readFileSync(join(ROOT, "apps/dashboard/index.html"), "utf8");
-    expect(html).toContain("<title>Nouride Dashboard</title>");
+    expect(html).toContain("<title>Dawgster</title>");
   });
 
   test("the site's loading overlay waits for a small mark", () => {

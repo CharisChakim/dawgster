@@ -10,7 +10,7 @@ import { Tag } from "@/commons/components/ui/Tag";
 import { keptWords, type KeptDraft } from "../lib/kept-draft";
 import { whenWords } from "../lib/runs";
 
-export function UnsavedNew({ kept, onDiscard }: { kept: KeptDraft; onDiscard: () => void }) {
+export function UnsavedNew({ kept, onDiscard, workflow = false }: { kept: KeptDraft; onDiscard: () => void; workflow?: boolean }) {
   const { name, holds } = keptWords(kept);
   return (
     <section aria-label="An automation not saved yet" data-unsaved-new className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-[22px] border border-dashed border-secondary/40 bg-secondary/[0.05] p-4 sm:px-5">
@@ -30,7 +30,7 @@ export function UnsavedNew({ kept, onDiscard }: { kept: KeptDraft; onDiscard: ()
         <button type="button" className="btn btn-ghost btn-sm max-sm:flex-1" onClick={onDiscard}>
           Discard
         </button>
-        <Link to="/automations/new" className="btn btn-primary btn-sm max-sm:flex-1">
+        <Link to="/automations/new" search={workflow ? { template: "blank" } : {}} className="btn btn-primary btn-sm max-sm:flex-1">
           Continue
         </Link>
       </div>

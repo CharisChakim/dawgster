@@ -76,7 +76,7 @@ const valueAt = (value: unknown, path: readonly string[]): unknown =>
   path.reduce<unknown>((at, key) => (at && typeof at === "object" && !Array.isArray(at) ? (at as Record<string, unknown>)[key] : undefined), value);
 
 export class AccountUses {
-  private readonly read = new Map<string, { seen: UseSeen | null; at: number }>();
+  private readonly read = new Map<string, { seen: UseSeen | null; at: number; failed: boolean }>();
   private readonly asking = new Map<string, Promise<UseSeen | null>>();
 
   constructor(private readonly deps: AccountUseDeps) {}
@@ -98,9 +98,18 @@ export class AccountUses {
     return this.newer(read, row, account, agent);
   }
 
+  async reading(row: CliRow, account: string, agent: string | undefined, fresh: boolean) {
+    const seen = await this.of(row, account, agent, fresh);
+    return { seen, readFailed: !seen && this.failed(row, account, agent) };
+  }
+
   /** What is known of it now, asking nobody: the last read, or what a CLI on it said since. */
   known(row: CliRow, account: string, agent?: string): UseSeen | null {
     return this.newer(this.read.get(keyOf(row, account, agent))?.seen ?? null, row, account, agent);
+  }
+
+  failed(row: CliRow, account: string, agent?: string): boolean {
+    return this.read.get(keyOf(row, account, agent))?.failed === true;
   }
 
   private newer(read: UseSeen | null, row: CliRow, account: string, agent: string | undefined): UseSeen | null {
@@ -115,17 +124,17 @@ export class AccountUses {
   private ask(key: string, row: CliRow, reader: UseReader, account: string, agent: string | undefined): Promise<UseSeen | null> {
     const going = this.asking.get(key);
     if (going) return going;
+    const keep = (use: CliUse | null, failed: boolean): UseSeen | null => {
+      const at = this.now();
+      const seen = use ? { use, at } : null;
+      this.read.set(key, { seen, at, failed });
+      return seen;
+    };
     const asking = this.readOnce(row, reader, account, agent)
-      .catch((err: unknown) => {
-        // The error's words, never the request's: its headers hold the token.
+      .then((use) => keep(use, false), (err: unknown) => {
+        // Never log request details: its headers hold the token.
         log.info("an account's use could not be read", { cli: row.id, account, error: err instanceof Error ? err.name : "error" });
-        return null;
-      })
-      .then((use) => {
-        const at = this.now();
-        const seen = use ? { use, at } : null;
-        this.read.set(key, { seen, at });
-        return seen;
+        return keep(null, true);
       })
       .finally(() => this.asking.delete(key));
     this.asking.set(key, asking);
@@ -139,7 +148,8 @@ export class AccountUses {
     }
     if (reader.kind === "command") {
       const printed = await this.deps.runWith?.(row, account, agent, reader.args, COMMAND_MS);
-      return printed ? reader.parse(printed, this.now()) : null;
+      if (!printed) throw new Error("usage command did not return a reading");
+      return reader.parse(printed, this.now());
     }
     const signedIn = await this.credentials(row, reader, account, agent);
     if (!signedIn) return null;
@@ -151,7 +161,7 @@ export class AccountUses {
     });
     if (!res.ok) {
       log.info("an account's use was not read: its maker refused", { cli: row.id, account, status: res.status });
-      return null;
+      throw new Error("provider refused the usage request");
     }
     return reader.parse(await res.json(), this.now());
   }

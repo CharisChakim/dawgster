@@ -17,7 +17,7 @@ export const TAB_BAR_SPACE = "max-lg:pb-[calc(4.75rem+env(safe-area-inset-bottom
 /** The same while a conversation is the whole of a phone's screen and the bar steps aside: only a tablet keeps it. */
 export const PHONE_CHAT_SPACE = "md:max-lg:pb-[calc(4.75rem+env(safe-area-inset-bottom))]";
 
-const TAB = "relative flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-2xl text-xs font-medium transition-colors active:scale-95";
+const TAB = "relative flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-2xl text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-secondary/60 active:scale-95";
 
 /**
  * `phoneChat`: a conversation is open on a phone, the whole screen with its own way back, so the bar is not drawn there.
@@ -34,10 +34,11 @@ export function TabBar({ pathname, more, onMore, onTab, phoneChat = false }: { p
     <div aria-hidden="true" className={cn("bg-app-foot pointer-events-none fixed inset-x-0 bottom-0 z-40 h-[calc(2.75rem+env(safe-area-inset-bottom))] lg:hidden", phoneChat && "max-md:hidden")} />
     <nav
       aria-label="Tabs"
-      className={cn("fixed inset-x-3 bottom-[calc(0.5rem+env(safe-area-inset-bottom))] grid grid-cols-5 gap-1 rounded-[22px] border border-base-content/[0.08] bg-base-100 p-1.5 shadow-soft lg:hidden", more ? "z-[60]" : "z-40", phoneChat && "max-md:hidden")}
+      className={cn("fixed inset-x-3 bottom-[calc(0.5rem+env(safe-area-inset-bottom))] grid grid-cols-5 gap-1 rounded-[22px] border border-base-content/10 bg-base-100/95 p-1.5 shadow-soft backdrop-blur-xl lg:hidden", more ? "z-[60]" : "z-40", phoneChat && "max-md:hidden")}
     >
       {DAILY.map((item) => {
-        const current = !more && isCurrent(item, pathname);
+        const inWork = item.to === "/work" && (isCurrent({ to: "/automations" }, pathname) || isCurrent({ to: "/workflows" }, pathname));
+        const current = !more && (isCurrent(item, pathname) || inWork);
         const Icon = item.icon;
         return (
           <Link

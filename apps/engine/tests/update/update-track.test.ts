@@ -13,8 +13,11 @@ import { DEFAULT_CONFIG } from "@/modules/config/defaults.ts";
 import { readConfigText } from "@/modules/config/global/index.ts";
 import { setUpdateTrack } from "@/modules/config/settings/update.ts";
 import type { SettingsDeps } from "@/modules/config/settings/types.ts";
+import type { Tool, ToolContext } from "@nouride/shared";
+import type { AuditEntry, AuditPort } from "@/commons/audit.store.ts";
+import { offerUpdateTool } from "@/boot/tools.ts";
 import { resolveLinkedPlugins } from "@/boot/linked-plugins.ts";
-import { checkForUpdate, followUpdateTrack, setReleaseSource } from "@/modules/update/index.ts";
+import { checkForUpdate, followUpdateTrack, setReleaseSource, startDownload, updateSupported } from "@/modules/update/index.ts";
 import { mountControlRoutes } from "@/modules/web/control/index.ts";
 import type { UpdateOps } from "@/modules/web/control/routes/update.ts";
 import type { ControlDeps } from "@/modules/web/control/types.ts";
@@ -65,11 +68,38 @@ describe("the config file", () => {
 });
 
 describe("the engine", () => {
+  test("a Dawgster build without its own release source cannot check or download upstream updates", async () => {
+    await resolveLinkedPlugins(structuredClone(DEFAULT_CONFIG));
+    expect(updateSupported()).toBe(false);
+    await expect(checkForUpdate("/unused")).rejects.toThrow("No release channel is configured for this Dawgster build.");
+    await expect(startDownload("/unused")).rejects.toThrow("No release channel is configured for this Dawgster build.");
+  });
+
+  test("an explicit device channel can add the existing audited and gated tool to the live registry", async () => {
+    dir = mkdtempSync(join(tmpdir(), "update-tool-"));
+    await resolveLinkedPlugins(structuredClone(DEFAULT_CONFIG));
+    const tools = new Map<string, Tool>();
+    const deps = { dataDir: dir, cron: {} as Parameters<typeof offerUpdateTool>[1]["cron"], requestRestart: () => {} };
+    const entries: AuditEntry[] = [];
+    const audit = { record: (entry: AuditEntry) => void entries.push(entry) } as AuditPort;
+
+    offerUpdateTool(tools, deps, audit);
+    expect(tools.has("update")).toBe(false);
+
+    setReleaseSource({ name: "device", releases: async () => [], tarballUrl: () => "", checksumUrl: () => "", staleness: () => null });
+    offerUpdateTool(tools, deps, audit);
+    const tool = tools.get("update")!;
+    expect(tool.gate?.({ action: "apply" }, {} as ToolContext)).toMatchObject({ action: "ask", grantable: false, hardlineClass: "replace" });
+    await tool.execute({ action: "check" }, {} as ToolContext);
+    expect(entries).toEqual([expect.objectContaining({ action: "tool_exec", details: expect.objectContaining({ tool: "update" }) })]);
+  });
+
   test("from boot, each check follows the track the running config holds at that moment", async () => {
     dir = mkdtempSync(join(tmpdir(), "update-track-"));
     const config = structuredClone(DEFAULT_CONFIG);
     await resolveLinkedPlugins(config);
     setReleaseSource({ name: "fake", releases: async () => [], tarballUrl: () => "", checksumUrl: () => "", staleness: () => null });
+    expect(updateSupported()).toBe(true);
     expect((await checkForUpdate(dir)).track).toBe("latest");
     config.update.track = "lts";
     expect((await checkForUpdate(dir)).track).toBe("lts");

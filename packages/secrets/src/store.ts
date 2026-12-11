@@ -22,7 +22,7 @@ import { changedFields, type FieldChange } from "./fields.ts";
 import { SecretError, type SecretPart } from "./store-error.ts";
 import { ENCRYPTED_FILE, encodeStore, PLAIN_FILE, type StoredSecret, valuesOnly } from "./store-file.ts";
 import { fileSignature, type Format, parseStored, readDisk } from "./store-disk.ts";
-import { findStoreKeys, forgetMadeKey, type KeyLayout, type KeyLevel, makeStoreKey, type StoreKey } from "./store-key.ts";
+import { findStoreKeys, forgetMadeKey, KEY_FILE_VARIABLE, KEY_VARIABLE, type KeyLayout, type KeyLevel, makeStoreKey, type StoreKey } from "./store-key.ts";
 
 export { SecretError, type SecretPart };
 
@@ -162,7 +162,7 @@ export class SecretStore {
     env: Record<string, string | undefined> = process.env,
     options: SecretStoreOptions = {},
   ): Promise<SecretStore> {
-    const layout = options.layout ?? { keptKey: join(dataDir, "encryption.key") };
+    const layout = { ...(options.layout ?? { keptKey: join(dataDir, "encryption.key") }), dataDir };
     const keys = findStoreKeys(env, layout);
     const disk = readDisk(dataDir, keys, () => findStoreKeys(env, layout));
     const store = new SecretStore(dataDir, disk.secrets, disk.format, disk.lockedWith, keys, env, layout, options.now ?? (() => new Date()));
@@ -181,7 +181,7 @@ export class SecretStore {
     env: Record<string, string | undefined> = process.env,
     options: SecretStoreOptions = {},
   ): Promise<{ setAside?: string }> {
-    const layout = options.layout ?? { keptKey: join(dataDir, "encryption.key") };
+    const layout = { ...(options.layout ?? { keptKey: join(dataDir, "encryption.key") }), dataDir };
     const keys = findStoreKeys(env, layout);
     const now = options.now ?? (() => new Date());
     let lockedWith: StoreKey | null = null;
@@ -203,12 +203,10 @@ export class SecretStore {
   }
 
   resolve(name: string): string | undefined {
-    for (const envName of envNamesFor(name)) {
-      const value = this.env[envName];
-      if (value) {
-        this.fromEnv.add(name);
-        return value;
-      }
+    const value = this.credentialFromEnv(name);
+    if (value) {
+      this.fromEnv.add(name);
+      return value;
     }
     // Not held: another process may have stored it since — `nouride setup` beside a running daemon (0.8.15).
     if (this.stored[name] === undefined) this.catchUp();
@@ -249,10 +247,16 @@ export class SecretStore {
   }
 
   origin(name: string): SecretOrigin | null {
-    for (const envName of envNamesFor(name)) {
-      if (this.env[envName]) return "env";
-    }
+    if (this.credentialFromEnv(name)) return "env";
     return this.stored[name] !== undefined ? "store" : null;
+  }
+
+  /** The copied environment also serves key discovery. The key and its file belong to the store alone. */
+  private credentialFromEnv(name: string): string | undefined {
+    for (const variable of envNamesFor(name)) {
+      if (variable !== KEY_VARIABLE && variable !== KEY_FILE_VARIABLE && this.env[variable]) return this.env[variable];
+    }
+    return undefined;
   }
 
   /**

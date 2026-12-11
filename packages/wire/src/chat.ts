@@ -4,6 +4,7 @@
  */
 
 import type { TurnEventData, TurnStepKind } from "@nouride/shared";
+import type { CliAccountsView } from "./external-agents.ts";
 
 /**
  * The page a message was written from, as `POST /chat/send` takes it in `page`: sent by the chat that floats over the
@@ -350,7 +351,7 @@ export interface ChatChoices {
   /** The levels a conversation can choose. A coding CLI's are its own, for the model it is on. */
   efforts: string[];
   /** Where a coding CLI answers the agent: which, and the models it offers (none before its first session). */
-  cli?: { id: string; name: string; models: { value: string; name?: string }[] };
+  cli?: { id: string; name: string; mark?: CliAccountsView["mark"]; models: { value: string; name?: string }[] };
 }
 
 /**

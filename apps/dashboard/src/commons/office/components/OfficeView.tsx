@@ -23,7 +23,7 @@ import { useOfficeTheme, useReducedMotion, useVisible } from "@/commons/office/l
 
 /** How often the page reads the statuses while it is seen: a few hundred bytes. */
 const POLL_MS = 5_000;
-/** A dozen frames a second is pixel art's pace, and a small box's browser's. */
+/** The Office uses the same draw budget for walking, status bubbles and glances. */
 const FRAME_MS = 80;
 
 
@@ -93,22 +93,14 @@ export function OfficeView({ selected, onSelect }: { selected: string | null; on
     placeButtons(now);
   }, [layout, agents, looks, theme, still, visible, scale]);
 
-  // Frames while the tab is seen — a dozen a second, a few dozen small images each — and none while it is hidden. With
-  // reduced motion, only the drawing above, once per change.
+  // Frames while the tab is seen. Reduced motion draws only when the layout or an agent's status changes.
   useEffect(() => {
     if (still || !visible) return;
-    let handle = 0;
-    let last = 0;
-    const tick = (now: number) => {
-      if (now - last >= FRAME_MS) {
-        scene.current?.draw(now, theme, true);
-        placeButtons(now);
-        last = now;
-      }
-      handle = requestAnimationFrame(tick);
-    };
-    handle = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(handle);
+    const handle = window.setInterval(() => {
+      const now = performance.now();
+      if (scene.current?.draw(now, theme, true)) placeButtons(now);
+    }, FRAME_MS);
+    return () => window.clearInterval(handle);
   }, [still, visible, theme]);
 
   // Who in the other office is waiting for you: a status nobody can see there must still be said.
@@ -136,10 +128,8 @@ export function OfficeView({ selected, onSelect }: { selected: string | null; on
         <div className="relative" style={{ width: layout.width * scale, height: layout.height * scale }}>
           <canvas
             ref={canvas}
-            width={layout.width}
-            height={layout.height}
             className="block rounded-2xl border border-base-content/10"
-            style={{ width: layout.width * scale, height: layout.height * scale, imageRendering: "pixelated" }}
+            style={{ width: layout.width * scale, height: layout.height * scale }}
             aria-hidden="true"
           />
           {agents.map((agent) => {

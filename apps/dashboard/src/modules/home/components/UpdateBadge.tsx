@@ -18,7 +18,7 @@
  */
 
 import { Link } from "@tanstack/react-router";
-import { ArrowUpCircle, CheckCircle2, CircleDashed, CloudOff, Download, MinusCircle } from "lucide-react";
+import { ArrowUpCircle, CheckCircle2, CircleDashed, CloudOff, Download, MinusCircle, PauseCircle } from "lucide-react";
 import { badgeState, useUpdate } from "@/commons/hooks/use-update";
 
 const SHELL =
@@ -40,11 +40,10 @@ export function UpdateBadge() {
   }
 
   if (state === "unsupported") {
-    // Nothing will ever change here, so it is not a link: the page would only repeat this.
     return (
-      <span className={`${SHELL} ${QUIET}`} title="This version of Nouride cannot check for updates by itself">
+      <span className={`${SHELL} ${QUIET}`} title="This build is updated by its host operator">
         <MinusCircle size={13} />
-        Updates unavailable
+        Host managed
       </span>
     );
   }
@@ -54,7 +53,7 @@ export function UpdateBadge() {
       <Link
         to="/update"
         className={`${SHELL} bg-warning/10 border-warning/40 text-warning hover:bg-warning/15`}
-        title="Nouride could not check for updates. Open Update to see why"
+        title="Could not check for updates. Open Updates to see why"
       >
         <CloudOff size={13} />
         Update check failed
@@ -76,11 +75,13 @@ export function UpdateBadge() {
       ? `${status.data?.check?.latest ?? "Update"} ready to install`
       : state === "downloading"
         ? `Downloading ${status.data?.check?.latest ?? "update"}`
-        : `${status.data?.check?.latest ?? "Update"} available`;
+        : state === "paused"
+          ? "Update paused"
+          : `${status.data?.check?.latest ?? "Update"} available`;
 
   return (
     <Link to="/update" className={`${SHELL} bg-info/10 border-info/40 text-info hover:bg-info/15`}>
-      {state === "downloading" ? <Download size={13} /> : <ArrowUpCircle size={13} />}
+      {state === "downloading" ? <Download size={13} /> : state === "paused" ? <PauseCircle size={13} /> : <ArrowUpCircle size={13} />}
       {label}
     </Link>
   );

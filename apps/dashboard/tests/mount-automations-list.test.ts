@@ -20,22 +20,22 @@ const me = WIRE["/auth/me"] as { user: Record<string, unknown> };
 const asViewer = { "/auth/me": ok({ ...me, role: "viewer", user: { ...me.user, role: "viewer" } }) };
 
 describe("the tabs and the old addresses", () => {
-  test("Work's tabs are Overview, Automations, Missions, Helpers, and the menu marks Work on the list and on one automation", async () => {
+  test("Work includes the Workflows tab, and Automations has its own menu entry", async () => {
     const seen = { tabs: [] as string[], current: [] as string[], one: [] as string[] };
-    const current = (host: HTMLElement) => [...host.querySelectorAll('nav[aria-label="Menu"] a[aria-current="page"]')].map((a) => a.querySelector("span")?.textContent?.trim() ?? "");
+    const current = (host: HTMLElement) => [...host.querySelectorAll('nav[aria-label="Menu"] a[aria-current="page"]')].map((a) => a.getAttribute("aria-label") ?? a.querySelector("span")?.textContent?.trim() ?? "");
     await renderPage("/automations", async (host) => {
       await listed(host);
       // A tab's name, without the count of what waits that the first one carries after it.
-      seen.tabs = [...host.querySelectorAll("main a")].filter((a) => /\/dashboard\/(work|automations|missions|jobs|schedule|webhooks)$/.test(a.getAttribute("href") ?? "")).map((a) => a.querySelector("span")?.textContent?.trim() ?? "");
+      seen.tabs = [...host.querySelectorAll("main a")].filter((a) => /\/dashboard\/(work|automations|workflows|missions|jobs|schedule|webhooks)$/.test(a.getAttribute("href") ?? "")).map((a) => a.querySelector("span")?.textContent?.trim() ?? "");
       seen.current = current(host);
     });
     await renderPage("/automations/cron_1", async (host) => {
       await eventually(() => host.querySelector('main [aria-label="Who and where"]') !== null, 3_000, "the automation");
       seen.one = current(host);
     });
-    expect(seen.tabs).toEqual(["Overview", "Automations", "Missions", "Helpers"]);
-    expect(seen.current).toEqual(["Work"]);
-    expect(seen.one).toEqual(["Work"]);
+    expect(seen.tabs).toEqual(["Overview", "Automations", "Workflows", "Missions", "Helpers"]);
+    expect(seen.current).toEqual(["Automations"]);
+    expect(seen.one).toEqual(["Automations"]);
   });
 
   test("Schedule's address lands on the list, its link to one job on that automation, and Webhooks' on the list narrowed to webhooks", async () => {
@@ -47,11 +47,11 @@ describe("the tabs and the old addresses", () => {
       });
     }
     expect(landed).toEqual({
-      "/schedule": "/automations {}",
+      "/schedule": '/automations {"start":"scheduled"}',
       "/schedule?job=cron_1": "/automations/cron_1 {}",
       "/webhooks": '/automations {"start":"webhook"}',
       // A value that is not an id is dropped: the list opens.
-      "/schedule?job=../x": "/automations {}",
+      "/schedule?job=../x": '/automations {"start":"scheduled"}',
     });
   });
 });
@@ -181,16 +181,16 @@ describe("narrowing the list", () => {
 });
 
 describe("with nothing to list, and before it knows", () => {
-  const cats = (html: string) => html.slice(html.indexOf("<main")).split("/mascot/").length - 1;
+  const cats = (html: string) => html.slice(html.indexOf("<main")).split("data-mascot-pose=").length - 1;
 
   test("none yet: the cat with its calendar, and how to make the first; one cat, and none beside the title", async () => {
     answer({ "/automations": ok({ automations: [], timezone: "UTC" }) });
     const html = await renderPage("/automations", async (host) => {
       await eventually(() => host.textContent?.includes("No automations yet") === true, 3_000, "the empty list");
     });
-    expect(html).toContain("09-schedule");
+    expect(html).toContain('data-mascot-pose="schedule"');
     expect(cats(html)).toBe(1);
-    expect(html.slice(html.indexOf("<header", html.indexOf("<main")), html.indexOf("</header>", html.indexOf("<main")))).not.toContain("/mascot/");
+    expect(html.slice(html.indexOf("<header", html.indexOf("<main")), html.indexOf("</header>", html.indexOf("<main")))).not.toContain("data-mascot-pose=");
     // Nothing to narrow or to search: neither is drawn.
     expect(html).not.toContain("Find an automation");
   });
@@ -200,16 +200,16 @@ describe("with nothing to list, and before it knows", () => {
     const hooks = await renderPage("/automations?start=webhook", async (host) => {
       await eventually(() => host.textContent?.includes("No webhooks yet") === true, 3_000, "no webhooks");
     });
-    expect(hooks).toContain("06-sent");
+    expect(hooks).toContain('data-mascot-pose="sent"');
     expect(cats(hooks)).toBe(1);
     const manual = await renderPage("/automations?start=manual", async (host) => {
       await eventually(() => host.textContent?.includes("Nothing to start by hand yet") === true, 3_000, "nothing by hand");
     });
-    expect(manual).toContain("03-scooter-lean");
+    expect(manual).toContain('data-mascot-pose="ready"');
     expect(cats(manual)).toBe(1);
   });
 
-  test("while it loads it is the shape of its cards, never its empty list; and with rows the cat is beside the title", async () => {
+  test("while it loads it is the shape of its cards, never its empty list; and with rows the mascot is beside the title", async () => {
     answer({ "/automations": { status: 200, body: {}, hold: true } });
     const loading = await renderPage("/automations", async (host) => {
       await eventually(() => host.querySelector('main [aria-busy="true"]') !== null, 4_000, "the shape");
@@ -219,7 +219,7 @@ describe("with nothing to list, and before it knows", () => {
     expect(loading).not.toContain("No automations yet");
     answer({});
     const html = await renderPage("/automations", async (host) => {
-      await eventually(() => host.querySelector("main header img") !== null, 3_000, "the title's cat");
+      await eventually(() => host.querySelector('main header [data-mascot-pose="schedule"]') !== null, 3_000, "the title's mascot");
     });
     expect(cats(html)).toBe(1);
   });

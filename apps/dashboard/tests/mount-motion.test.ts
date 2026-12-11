@@ -14,11 +14,11 @@ useMountHarness();
 
 /** Whether `element` fades in as it is drawn: by its own class, or by its parent's for every child. */
 const fadesIn = (element: Element | null | undefined) =>
-  Boolean(element && (element.classList.contains("animate-fade") || element.parentElement?.classList.contains("*:animate-fade")));
+  Boolean(element && (element.classList.contains("animate-fade") || element.parentElement?.classList.contains("*:animate-fade") || element.parentElement?.classList.contains("workspace-page-content")));
 
 /** The layout's element around the page — the outermost that fades its children in — and the page in it. */
 function page(host: HTMLElement): { holder: Element | null; root: Element | null } {
-  const holder = host.querySelector('[class~="*:animate-fade"]');
+  const holder = host.querySelector('.workspace-page-content, [class~="*:animate-fade"]');
   return { holder, root: holder?.firstElementChild ?? null };
 }
 
@@ -47,7 +47,7 @@ describe("a page", () => {
       const sidebar = host.querySelector('nav[aria-label="Menu"]');
       // Helpers is a tab of Work now (0.8.24): a page of the menu's own, as the test means.
       host.querySelector<HTMLElement>('nav[aria-label="Menu"] a[href$="/skills"]')!.click();
-      await eventually(() => app.location().endsWith("/skills") && (host.textContent?.includes("Skills") ?? false), 4_000, "Skills to draw");
+      await eventually(() => app.location().endsWith("/skills") && page(host).root !== null && page(host).root !== before, 4_000, "Skills to draw");
       const after = page(host).root;
       seen = { anew: after !== before, fades: fadesIn(after), sidebarKept: host.querySelector('nav[aria-label="Menu"]') === sidebar };
     });

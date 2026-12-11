@@ -75,12 +75,20 @@ describe("the badge", () => {
     expect(badgeState({ supported: true, install: INSTALL, download: downloaded, check: CHECK })).toBe("ready");
   });
 
-  test("a download running or paused reads as in progress", () => {
-    // It is somebody's unfinished business either way; "paused" belongs on the page, not here.
+  test("a paused download is distinct from a transfer in progress", () => {
     const paused: UpdateStatus["download"] = { ...IDLE, status: "paused", tag: "v0.3.2", received: 10 };
-    expect(badgeState({ supported: true, install: INSTALL, download: paused, check: CHECK })).toBe("downloading");
+    expect(badgeState({ supported: true, install: INSTALL, download: paused, check: CHECK })).toBe("paused");
     const running: UpdateStatus["download"] = { ...IDLE, status: "downloading", tag: "v0.3.2", received: 10 };
     expect(badgeState({ supported: true, install: INSTALL, download: running, check: CHECK })).toBe("downloading");
+  });
+
+  test("ignores a downloaded artifact from an older release", () => {
+    const downloaded: UpdateStatus["download"] = { ...IDLE, status: "ready", tag: "v0.3.0" };
+    expect(badgeState({ supported: true, install: INSTALL, download: downloaded, check: CHECK })).toBe("available");
+  });
+
+  test("a source build does not announce upstream updates even if an older daemon sends them", () => {
+    expect(badgeState({ supported: true, install: { ...INSTALL, compiled: false }, download: IDLE, check: CHECK })).toBe("unsupported");
   });
 
   test("a malformed answer does not become 'up to date'", () => {

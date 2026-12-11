@@ -94,9 +94,9 @@ function Version({ version }: { version: string }) {
         {version}
         {edition && edition !== "unknown" ? ` (${editionLabel(edition)})` : ""}
       </span>
-      {state === "available" || state === "downloading" || state === "ready" ? (
+      {state === "available" || state === "downloading" || state === "paused" || state === "ready" ? (
         <Link to="/update" className="btn btn-xs border-0 bg-success/15 font-semibold text-success hover:bg-success/25">
-          {state === "ready" ? "Update ready to install" : `${update.data?.check?.latest ?? "A newer version"} is out`}
+          {state === "ready" ? "Update ready to install" : state === "paused" ? "Update paused" : state === "downloading" ? "Downloading update" : `${update.data?.check?.latest ?? "A newer version"} is out`}
         </Link>
       ) : null}
     </span>

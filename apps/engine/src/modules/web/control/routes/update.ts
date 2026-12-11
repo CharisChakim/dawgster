@@ -270,6 +270,6 @@ interface GuardedContext {
 
 function guard(c: GuardedContext, ops: Pick<UpdateOps, "updateSupported">): Response | null {
   if (!atLeast(c.get("principal"), "admin")) return c.json({ error: "admin only" }, 403);
-  if (!ops.updateSupported()) return c.json({ error: "this build has no update provider" }, 501);
+  if (!ops.updateSupported()) return c.json({ error: "This build has no active release channel." }, 501);
   return null;
 }

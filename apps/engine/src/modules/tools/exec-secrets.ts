@@ -9,7 +9,7 @@
  */
 
 import { autoApprovable, type PolicyAsk, type PolicyOutcome } from "@nouride/policy";
-import { clip } from "@nouride/shared";
+import { clip, type ExecSecret } from "@nouride/shared";
 
 /** What one command is handed: its environment's secrets, and their names. */
 export interface CommandSecrets {
@@ -31,6 +31,8 @@ export interface CommandSecrets {
  */
 export type ChildEnv = ((agentId: string) => Record<string, string>) & {
   forCommand(agentId: string, argv: readonly string[] | null): CommandSecrets;
+  /** The effective bindings, before resolving values, so the prompt and spawn rules agree. */
+  bindingsFor?(agentId: string): ExecSecret[];
 };
 
 /**

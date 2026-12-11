@@ -82,25 +82,25 @@ describe("how a page scrolls", () => {
   // The results were a box that scrolled inside the card, from when the page was held to the window. The page scrolls
   // as a page now, so the box no longer scrolled and still kept the wheel: with the pointer over the list nothing moved.
   test("Connectors' Explore: the results are part of the page, not a box that keeps the wheel", async () => {
-    let results = "";
-    const html = await renderPage("/mcp", async (host) => {
+    await renderPage("/mcp", async (host) => {
       ([...host.querySelectorAll('[role="tab"]')].find((entry) => entry.textContent?.includes("Explore")) as HTMLElement).click();
       await eventually(() => host.querySelector("[data-catalog-results]") !== null, 3_000, "the results");
-      results = host.querySelector("[data-catalog-results]")!.getAttribute("class") ?? "";
+      const results = host.querySelector("[data-catalog-results]")!;
+      expect(results.getAttribute("class") ?? "").not.toMatch(/overflow|overscroll/);
+      const trap = results.closest(".overscroll-contain");
+      expect(trap !== null && host.querySelector("main")!.contains(trap)).toBe(false);
     });
-    expect(results).not.toMatch(/overflow|overscroll/);
-    expect(html).not.toContain("overscroll-contain");
   });
 
   // It was the last thing on the page, under a list as long as the secrets are many: whether the backups hold the
   // secrets at all was a scroll nobody made.
-  test("Secrets: the backup password is above the list, with what is needed and not set", async () => {
+  test("Vault: the backup password is above the secrets list", async () => {
     const html = await renderPage("/secrets", async (host) => {
       await eventually(() => (host.textContent ?? "").includes("Your secrets") && (host.textContent ?? "").includes("Backup password"), 3_000, "the page");
     });
     const at = (words: string) => html.indexOf(words);
     expect(at("Backup password")).toBeGreaterThan(-1);
-    expect(at("Backup password")).toBeLessThan(at("Your secrets"));
+    expect(at(">Backup password<")).toBeLessThan(at(">Your secrets<"));
     expect(at("Backup password")).toBeLessThan(at('aria-label="Search secrets"'));
     // Once on the page.
     expect(html.split(">Backup password<").length - 1).toBe(1);

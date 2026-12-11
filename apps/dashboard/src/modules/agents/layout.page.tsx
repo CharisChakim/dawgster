@@ -15,7 +15,9 @@ import {
   Crown,
   FileText,
   FolderOpen,
+  History,
   KeyRound,
+  MessageSquarePlus,
   Palette,
   Pause,
   Play,
@@ -126,7 +128,7 @@ export default function AgentLayoutPage({ agentId }: { agentId: string }) {
         </Link>
 
         {/* Header with Title & Action Controls */}
-        <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-[22px] border border-base-content/[0.08] bg-base-100 p-4 shadow-soft sm:p-5">
           <div className="space-y-1">
             {/* A long name wraps under itself, and the badges go to the next line whole rather than squeezed. */}
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
@@ -165,6 +167,14 @@ export default function AgentLayoutPage({ agentId }: { agentId: string }) {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {editable ? (
+              <Link to="/chat" search={{ agent: agent.id }} className="btn btn-primary btn-sm gap-2 rounded-xl">
+                <MessageSquarePlus size={15} aria-hidden="true" /> New chat
+              </Link>
+            ) : null}
+            <Link to="/chat" search={{ agent: agent.id, history: true }} className="btn btn-sm btn-ghost gap-2 rounded-xl border border-base-content/10 bg-base-100 font-medium shadow-xs hover:bg-base-200">
+              <History size={15} aria-hidden="true" /> History
+            </Link>
             {/* Its long work, on the Missions list narrowed to it (0.8.0). */}
             <Link
               to="/missions"

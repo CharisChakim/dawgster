@@ -5,23 +5,24 @@
  * clock's hands are drawn each frame, by the scene.
  */
 
-import { BED_BACK, CHAIR, COFFEE, FURNITURE_PALETTE, PLANT, SHELF, SOFA_BACK } from "../art/furniture";
+import { rounded } from "@/commons/cat/dog-paint";
+import { CHAIR, COFFEE, FURNITURE_PALETTE, PLANT, SHELF } from "../art/furniture";
 import { sign } from "../art/lettering";
 import { WALL, type OfficeLayout } from "./layout";
-import { mapSprite } from "./sprites";
+import { drawFurniture, mapSprite } from "./sprites";
 
 export type Theme = "light" | "dark";
 
 const COLORS = {
-  light: { wall: "#ebe6d8", wallShade: "#d9d1bd", base: "#b9a98a", floors: ["#d9c7a6", "#cfdbc9", "#dcd3ea"], line: "#c8bfa8", hall: ["#e6dfcf", "#dcd3bf"], rug: ["#e9b98f", "#d99a6c"], lead: ["#9cc5f5", "#6fa6ea"] },
-  dark: { wall: "#2b2e3b", wallShade: "#232530", base: "#191b23", floors: ["#4a3f33", "#33413a", "#3a3550"], line: "#1d1f28", hall: ["#2c2e38", "#262831"], rug: ["#6b4a3a", "#563a2d"], lead: ["#24497a", "#1b3a63"] },
+  light: { wall: "#f1e4ca", wallShade: "#e4d2ad", base: "#b99b6e", floors: ["#dac5a0", "#d1dbca", "#e5d5c4"], line: "#a081642d", hall: ["#ecdfc4", "#e6d8be"], rug: ["#ecbf88", "#d6a772"], lead: ["#adc0ad", "#8fada0"], propInk: "#6b5548" },
+  dark: { wall: "#3a312b", wallShade: "#2e2622", base: "#201b1a", floors: ["#503c2e", "#385047", "#493d37"], line: "#18141452", hall: ["#382e28", "#342a25"], rug: ["#765536", "#63432a"], lead: ["#3c6659", "#345049"], propInk: "#22201f" },
 } as const;
 const SKY = {
   day: { glass: "#bfe3ff", light: "#ffffff", frame: "#ffffff" },
   night: { glass: "#13203f", light: "#fff4b0", frame: "#3e4252" },
 } as const;
-const SIGN_PALETTE = { o: "#1e1b24", B: "#0a5cc2", T: "#ffffff" };
-export const SIGN = sign("Nouride Office");
+const SIGN_PALETTE = { o: "#32251d", B: "#523925", T: "#ffdc8d" };
+export const SIGN = sign("Dawgster Office");
 const CLOCK_FACE = [".ooooooo.", "oWWWWWWWo", "oWWWWWWWo", "oWWWWWWWo", "oWWWWWWWo", "oWWWWWWWo", "oWWWWWWWo", "oWWWWWWWo", ".ooooooo."];
 
 /** Where the lobby's sign and clock hang, from the layout: what the scene draws the clock's hands on. */
@@ -39,6 +40,7 @@ export function isDaytime(hour: number): boolean {
 export function paintRooms(context: CanvasRenderingContext2D, layout: OfficeLayout, theme: Theme, daytime: boolean): void {
   const colors = COLORS[theme];
   const sky = SKY[daytime ? "day" : "night"];
+  const props = { ...FURNITURE_PALETTE, o: colors.propInk };
   const hall = layout.hall;
   context.imageSmoothingEnabled = false;
 
@@ -76,27 +78,19 @@ export function paintRooms(context: CanvasRenderingContext2D, layout: OfficeLayo
   context.drawImage(mapSprite("clock", CLOCK_FACE, { o: "#1e1b24", W: "#ffffff" }), wall.clock.x, wall.clock.y);
 
   // A rug under each sofa; the furniture behind whoever is at it.
-  for (const sofa of layout.sofas) {
-    context.fillStyle = colors.rug[1]!;
-    context.fillRect(sofa.x - 4, sofa.y + 4, 84, 18);
-    context.fillStyle = colors.rug[0]!;
-    context.fillRect(sofa.x - 2, sofa.y + 6, 80, 14);
-  }
+  for (const sofa of layout.sofas) rounded(context, sofa.x - 4, sofa.y + 4, 84, 18, 4, colors.rug[0], colors.rug[1]);
   // The orchestrator's desk, at the front: a rug of its own under it.
   if (layout.lead) {
-    context.fillStyle = colors.lead[1]!;
-    context.fillRect(layout.lead.x - 8, layout.lead.y + 8, 56, 32);
-    context.fillStyle = colors.lead[0]!;
-    context.fillRect(layout.lead.x - 6, layout.lead.y + 10, 52, 28);
+    rounded(context, layout.lead.x - 8, layout.lead.y + 8, 56, 32, 5, colors.lead[0], colors.lead[1]);
   }
-  for (const sofa of layout.sofas) context.drawImage(mapSprite("sofa-back", SOFA_BACK, FURNITURE_PALETTE), sofa.x, sofa.y);
-  for (const desk of layout.desks) context.drawImage(mapSprite("chair", CHAIR, FURNITURE_PALETTE), desk.x + 11, desk.y + 13);
-  for (const bed of layout.beds) context.drawImage(mapSprite("bed-back", BED_BACK, FURNITURE_PALETTE), bed.x, bed.y);
+  for (const sofa of layout.sofas) drawFurniture(context, "sofa-back", sofa.x, sofa.y, theme);
+  for (const desk of layout.desks) context.drawImage(mapSprite("chair", CHAIR, props), desk.x + 11, desk.y + 13);
+  for (const bed of layout.beds) drawFurniture(context, "bed-back", bed.x, bed.y, theme);
   const lobby = layout.rooms[1]!;
   if (layout.away > 0) paintOtherOffice(context, layout, colors.base);
-  context.drawImage(mapSprite("shelf", SHELF, FURNITURE_PALETTE), workroom.x + 26, workroom.y + 6);
-  context.drawImage(mapSprite("coffee", COFFEE, FURNITURE_PALETTE), lobby.x + lobby.width - 32, lobby.y + WALL - 6);
-  context.drawImage(mapSprite("plant", PLANT, FURNITURE_PALETTE), lobby.x + lobby.width - 17, lobby.y + WALL - 4);
+  context.drawImage(mapSprite("shelf", SHELF, props), workroom.x + 26, workroom.y + 6);
+  context.drawImage(mapSprite("coffee", COFFEE, props), lobby.x + lobby.width - 32, lobby.y + WALL - 6);
+  context.drawImage(mapSprite("plant", PLANT, props), lobby.x + lobby.width - 17, lobby.y + WALL - 4);
 }
 
 type Colors = (typeof COLORS)[Theme];
@@ -175,12 +169,8 @@ function paintOtherOffice(context: CanvasRenderingContext2D, layout: OfficeLayou
 }
 
 function paintWindow(context: CanvasRenderingContext2D, x: number, y: number, sky: (typeof SKY)[keyof typeof SKY], daytime: boolean): void {
-  context.fillStyle = "#1e1b24";
-  context.fillRect(x - 1, y - 1, 28, 20);
-  context.fillStyle = sky.frame;
-  context.fillRect(x, y, 26, 18);
-  context.fillStyle = sky.glass;
-  for (const [dx, dy] of [[2, 2], [14, 2], [2, 10], [14, 10]] as const) context.fillRect(x + dx, y + dy, 10, 6);
+  rounded(context, x, y, 26, 18, 3, sky.frame, "#745749");
+  for (const [dx, dy] of [[2, 2], [14, 2], [2, 10], [14, 10]] as const) rounded(context, x + dx, y + dy, 10, 6, 1, sky.glass);
   context.fillStyle = sky.light;
   if (daytime) {
     context.fillRect(x + 4, y + 4, 5, 2);

@@ -13,6 +13,8 @@ export type CliPreset = "folder" | "risky" | "all";
 export interface CliRow {
   id: string;
   name: string;
+  /** A symbol used to recognize this connector in the dashboard. */
+  mark?: "asterisk" | "command" | "sparkle" | "orbit";
   /** The program the scan looks for, and what starts its ACP mode with `args`. */
   command: string;
   args: readonly string[];

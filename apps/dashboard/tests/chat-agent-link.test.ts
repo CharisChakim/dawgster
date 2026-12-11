@@ -19,6 +19,13 @@ const pickedId = (host: HTMLElement) => picked(host)?.dataset.agentPicked ?? nul
 const marked = (host: HTMLElement) => [...host.querySelectorAll<HTMLElement>("button[aria-pressed='true']")].length;
 
 describe("the head of a chat with one agent", () => {
+  test("an unknown History shortcut leaves the fallback agent's History closed", async () => {
+    await renderPage("/chat?agent=nobody&history=true", async (host) => {
+      await eventually(() => text(host.querySelector('[data-agent-link="name"]')) === "Nouva", 3_000, "the fallback agent");
+      expect(host.querySelector('[data-drawer][data-open]')).toBeNull();
+    });
+  });
+
   test("its cat and its name lead to the Agents page with that agent named in the address; the name alone is a keyboard's", async () => {
     await renderPage("/chat?agent=nouva", async (host, app) => {
       await eventually(() => host.querySelector('[data-agent-link="name"]') !== null, 3_000, "the head");
@@ -34,6 +41,20 @@ describe("the head of a chat with one agent", () => {
 });
 
 describe("the Agents page, with an agent named in its address", () => {
+  test("opens and closes that agent's History from their own Office card", async () => {
+    const panel = (host: HTMLElement) => host.querySelector('[data-drawer][data-open][aria-label="Nouva\'s conversations"]');
+    await renderPage("/agents?agent=nouva", async (host, app) => {
+      await eventually(() => pickedId(host) === "nouva", 3_000, "the picked agent");
+      const history = [...picked(host)!.querySelectorAll<HTMLAnchorElement>("a")].find((link) => text(link) === "History");
+      expect(history?.getAttribute("href")).toBe("/dashboard/chat?agent=nouva&history=true");
+      history!.click();
+      await eventually(() => panel(host) !== null, 3_000, "Nouva's History");
+      panel(host)!.querySelector<HTMLButtonElement>('button[aria-label="Close History"]')!.click();
+      await eventually(() => panel(host) === null && app.search().history === undefined, 3_000, "History closes and clears its URL flag");
+      expect(app.search().agent).toBe("nouva");
+    });
+  });
+
   test("opens that agent as one picked in the Office is; closed, the address lets go of it, so the same link opens it again", async () => {
     await renderPage("/agents?agent=nouva", async (host, app) => {
       await eventually(() => pickedId(host) === "nouva", 3_000, "the agent opened");

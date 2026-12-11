@@ -4,7 +4,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { removePath } from "@nouride/runtime";
@@ -20,10 +20,11 @@ const KEY_B = "PDtsF37ASJ5AQMgzZ0Jyl9PcrIMvLI3fCFjR2KQSU8Q=";
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "nouride-at-rest-"));
-  const nourideDir = join(root, ".nouride");
+  const installDir = join(root, "install");
+  const nourideDir = join(installDir, ".nouride");
   dataDir = join(nourideDir, "data");
   mkdirSync(dataDir, { recursive: true });
-  layout = { keptKey: join(nourideDir, "encryption.key"), installEnv: join(root, ".env"), installDir: root, nourideDir, envFiles: [] };
+  layout = { keptKey: join(nourideDir, "encryption.key"), installEnv: join(installDir, ".env"), installDir, nourideDir, envFiles: [] };
 });
 
 afterEach(() => removePath(root));
@@ -95,6 +96,18 @@ describe("the file", () => {
 });
 
 describe("where the key is", () => {
+  test("a key file linked outside the install still counts as next to the store", async () => {
+    const separateData = join(root, "separate-data");
+    mkdirSync(separateData);
+    const target = join(separateData, "key");
+    const link = join(root, "secret-store-key");
+    writeFileSync(target, KEY_A, { mode: 0o600 });
+    symlinkSync(target, link);
+    const store = await SecretStore.open(separateData, { NOURIDE_ENCRYPTION_KEY_FILE: link }, { layout });
+    await store.set("telegram_bot", "stand-in-token");
+    expect(store.lock()).toEqual({ encrypted: true, key: { where: link, level: "data" } });
+  });
+
   test("the variable, said as the environment and outside the install: nothing is made", async () => {
     const store = await SecretStore.open(dataDir, { NOURIDE_ENCRYPTION_KEY: KEY_A }, { layout });
     await store.set("nougate", "value");

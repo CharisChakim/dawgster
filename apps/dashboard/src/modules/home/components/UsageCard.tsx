@@ -3,8 +3,10 @@
  */
 
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, Coins } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { AlertTriangle, ArrowUpRight, Coins } from "lucide-react";
 import { api } from "@/commons/lib/api";
+import { isAdmin, useMe } from "@/commons/lib/session";
 import { EmptyState } from "@/commons/components/ui/ui";
 import { CollapsibleCard } from "@/commons/components/ui/CollapsibleCard";
 import { Details } from "@/commons/components/ui/Details";
@@ -15,6 +17,7 @@ const COMPACT = new Intl.NumberFormat("en-US", { notation: "compact", maximumFra
 
 /** Today's spend and token telemetry. */
 export function UsageCard() {
+  const admin = isAdmin(useMe().data ?? null);
   const usage = useQuery({ queryKey: ["usage"], queryFn: () => api.usage(1), retry: false });
   const total = usage.data?.total;
   // Derived here rather than inline so the guard and the percentage cannot disagree about which
@@ -125,6 +128,11 @@ export function UsageCard() {
           <UsageRoutes days={usage.data?.routeDays ?? 7} routes={usage.data?.routes ?? []} warnings={usage.data?.cacheWarnings ?? []} />
         </div>
       )}
+      {admin ? (
+        <Link to="/usage" className="btn btn-ghost btn-sm mt-3 gap-2">
+          Usage report <ArrowUpRight size={15} aria-hidden="true" />
+        </Link>
+      ) : null}
     </CollapsibleCard>
   );
 }

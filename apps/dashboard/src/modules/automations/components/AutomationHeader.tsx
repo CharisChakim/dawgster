@@ -146,6 +146,7 @@ function Controls({
 
 export function AutomationHeader({
   automation,
+  workflow,
   draft,
   home,
   reports,
@@ -160,6 +161,7 @@ export function AutomationHeader({
   onRan,
   onGone,
 }: {
+  workflow: boolean;
   /** As it is saved; none for one being made. */
   automation: AutomationSummary | null;
   draft: Draft;
@@ -186,8 +188,8 @@ export function AutomationHeader({
 
   return (
     <header className="space-y-3">
-      <Link to="/automations" className="btn btn-ghost btn-xs -ml-2 gap-1.5 text-base-content/70">
-        <ArrowLeft size={13} aria-hidden="true" /> Automations
+      <Link to={workflow ? "/workflows" : "/automations"} className="btn btn-ghost btn-xs -ml-2 gap-1.5 text-base-content/70">
+        <ArrowLeft size={13} aria-hidden="true" /> {workflow ? "Workflows" : "Automations"}
       </Link>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
         <span aria-hidden="true" className={cn("grid size-12 shrink-0 place-items-center rounded-[14px] max-sm:hidden", tile)}>

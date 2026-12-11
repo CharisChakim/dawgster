@@ -44,6 +44,23 @@ describe("opening", () => {
     expect(child.stdout).toBe("none");
   });
 
+  test("the Vault key and key-file path stay out of named credential resolution after boot", async () => {
+    const key = "q3m4XK8pX0n0m2gYk1y1Yd8rS2c0Hc3o0W0J8n5s7Vw=";
+    const keyFile = join(install, "key-file");
+    writeFileSync(keyFile, key, { mode: 0o600 });
+    process.env.NOURIDE_ENCRYPTION_KEY = key;
+    process.env.NOURIDE_ENCRYPTION_KEY_FILE = keyFile;
+    const store = await openSecretStore({ dataDir, configPath });
+    await store.encryptAtRest();
+    for (const name of ["NOURIDE_ENCRYPTION_KEY", "nouride-encryption-key-file"]) {
+      expect(store.resolve(name)).toBeUndefined();
+      expect(store.origin(name)).toBeNull();
+    }
+    expect(Object.values(store.knownValues())).toContain(key);
+    expect(store.resolve("telegram_bot")).toBe("123:stand-in");
+    expect(store.lock().encrypted).toBe(true);
+  });
+
   test("with no key anywhere and the install's .env, the key the move makes is a line there, beside .nouride/", async () => {
     writeFileSync(join(install, ".env"), "PORT=18254\n", { mode: 0o600 });
     const secrets = await openSecretStore({ dataDir, configPath });

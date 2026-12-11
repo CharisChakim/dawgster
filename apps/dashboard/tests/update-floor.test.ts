@@ -81,3 +81,32 @@ describe("the Update page past a licence's year of updates", () => {
     expect(html).not.toContain("could not be reached");
   });
 });
+
+
+describe("the Dawgster development changelog", () => {
+  test("a running version without a release channel shows local changes and no download", () => {
+    const client = new QueryClient();
+    client.setQueryData(UPDATE_QUERY_KEY, {
+      ...STATUS,
+      supported: false,
+      install: { ...STATUS.install, version: "0.8.63", compiled: false },
+    } satisfies UpdateStatus);
+    const html = renderToString(createElement(QueryClientProvider, { client }, createElement(UpdatePage))).replace(/<!-- -->/g, "");
+    expect(html).toContain("Updates &amp; changelog");
+    expect(html).toContain("v0.8.63");
+    expect(html).toContain("Source build");
+    expect(html).toContain("Development preview");
+    expect(html).toContain("Provider quota");
+    expect(html).toContain("No release channel configured");
+    expect(html).not.toContain("Nouride project notes");
+    expect(html).not.toContain("Check again");
+    expect(html).not.toContain("Install and restart");
+  });
+
+  test("the local changelog is available while the daemon version loads", () => {
+    const client = new QueryClient();
+    const html = renderToString(createElement(QueryClientProvider, { client }, createElement(UpdatePage)));
+    expect(html).toContain('aria-busy="true"');
+    expect(html).toContain("Development preview");
+  });
+});

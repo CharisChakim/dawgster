@@ -24,7 +24,7 @@ beforeEach(() => {
 });
 afterEach(() => removePath(dir));
 
-async function app(role: "admin" | "operator" = "admin") {
+async function app(role: "admin" | "operator" = "admin", separateAgentUsers?: boolean) {
   const secrets = await SecretStore.open(dir, { NOURIDE_ENCRYPTION_KEY: KEY });
   const audited: { action: string; actor?: string; details?: unknown }[] = [];
   const deps = { secrets, config: structuredClone(DEFAULT_CONFIG), audit: { record: (row: { action: string; actor?: string; details?: unknown }) => void audited.push(row) }, packs: () => [] } as unknown as SettingsDeps;
@@ -35,6 +35,7 @@ async function app(role: "admin" | "operator" = "admin") {
   });
   registerSecretRoutes(control as never, {
     ctx: { config: deps.config },
+    ...(separateAgentUsers === undefined ? {} : { agentAccounts: { own: () => separateAgentUsers } }),
     settings: {
       secretInventory: () => secretInventory(deps),
       secretLock: () => secretLock(deps),
@@ -98,10 +99,13 @@ describe("fields over the control API", () => {
 
 describe("the store's lock beside the list", () => {
   test("encrypted, with where its key is and how far from the data; never the key", async () => {
-    const { send } = await app();
+    const { send } = await app("admin", false);
     await send("PUT", "/secrets/github", { value: "ghp_stand_in_value" });
-    const body = (await (await send("GET", "/secrets")).json()) as { lock: unknown };
+    const body = (await (await send("GET", "/secrets")).json()) as { lock: unknown; separateAgentUsers?: boolean };
     expect(body.lock).toEqual({ encrypted: true, key: { where: "the environment", level: "outside" } });
+    expect(body.separateAgentUsers).toBe(false);
     expect(JSON.stringify(body)).not.toContain(KEY);
+    expect(JSON.stringify(body)).not.toContain("ghp_stand_in_value");
+    expect((await send("GET", "/secrets/github")).status).toBe(404);
   });
 });

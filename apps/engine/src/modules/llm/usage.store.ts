@@ -30,6 +30,7 @@ import { estimateCost } from "@nouride/llm";
 import type { SqliteDb } from "@nouride/runtime";
 import type { EventsPort } from "@/modules/events/events.store.ts";
 import type { UsageRoute } from "./cache-routes.ts";
+import { usageReport } from "./usage-report.store.ts";
 
 const log = createLogger("llm.usage");
 
@@ -142,6 +143,10 @@ export class UsageStore {
     /** How a provider profile bills (`ProviderProfile.billing`) — read per call, so a changed profile counts at once. */
     private readonly billingOf: (provider: string) => "metered" | "included" = () => "metered",
   ) {}
+
+  report(days: 7 | 30, timezone: string, agentId?: string) {
+    return usageReport(this.db, this.now(), days, timezone, agentId);
+  }
 
   record(entry: UsageRecord): void {
     const included = entry.cli !== true && this.billingOf(entry.provider) === "included";

@@ -48,8 +48,8 @@ function app(wayBack: string | null = null, moved?: { accounts?: string[]; on?: 
         (seen.push(`remove ${cli} ${name}`),
         name === "spare" ? { ok: true, tokenRemoved: true } : name === "stuck" ? { ok: true, tokenRemoved: false, tokenError: "read-only file system" } : { ok: false, error: "Coder uses it", users: ["Coder"] }),
     },
-    useOf: async (row: { id: string }, name: string, agents: LoadedAgent[]) => (
-      seen.push(`use ${row.id} ${name} ${agents.length}`),
+    useOf: async (row: { id: string }, name: string, agents: LoadedAgent[], fresh = false) => (
+      seen.push(`use ${row.id} ${name} ${agents.length}${fresh ? " fresh" : ""}`),
       name === "team" ? { seen: { use: { limits: [] }, at: 5 } } : name === "solo" ? { seen: null, agents: [{ id: "coder", seen: { use: { limits: [] }, at: 7, said: true } }, { id: "nox", seen: null }] } : { seen: null }
     ),
     startAccountLogin: (cli: string, name: string, actor: string) => (seen.push(`account login ${cli} ${name} by ${actor}`), login),
@@ -310,7 +310,9 @@ describe("coding-CLI accounts (0.8.1)", () => {
     expect((await call("GET", "/cli-accounts/cursor/work/use")).status).toBe(404);
     // A name that is no account's is no folder's either: refused before anything is read.
     expect((await call("GET", "/cli-accounts/codex/..%2F..%2Fetc/use")).status).toBe(400);
-    expect(seen).toEqual(["use claude-code team 2", "use codex work 2", "use codex solo 2"]);
+    expect((await call("GET", "/cli-accounts/claude-code/team/use?fresh=1")).status).toBe(200);
+    expect((await call("GET", "/cli-accounts/codex/solo/use?fresh=1")).status).toBe(200);
+    expect(seen).toEqual(["use claude-code team 2", "use codex work 2", "use codex solo 2", "use claude-code team 2 fresh", "use codex solo 2 fresh"]);
   });
 
   test("an account added and removed is audited with who did it, and whether its token went — what failed is not (0.8.9)", async () => {

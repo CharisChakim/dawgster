@@ -89,6 +89,7 @@ function choicesOf(deps: ControlDeps, agent: LoadedAgent, sessionId?: string): C
   const chosen = sessionId ? deps.pipeline.chatChoice(sessionId, agent.config.external !== undefined) : {};
   const external = agent.config.external;
   const ops = external ? deps.externalAgents : undefined;
+  const cli = external ? ops?.row(external.cli) : undefined;
   // A coding CLI's agent runs on the CLI's model, never its pack's `[llm]`: the one its pack names, else the one its
   // last session opened on. Empty where neither says, and the CLI chooses.
   const own = external ? (external.model ?? ops?.models.runsOn(agent.config.id) ?? "") : agent.config.llm.model;
@@ -101,7 +102,7 @@ function choicesOf(deps: ControlDeps, agent: LoadedAgent, sessionId?: string): C
       ...(chosen.effort && chosen.refused?.effort === chosen.effort ? { refusedBy: chosen.refused.model } : {}),
     },
     efforts: effortsOf(deps, agent).all,
-    ...(external ? { cli: { id: external.cli, name: ops?.row(external.cli)?.name ?? external.cli, models: ops?.models.of(agent.config.id).map(({ value, name }) => ({ value, ...(name ? { name } : {}) })) ?? [] } } : {}),
+    ...(external ? { cli: { id: external.cli, name: cli?.name ?? external.cli, ...(cli?.mark ? { mark: cli.mark } : {}), models: ops?.models.of(agent.config.id).map(({ value, name }) => ({ value, ...(name ? { name } : {}) })) ?? [] } } : {}),
   };
 }
 

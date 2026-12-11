@@ -93,7 +93,8 @@ const FULL = {
 const part = (host: HTMLElement, name: string) => host.querySelector<HTMLElement>(`main [data-overview="${name}"]`);
 const classes = (element: Element | null | undefined) => (element?.getAttribute("class") ?? "").split(/\s+/);
 const words = (element: Element | null | undefined) => (element?.textContent ?? "").replace(/\s+/g, " ").trim();
-const greeting = (host: HTMLElement) => ({ title: words(part(host, "greeting")?.querySelector("h2")), line: words(part(host, "greeting")?.querySelector("p")), cat: part(host, "greeting")?.querySelector("img")?.getAttribute("src") ?? "" });
+const pose = (element: Element | null | undefined) => element?.querySelector("[data-mascot-pose]")?.getAttribute("data-mascot-pose") ?? "";
+const greeting = (host: HTMLElement) => ({ title: words(part(host, "greeting")?.querySelector("h2")), line: words(part(host, "greeting")?.querySelector("p")), cat: pose(part(host, "greeting")) });
 const drawn = (host: HTMLElement) => eventually(() => part(host, "greeting") !== null, 3_000, "the overview");
 
 describe("the greeting, and the tab's count", () => {
@@ -102,10 +103,10 @@ describe("the greeting, and the tab's count", () => {
     let seen = { title: "", line: "", cat: "", tabs: [] as string[], tab: "", menu: "", ask: "" };
     await renderPage("/work", async (host) => {
       await drawn(host);
-      const tabs = [...host.querySelectorAll<HTMLAnchorElement>("main a")].filter((a) => /\/dashboard\/(work|automations|missions|jobs)$/.test(a.getAttribute("href") ?? "") && a.querySelector(":scope > span") !== null);
+      const tabs = [...host.querySelectorAll<HTMLAnchorElement>("main a")].filter((a) => /\/dashboard\/(work|automations|workflows|missions|jobs)$/.test(a.getAttribute("href") ?? "") && a.querySelector(":scope > span") !== null);
       seen = {
         ...greeting(host),
-        tabs: tabs.slice(0, 4).map((a) => a.querySelector("span")?.textContent ?? ""),
+        tabs: tabs.slice(0, 5).map((a) => a.querySelector("span")?.textContent ?? ""),
         tab: host.querySelector('main a[href="/dashboard/work"] [data-tab-badge]')?.textContent ?? "",
         menu: host.querySelector('nav[aria-label="Menu"] a[href="/dashboard/work"] .badge')?.textContent ?? "",
         ask: words(part(host, "greeting")?.querySelector("button")),
@@ -114,8 +115,8 @@ describe("the greeting, and the tab's count", () => {
     expect(seen.title).toBe("Two things are waiting for you");
     expect(seen.line).toBe(`Everyone else is busy: 1 mission on the road, 4 helpers at work, and the next automation at ${clock(SOON)}.`);
     // The cat pointing at what waits.
-    expect(seen.cat).toContain("10-pointing");
-    expect(seen.tabs).toEqual(["Overview", "Automations", "Missions", "Helpers"]);
+    expect(seen.cat).toBe("pointing");
+    expect(seen.tabs).toEqual(["Overview", "Automations", "Workflows", "Missions", "Helpers"]);
     expect(seen.tab).toBe("2");
     expect(seen.menu).toBe("2");
     expect(seen.ask).toBe("Ask Nouva to take on a task");
@@ -138,7 +139,7 @@ describe("the greeting, and the tab's count", () => {
     });
     expect(moving.title).toBe("Nothing is waiting for you");
     expect(moving.line).toBe("Your agents are busy: 1 mission on the road.");
-    expect(moving.cat).toContain("04-approved");
+    expect(moving.cat).toBe("approved");
     expect(moving).toMatchObject({ waiting: false, road: true, tab: null });
   });
 
@@ -183,11 +184,11 @@ describe("with nothing waiting and nothing moving", () => {
     let seen = { text: "", parts: -1, cat: "", tab: "x" as string | null };
     await renderPage("/work", async (host) => {
       await eventually(() => host.querySelector("main")?.textContent?.includes("Nothing is waiting for you") === true, 3_000, "the empty page");
-      seen = { text: words(host.querySelector("main")), parts: host.querySelectorAll("main [data-overview]").length, cat: host.querySelector("main img")?.getAttribute("src") ?? "", tab: host.querySelector("[data-tab-badge]")?.textContent ?? null };
+      seen = { text: words(host.querySelector("main")), parts: host.querySelectorAll("main [data-overview]").length, cat: pose(host.querySelector("main")), tab: host.querySelector("[data-tab-badge]")?.textContent ?? null };
     });
     expect(seen.text).toContain("When an agent needs your yes before it goes on, it shows here and in its chat.");
     expect(seen.parts).toBe(0);
-    expect(seen.cat).toContain("04-approved");
+    expect(seen.cat).toBe("approved");
     expect(seen.tab).toBeNull();
   });
 
@@ -280,7 +281,7 @@ describe("on the road", () => {
       rider: one.querySelector("[data-rider]")?.getAttribute("data-at") ?? "",
       place: one.querySelector("[data-rider]")?.getAttribute("style") ?? "",
       held: classes(one.querySelector("[data-rider]")),
-      cat: one.querySelector("[data-rider] img")?.getAttribute("src") ?? "",
+      cat: pose(one.querySelector("[data-rider]")),
       flag: one.querySelector("[data-flag]") !== null,
       bar: `${bar?.getAttribute("aria-valuenow")} of ${bar?.getAttribute("aria-valuemax")}`,
       stops: [...one.querySelectorAll("[data-stops] [data-stop]")].map((stop) => `${stop.querySelector("span.truncate")?.textContent}:${stop.getAttribute("data-stop")}`),
@@ -305,7 +306,7 @@ describe("on the road", () => {
     expect(seen.place).toContain("--at: 33.3%");
     expect(seen.held.some((name) => name.startsWith("left-[clamp(") && name.includes("var(--at)"))).toBe(true);
     expect(seen.held.filter((name) => /^(transition|animate|duration)/.test(name))).toEqual([]);
-    expect(seen.cat).toContain("04-speeding");
+    expect(seen.cat).toBe("speeding");
     expect(seen.flag).toBe(true);
     expect(seen.bar).toBe("2 of 6");
     expect(seen.stops).toEqual(["suite:done", "upgrade run:done", "CLI matrix:active", "Docker:pending", "tag:pending", "pods:pending"]);
@@ -355,17 +356,17 @@ describe("helping out", () => {
       cards = [...part(host, "helping")!.querySelectorAll<HTMLAnchorElement>("a[data-helping]")].map((card) => ({
         kind: card.dataset.helping ?? "",
         opens: card.getAttribute("href") ?? "",
-        title: card.querySelector("span > span")?.textContent ?? "",
-        line: words(card.querySelector("span > span:last-child")),
-        cat: /\/(\d\d-[a-z-]+)[.-]/.exec(card.querySelector("img")?.getAttribute("src") ?? "")?.[1] ?? "",
+        title: card.querySelector(":scope > span:not([data-mascot-pose]) > span:first-child")?.textContent ?? "",
+        line: words(card.querySelector(":scope > span:not([data-mascot-pose]) > span:last-child")),
+        cat: pose(card),
       }));
       all = [...part(host, "helping")!.querySelectorAll("a")].find((a) => a.textContent?.trim() === "All helpers")?.getAttribute("href") ?? "";
     });
     expect(cards).toEqual([
-      { kind: "command", opens: "/dashboard/jobs/job_ci", title: "gh run watch 18234", line: "Nix's job · for the mission · 4 min", cat: "09-coffee" },
-      { kind: "helper", opens: "/dashboard/jobs/job_help", title: "Read three sources", line: "Nouva's helper · for Rumah · 4 min", cat: "05-laptop" },
-      { kind: "ask", opens: "/dashboard/jobs/job_ask", title: "Review the diff", line: "Nouva asked Nix · for Rumah · 4 min", cat: "06-sent" },
-      { kind: "service", opens: "/dashboard/jobs/job_dev", title: "bun run dev --port 3000", line: "Nero's service · for Rumah · up for 2 h", cat: "13-deep-work" },
+      { kind: "command", opens: "/dashboard/jobs/job_ci", title: "gh run watch 18234", line: "Nix's job · for the mission · 4 min", cat: "coffee" },
+      { kind: "helper", opens: "/dashboard/jobs/job_help", title: "Read three sources", line: "Nouva's helper · for Rumah · 4 min", cat: "working" },
+      { kind: "ask", opens: "/dashboard/jobs/job_ask", title: "Review the diff", line: "Nouva asked Nix · for Rumah · 4 min", cat: "sent" },
+      { kind: "service", opens: "/dashboard/jobs/job_dev", title: "bun run dev --port 3000", line: "Nero's service · for Rumah · up for 2 h", cat: "coding" },
     ]);
     expect(all).toBe("/dashboard/jobs");
   });
@@ -379,6 +380,7 @@ describe("automations today", () => {
     answer(FULL);
     let seen: ReturnType<typeof beats> = [];
     let links = { failed: "", all: "" };
+    const beforeRender = Date.now();
     await renderPage("/work", async (host) => {
       await drawn(host);
       await eventually(() => part(host, "day") !== null, 3_000, "the day's line");
@@ -392,7 +394,8 @@ describe("automations today", () => {
     expect(seen[0]!.said).toEqual([clock(NOW - 3 * HOUR), "Server report", "Nero · all fine"]);
     expect(seen[1]!.said).toEqual([clock(NOW - 2 * HOUR), "Daily content ideas", "Nexa · failed", "sign-in ended"]);
     expect(seen[2]!.said.slice(1)).toEqual(["Now"]);
-    expect(seen[2]!.said[0]).toMatch(/^12:\d\d$/);
+    // The live clock can cross a minute or hour while the suite runs.
+    expect([clock(beforeRender), clock(Date.now())]).toContain(seen[2]!.said[0]!);
     expect(seen[3]!.said).toEqual([clock(SOON), "Backup check", "Nero · in 28 min"]);
     expect(seen[4]!.said).toEqual([clock(TOMORROW), "Morning brief", "Nouva · tomorrow"]);
     expect(links).toEqual({ failed: "/dashboard/automations/cron_ideas", all: "/dashboard/automations" });

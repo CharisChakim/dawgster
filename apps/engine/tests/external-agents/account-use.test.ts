@@ -98,6 +98,11 @@ describe("an account's use, asked of its maker", () => {
     expect(await refused.uses.of(HTTP, "work")).toBeNull();
     expect(await refused.uses.of(HTTP, "work")).toBeNull();
     expect(refused.asked).toHaveLength(1);
+    expect(refused.uses.failed(HTTP, "work")).toBe(true);
+    expect(refused.uses.failed(HTTP, "work", "nix")).toBe(false);
+    expect(none.uses.failed(HTTP, "work", "nix")).toBe(false);
+    await refused.uses.of(HTTP, "work", undefined, true);
+    expect(refused.asked).toHaveLength(2);
     const { readUse: _none, ...silent } = HTTP;
     expect(await harness({ shared: "tok-shared" }).uses.of(silent, "work")).toBeNull();
   });
@@ -131,7 +136,9 @@ describe("an account's use, asked of its maker", () => {
     const running: RunningOnAccount = { ask: async (method) => (methods.push(method), { ok: true }), accountUse: null };
     expect((await harness({ running: [running] }).uses.of(row, "work"))?.use).toEqual(USE);
     expect(methods).toEqual(["_maker/billing"]);
-    expect(await harness().uses.of(row, "work")).toBeNull();
+    const idle = harness().uses;
+    expect(await idle.of(row, "work")).toBeNull();
+    expect(idle.failed(row, "work")).toBe(false);
   });
 
   test("what a CLI on the account said while it worked, where it is newer than the last read, said as such", async () => {

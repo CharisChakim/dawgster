@@ -56,6 +56,9 @@ export interface CliAccountsView {
    * given several accounts moves to its next when one is used up (`rotation.ts`). Absent: nothing would ever move it.
    */
   moves?: true;
+  /** Its adapter can report plan quota, by request or during a turn. Absent from older daemons. */
+  reportsQuota?: boolean;
+  mark?: "asterisk" | "command" | "sparkle" | "orbit";
   /** Whether Nouride can run its sign-in here, and what to know beside it. */
   canLogin: boolean;
   loginNote?: string;
@@ -192,6 +195,8 @@ export class CliAccounts {
         install: row.install,
         shared: Boolean(row.sharedLogin),
         ...(row.limit || row.readUse || row.use ? { moves: true as const } : {}),
+        reportsQuota: Boolean(row.readUse || row.use),
+        ...(row.mark ? { mark: row.mark } : {}),
         canLogin: Boolean(row.sharedLogin ?? row.login?.length),
         ...(row.loginNote ? { loginNote: row.loginNote } : {}),
         accounts,

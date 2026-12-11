@@ -230,7 +230,7 @@ export async function runDaemon(): Promise<void> {
   // The same, for the plugins every edition links: a failure is a broken build, not a mode.
   await resolveLinkedPlugins(config);
 
-  runPreflightChecks({ config, registry, providers, credentialsDir, state, secretSet: (name) => secrets.has(name) });
+  runPreflightChecks({ config, registry, providers, credentialsDir, state, secretSet: (name) => secrets.has(name), allowBroadCredentials: stores.allowBroadCredentials });
 
   // An install that was imported and has not gone live has no connection to a chat app at all: none is made, so none
   // can ask its platform for messages or send one, whatever asks it to (`modules/transfer/held.ts`).
@@ -333,7 +333,7 @@ export async function runDaemon(): Promise<void> {
   if (secretStoreTimer) ctx.backgroundTimers.push(secretStoreTimer);
 
   // The machine itself: the MCP servers, the pipeline, the scheduler and the toolset, joined.
-  const { mcp, mcpLogins, mcpCatalog, skillsCatalog, skillRoots, pipeline, scheduler, tools } = await buildTurnMachine(stores, parts, {
+  const { mcp, mcpLogins, mcpCatalog, skillsCatalog, skillRoots, pipeline, scheduler, tools, enableReleaseTool } = await buildTurnMachine(stores, parts, {
     ctx, config, machine, configPath, progress, registry, gateways, memory, load: upkeep.load, externalAgents, projectSkills, builtinSkillsDir, supervisor: supervisorInfo, startedAt,
   });
 
@@ -386,6 +386,9 @@ export async function runDaemon(): Promise<void> {
   });
   const { server, streams } = controlPlane;
 
+  // A device's release feed is known once its plugin is loaded. Offer its update tool before reporting readiness.
+  await startApplianceIfPresent(ctx, VERSION, nougate.current(), { pipeline, jobs, requestRestart, enableReleaseTool });
+
   ctx.status = "ready";
 
   log.info("nouride ready", {
@@ -398,9 +401,6 @@ export async function runDaemon(): Promise<void> {
   // What each agent's gateway says about its models, asked now so the first turns are budgeted by it. In the
   // background, after the bundled gateway is up: one that is down costs the boot nothing, and the table answers till then.
   for (const profile of new Set(registry.active().map((agent) => agent.config.llm.provider))) void providers.catalog.listing(profile);
-
-  // The gateway as this boot left it: one turned on later reaches the Box's console at the next start.
-  await startApplianceIfPresent(ctx, VERSION, nougate.current(), { pipeline, jobs, requestRestart });
 
   installShutdown(ctx, db, pipeline, audit, approvals, jobs, server, lock, scheduler, nougate, logStore, streams);
 }

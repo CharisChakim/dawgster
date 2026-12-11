@@ -82,7 +82,7 @@ export default function LoginPage() {
           <div className="space-y-3">
             <Mascot pose="waving" decorative className="-mt-2 -mb-1 w-24" />
             <div className="space-y-0.5">
-              <h1 className="text-2xl text-base-content">Sign in to Nouride</h1>
+              <h1 className="text-2xl text-base-content">Sign in to Dawgster</h1>
               <p className="text-base-content/65 text-sm">Your agents, their chats and their work, in one place.</p>
             </div>
           </div>

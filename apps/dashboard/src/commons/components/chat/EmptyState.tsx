@@ -11,7 +11,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Sparkles } from "lucide-react";
 import type { Room } from "@nouride/wire";
 import { Mascot } from "@/commons/components/brand/Mascot";
-import { CatPortrait } from "@/commons/cat/CatPortrait";
+import { DogPortrait } from "@/commons/cat/DogPortrait";
 import type { Look } from "@/commons/cat/look";
 import { api } from "@/commons/lib/api";
 import { openers, type CarriedSkill } from "./openers";
@@ -19,7 +19,7 @@ import { openers, type CarriedSkill } from "./openers";
 export interface EmptyStateProps {
   /** The agent the chat is with: its name in the greeting, its skills for the openers (read while this is shown). */
   agent: { id: string; displayName?: string | undefined } | undefined;
-  /** The agent's cat as the Office draws it; a room, or a chat with no agent yet, shows Nouride's own. */
+  /** The agent's avatar as the Office draws it; a room or an unassigned chat shows Dawgster's companion. */
   look?: Look | undefined;
   /** Suggestions are for a one-to-one chat: a room has no single agent to introduce. */
   room: Room | null;
@@ -52,7 +52,7 @@ export function EmptyState({ agent, look, room, senderName, narrow = false, skil
       <div className={`flex-1 flex flex-col justify-center items-center max-w-2xl mx-auto w-full text-center my-auto ${narrow ? "space-y-3 py-3" : "space-y-3.5 py-4 sm:space-y-5 sm:py-8"}`}>
         <div className="p-3.5 rounded-2xl bg-base-100 border border-base-content/[0.08] shadow-lg shadow-primary/5">
           {look && !room ? (
-            <CatPortrait look={look} scale={narrow ? 1.5 : 2} label={`${agentName ?? "The agent"}'s cat`} />
+            <DogPortrait look={look} view="face" size={narrow ? 48 : 64} label={`${agentName ?? "Agent"} avatar`} animate />
           ) : (
             <Mascot pose="head" decorative className="size-12" />
           )}
@@ -80,7 +80,7 @@ export function EmptyState({ agent, look, room, senderName, narrow = false, skil
         ) : (
           <div className="space-y-1">
             <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-base-content">
-              {agentName || "Nouride Agent"}
+              {agentName || "Dawgster"}
             </h2>
             <p className="text-sm text-base-content/65 max-w-md mx-auto leading-relaxed">
               {senderName ? (

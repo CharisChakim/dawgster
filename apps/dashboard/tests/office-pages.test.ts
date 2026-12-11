@@ -338,7 +338,9 @@ describe("an agent's Look tab and the Office", () => {
       await eventually(() => host.querySelector('select[aria-label="Fur"]') !== null, 3_000, "the parts");
       // Its picks are set by an effect a render after the parts appear, and "From its id" is worked out with them: read
       // at once, the fur was the one its id gives without them, as the hat was in the test above.
-      await eventually(() => (host.querySelector('select[aria-label="Pattern"]') as HTMLSelectElement).value === "tabby", 2_000, "its picks");
+      const pattern = host.querySelector('select[aria-label="Pattern"]') as HTMLSelectElement;
+      await eventually(() => pattern.value === "tabby", 2_000, "its picks");
+      expect(pattern.selectedOptions[0]?.textContent).toBe("Sable ears");
       const fur = host.querySelector('select[aria-label="Fur"]') as HTMLSelectElement;
       expect(fur.options[0]!.textContent).toBe(`From its id: ${office.fur}`);
     } finally {
@@ -362,12 +364,12 @@ describe("a fresh chat greets you with the agent's own cat", () => {
     return { host, unmount: () => (reactRoot.unmount(), host.remove()) };
   }
 
-  test("its look, drawn as the Office draws it; Nouride's own picture in a room or before an agent is known", async () => {
+  test("the agent has its own look, and rooms and unassigned chats use the mascot", async () => {
     const { looksOf } = await import("@/commons/cat/look");
     const look = looksOf([{ id: "nouva", look: { fur: "black", hat: "headphones" } }, { id: "nox" }]).get("nouva");
     const one = await greet({ look });
     try {
-      await eventually(() => one.host.querySelector('canvas[aria-label="Nouva\'s cat"]') !== null, 2_000, "the cat");
+      await eventually(() => one.host.querySelector('canvas[aria-label="Nouva avatar"]') !== null, 2_000, "the avatar");
       expect(one.host.querySelector("img")).toBeNull();
       await eventually(() => drawn.some((call) => call.method === "drawImage"), 2_000, "the cat drawn");
     } finally {
@@ -376,8 +378,8 @@ describe("a fresh chat greets you with the agent's own cat", () => {
     for (const props of [{ look: undefined }, { look, room: { id: "r", title: "Ops", members: [{ agentId: "nouva" }] } }]) {
       const other = await greet(props);
       try {
-        await eventually(() => other.host.querySelector("img") !== null, 2_000, "Nouride's picture");
-        expect(other.host.querySelector("canvas")).toBeNull();
+        await eventually(() => other.host.querySelector('[data-mascot-pose="head"] canvas') !== null, 2_000, "the Dawgster mascot");
+        expect(other.host.querySelector('canvas[aria-label="Nouva avatar"]')).toBeNull();
       } finally {
         other.unmount();
       }

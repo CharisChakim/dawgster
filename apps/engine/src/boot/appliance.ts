@@ -39,6 +39,7 @@ export interface UpdateBootDeps {
   pipeline: { stats(): { running: number; waiting: number; completed: number } };
   jobs: Pick<JobsPort, "listSnapshots">;
   requestRestart(reason: string): void;
+  enableReleaseTool?: () => void;
 }
 
 /**
@@ -54,7 +55,8 @@ export async function startApplianceIfPresent(
 ): Promise<void> {
   const busy = busyWith(deps.pipeline, deps.jobs);
   const boxHandlesUpdates = await startBox(ctx, version, gateway, { busy, requestRestart: deps.requestRestart });
-  if (!boxHandlesUpdates) {
+  if (boxHandlesUpdates) deps.enableReleaseTool?.();
+  else {
     watchPendingUpdate({
       installDir: installDirFor(ctx.config.daemon.dataDir),
       version,

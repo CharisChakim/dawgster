@@ -103,24 +103,24 @@ const plainText = (host: HTMLElement) => {
 };
 
 describe("Coding CLIs on the Models page", () => {
-  test("each account says how much of its plan is used, as its maker last said, or that it is not known", async () => {
+  test("each account says how much of its plan is left, as its maker last said, or that it is not known", async () => {
     serve();
     const { host, unmount } = await mount();
     try {
       await eventually(() => host.querySelectorAll("[data-account-use]").length === 3, 2_000, "each account's use");
       const [team, coder, ghost] = [...host.querySelectorAll("[data-account-use]")];
       const lines = [...team!.querySelectorAll("li")].map((line) => line.textContent?.replace(/\s+/g, " ").trim());
-      expect(lines).toEqual(["5-hour44% used, starts again in 2 h", "Plan, 5 hours95% used", "Plan, weekly12% used", "No credits left beyond these limits.", "Read 3 min ago."]);
+      expect(lines).toEqual(["5-hour55% left, resets in 2 h", "Plan, 5 hours5% left", "Plan, weekly88% left", "No credits left beyond these limits.", "Read 3 min ago."]);
       expect([...team!.querySelectorAll("progress")].map((bar) => [bar.getAttribute("value"), bar.className.includes("progress-warning")])).toEqual([
-        ["44.4", false],
-        ["95", true],
-        ["12", false],
+        ["55.6", false],
+        ["5", true],
+        ["88", false],
       ]);
       // Codex signs in once per agent: each agent's own sign-in, under its name, said as its CLI's word where it was.
       const each = host.querySelector("[data-account-use-each]")!;
       expect([...each.querySelectorAll(":scope > div > p:first-child")].map((name) => name.textContent)).toEqual(["Coder's own sign-in", "ghost's own sign-in"]);
-      expect(ghost!.textContent).toBe("How much of its plan is used is not known.");
-      expect([...coder!.querySelectorAll("li")].map((line) => line.textContent?.replace(/\s+/g, " ").trim())).toEqual(["Codex10% used", "Said while an agent worked on it, 1 min ago."]);
+      expect(ghost!.textContent).toBe("No quota reading for this sign-in yet.");
+      expect([...coder!.querySelectorAll("li")].map((line) => line.textContent?.replace(/\s+/g, " ").trim())).toEqual(["Codex90% left", "Said while an agent worked on it, 1 min ago."]);
     } finally {
       unmount();
     }

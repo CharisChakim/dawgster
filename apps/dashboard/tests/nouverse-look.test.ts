@@ -106,15 +106,14 @@ function sources(dir: string, pattern: RegExp): string[] {
 }
 
 describe("the faces", () => {
-  test("Manrope is the sans, DM Mono the mono and Fredoka the headings' face, each before its fallbacks", () => {
+  test("Manrope is the sans and headings' face, and DM Mono the mono, each before its fallbacks", () => {
     const theme = /@theme\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
     expect(/--font-sans:\s*"Manrope",/.test(theme)).toBe(true);
     expect(/--font-mono:\s*"DM Mono",/.test(theme)).toBe(true);
-    expect(/--font-display:\s*"Fredoka",/.test(theme)).toBe(true);
-    // Every heading in it, at the one weight there is a file for: a `font-bold` on one is not emboldened by the browser.
+    expect(/--font-display:\s*"Manrope",/.test(theme)).toBe(true);
     const headings = /h1,\s*h2,\s*h3\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
     expect(headings).toContain("font-family: var(--font-display)");
-    expect(headings).toContain("font-weight: 500");
+    expect(headings).toContain("font-weight: 700");
     expect(headings).toContain("font-synthesis-weight: none");
   });
 
@@ -124,8 +123,6 @@ describe("the faces", () => {
       "DM Mono 400",
       "DM Mono 500",
       "DM Mono 500",
-      "Fredoka 500",
-      "Fredoka 500",
       "Manrope 200 800",
       "Manrope 200 800",
     ]);
@@ -140,7 +137,7 @@ describe("the faces", () => {
   });
 
   test("each family's licence ships beside it", () => {
-    for (const licence of ["OFL-Manrope.txt", "OFL-DMMono.txt", "OFL-Fredoka.txt"]) {
+    for (const licence of ["OFL-Manrope.txt", "OFL-DMMono.txt"]) {
       const path = join(STYLES, "fonts", licence);
       expect(existsSync(path)).toBe(true);
       expect(readFileSync(path, "utf8")).toContain("SIL OPEN FONT LICENSE Version 1.1");
@@ -199,7 +196,7 @@ describe("DM Mono for what is technical (dashboard-text-contrast-and-mono)", () 
     // the current one adds only its colour and weight (its mark is the highlight).
     const nav = read("commons/components/layout/nav.tsx");
     const item = /const ITEM = "([^"]+)"/.exec(nav)?.[1] ?? "";
-    expect(item).toContain("rounded-[14px]");
+    expect(item).toContain("rounded-xl");
     expect(item).not.toContain("font-mono");
     expect(nav.match(/cn\(ITEM/g)?.length).toBe(1);
     expect(read("commons/components/ui/SegmentedTabs.tsx")).toMatch(/segmentClass[\s\S]*font-mono/);

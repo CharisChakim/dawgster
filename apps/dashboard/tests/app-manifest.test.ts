@@ -26,8 +26,8 @@ const APP_ICONS = [
   { file: "icons/icon-maskable-512.png", size: 512, purpose: "maskable" },
   { file: "icons/apple-touch-icon.png", size: 180 },
 ] as const;
-/** The night theme's lavender, behind the head where an icon must reach every edge. */
-const LAVENDER = "#a99af0";
+/** The night theme's amber, behind the head where an icon must reach every edge. */
+const AMBER = "#f3cc7e";
 const manifest = JSON.parse(readFileSync(join(ROOT, "public", "manifest.webmanifest"), "utf8")) as Record<string, unknown> & { icons: Record<string, string>[] };
 const html = readFileSync(join(ROOT, "index.html"), "utf8");
 const head = /<head>([\s\S]*?)<\/head>/.exec(html)?.[1] ?? "";
@@ -108,9 +108,9 @@ function readPng(bytes: Uint8Array) {
 const hexOf = (pixels: Uint8Array, at: number) => `#${[...pixels.subarray(at, at + 3)].map((c) => c.toString(16).padStart(2, "0")).join("")}`;
 
 describe("the manifest", () => {
-  test("Nouride, opening on Chats, a window of its own, and only the dashboard inside it", () => {
-    expect(manifest.name).toBe("Nouride");
-    expect(manifest.short_name).toBe("Nouride");
+  test("Dawgster, opening on Chats, a window of its own, and only the dashboard inside it", () => {
+    expect(manifest.name).toBe("Dawgster");
+    expect(manifest.short_name).toBe("Dawgster");
     expect(manifest.start_url).toBe("/dashboard/chat");
     expect(manifest.scope).toBe("/dashboard/");
     expect(String(manifest.start_url).startsWith(String(manifest.scope))).toBe(true);
@@ -140,15 +140,18 @@ describe("the icons", () => {
 
   for (const icon of APP_ICONS) {
     const shown = "purpose" in icon && icon.purpose === "any";
-    test(`${icon.file}: ${icon.size} pixels square, the favicon's head ${shown ? "clear around it, as the favicon is" : "on lavender to every edge"}`, () => {
+    test(`${icon.file}: ${icon.size} pixels square, the favicon's head ${shown ? "clear around it, as the favicon is" : "on amber to every edge"}`, () => {
       const { width, height, alpha, pixels } = read(icon.file);
       expect({ width, height }).toEqual({ width: icon.size, height: icon.size });
       const at = (x: number, y: number) => (y * icon.size + x) * 4;
-      // The head's own colours: the helmet's near-black and the face's white, around the middle.
+      // The portrait's own colours: deep shading and cream fur, distinct from the icon's amber.
       const colours = new Set<string>();
       for (let y = icon.size * 0.3; y < icon.size * 0.8; y += 1) for (let x = icon.size * 0.2; x < icon.size * 0.8; x += 1) colours.add(hexOf(pixels, at(Math.floor(x), Math.floor(y))));
       expect([...colours].some((colour) => Number.parseInt(colour.slice(1, 3), 16) < 0x50 && Number.parseInt(colour.slice(5, 7), 16) < 0x60)).toBe(true);
-      expect([...colours].some((colour) => colour >= "#e8e8e8" && Number.parseInt(colour.slice(3, 5), 16) >= 0xe0)).toBe(true);
+      expect([...colours].some((colour) => {
+        const [red, green, blue] = rgb(colour);
+        return red >= 232 / 255 && green >= 210 / 255 && blue >= 165 / 255;
+      })).toBe(true);
       // The favicon's drawing, shaded as it is, not the Office's 32-pixel cat the icons were first drawn from: that one
       // had a few dozen flat colours.
       expect(colours.size).toBeGreaterThan(400);
@@ -158,7 +161,7 @@ describe("the icons", () => {
       } else {
         // A mask cuts its own shape out of the whole square, and an iPhone fills anything clear with black.
         expect(alpha).toBe(false);
-        expect(hexOf(pixels, at(0, 0))).toBe(LAVENDER);
+        expect(hexOf(pixels, at(0, 0))).toBe(AMBER);
       }
     });
   }
@@ -167,13 +170,14 @@ describe("the icons", () => {
     const icon = APP_ICONS.find((one) => "purpose" in one && one.purpose === "maskable")!;
     const { pixels } = read(icon.file);
     const centre = icon.size / 2;
+    const [amberRed, amberGreen, amberBlue] = rgb(AMBER).map((channel) => Math.round(channel * 255)) as RGB;
     let outside = 0;
     let drawn = 0;
     for (let y = 0; y < icon.size; y += 1) {
       for (let x = 0; x < icon.size; x += 1) {
         const [r, g, b] = [...pixels.subarray((y * icon.size + x) * 4, (y * icon.size + x) * 4 + 3)] as [number, number, number];
-        // The lavender, and the soft edge where the head's outline fades into it.
-        if (Math.abs(r - 0xa9) + Math.abs(g - 0x9a) + Math.abs(b - 0xf0) < 24) continue;
+        // The amber ground, and the soft edge where the head's outline fades into it.
+        if (Math.abs(r - amberRed) + Math.abs(g - amberGreen) + Math.abs(b - amberBlue) < 24) continue;
         drawn += 1;
         // The safe zone: a circle of 40% of the side's radius, from the middle.
         if (Math.hypot(x + 0.5 - centre, y + 0.5 - centre) > icon.size * 0.4) outside += 1;
@@ -183,8 +187,8 @@ describe("the icons", () => {
     expect(outside).toBe(0);
   });
 
-  test("the lavender is the night theme's fill", () => {
-    expect(LAVENDER).toBe(themes.nouride!["fill-secondary"]!);
+  test("the amber is the night theme's fill", () => {
+    expect(AMBER).toBe(themes.nouride!["fill-secondary"]!);
   });
 
   test("the build copies them with the brand marks, into a folder git leaves alone", () => {
@@ -222,8 +226,8 @@ describe("index.html", () => {
     expect(head.indexOf('name="theme-color"')).toBeLessThan(head.indexOf('src="/theme-boot.js"'));
   });
 
-  test("opens as an app from a home screen, below the status bar, named Nouride", () => {
-    for (const meta of ['name="mobile-web-app-capable" content="yes"', 'name="apple-mobile-web-app-capable" content="yes"', 'name="apple-mobile-web-app-status-bar-style" content="default"', 'name="apple-mobile-web-app-title" content="Nouride"']) {
+  test("opens as an app from a home screen, below the status bar, named Dawgster", () => {
+    for (const meta of ['name="mobile-web-app-capable" content="yes"', 'name="apple-mobile-web-app-capable" content="yes"', 'name="apple-mobile-web-app-status-bar-style" content="default"', 'name="apple-mobile-web-app-title" content="Dawgster"']) {
       expect(head).toContain(`<meta ${meta} />`);
     }
   });

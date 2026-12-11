@@ -38,6 +38,7 @@ const SECTIONS: Tab[][] = [
   [
     { to: "/work", label: "Overview", badge: WaitingCount },
     { to: "/automations", label: "Automations" },
+    { to: "/workflows", label: "Workflows" },
     { to: "/missions", label: "Missions" },
     { to: "/jobs", label: "Helpers" },
   ],

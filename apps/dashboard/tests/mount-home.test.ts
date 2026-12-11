@@ -197,12 +197,12 @@ describe("the page", () => {
     expect(html).toContain("data-office-teaser");
     expect(html).toMatch(/<span class="min-w-0 text-sm font-semibold text-base-content \[overflow-wrap:anywhere\]">Nouva<\/span><svg[^>]*aria-label="orchestrator"/);
     // The greeting's waving or good-night cat, the one pointing at what waits, and nothing asleep.
-    expect(html).toMatch(/01-waving|12-good-night/);
-    expect(html).toContain("10-pointing");
+    expect(html).toMatch(/data-mascot-pose="(?:waving|goodNight)"/);
+    expect(html).toContain('data-mascot-pose="pointing"');
     expect(html).not.toContain("Nothing is waiting for you");
     // One count, said by its kind in the greeting and whole in the tab's title.
     expect(html).toContain("1 mission on the road · 4 answers and 1 fact wait for you");
-    expect(title).toBe("(5) Nouride");
+    expect(title).toBe("(5) Dawgster");
   });
 
   test("the road's card says the step at work, the helpers alongside and how many more are on the road", async () => {
@@ -278,8 +278,6 @@ describe("the page", () => {
       "/automations": ok({ automations: [], timezone: "UTC" }),
       "/cron/runs": ok({ runs: [], timezone: "UTC" }),
     };
-    const PICTURES: Record<string, string> = { sleeping: "06-sleeping", meditating: "11-voice", coffee: "09-coffee", ready: "03-scooter-lean", coffeeBreak: "11-coffee-break" };
-    expect(Object.keys(PICTURES).sort()).toEqual(QUIET.map((moment) => moment.pose).sort());
     /** One visit: what each card said, which moment the first drew, and what the browser now remembers as shown. */
     const visit = async () => {
       answer(quiet);
@@ -310,11 +308,11 @@ describe("the page", () => {
       expect(first.said.html).not.toContain("data-count");
       // Its own cat for the moment it drew, not the one shown last, and remembered for the next visit.
       expect(first.moment).toBeGreaterThan(0);
-      expect(first.said.waiting).toContain(PICTURES[QUIET[first.moment]!.pose]!);
+      expect(first.said.waiting).toContain(`data-mascot-pose="${QUIET[first.moment]!.pose}"`);
       expect(first.kept).toBe(String(first.moment));
       // No count in the greeting or the tab's title.
       expect(first.said.html).not.toContain("wait for you");
-      expect(first.said.title).toBe("Nouride");
+      expect(first.said.title).toBe("Dawgster");
       const second = await visit();
       expect(second.moment).not.toBe(first.moment);
     } finally {
@@ -350,7 +348,7 @@ describe("what waits in Memory", () => {
         href: [...host.querySelectorAll("main a")].find((a) => a.textContent?.includes("documents wait"))?.getAttribute("href") ?? "",
       };
     });
-    expect(seen).toEqual({ answers: "2 answers", badge: "2", title: "(2) Nouride", href: "/dashboard/memories?tab=knowledge" });
+    expect(seen).toEqual({ answers: "2 answers", badge: "2", title: "(2) Dawgster", href: "/dashboard/memories?tab=knowledge" });
   });
 
   test("the Memory page opens on the tab its address names", async () => {

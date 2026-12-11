@@ -14,6 +14,7 @@
 export interface ChatSearch {
   agent?: string;
   draft?: string;
+  history?: true;
 }
 
 /** A draft is a message for a person to read before sending, not a document: anything longer is cut here. */
@@ -22,7 +23,7 @@ const DRAFT_LIMIT = 2_000;
 export function parseChatSearch(search: Record<string, unknown>): ChatSearch {
   const agent = typeof search.agent === "string" ? search.agent.trim() : "";
   const draft = typeof search.draft === "string" ? search.draft.trim().slice(0, DRAFT_LIMIT) : "";
-  return { ...(agent ? { agent } : {}), ...(draft ? { draft } : {}) };
+  return { ...(agent ? { agent } : {}), ...(draft ? { draft } : {}), ...(agent && search.history === true ? { history: true } : {}) };
 }
 
 /**

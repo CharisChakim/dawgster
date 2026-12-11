@@ -203,6 +203,7 @@ export async function prepareTurn(
   now: () => Date,
 ): Promise<TurnPlan> {
   const { agent, toolset } = req;
+  const execSecrets = toolset.execSecrets ?? agent.config.execSecrets;
   const projectSkills = await loadProjectSkills(deps, req);
   const at = now();
 
@@ -300,7 +301,7 @@ export async function prepareTurn(
       ...(toolset.definitions.some((t) => t.name === "exec")
         ? {
             ...(deps.credentialsDir ? { credentialsDir: deps.credentialsDir } : {}),
-            ...(agent.config.execSecrets.length ? { execSecrets: agent.config.execSecrets } : {}),
+            ...(execSecrets.length ? { execSecrets } : {}),
           }
         : {}),
     },

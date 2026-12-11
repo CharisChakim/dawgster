@@ -37,11 +37,21 @@ import type { HarnessToolOptions } from "@/modules/tools/builtins/harness.ts";
 import { changesSharedTools } from "@/modules/toolchain/shared-tools.ts";
 import type { McpManager } from "@/modules/tools/mcp.ts";
 import { readImagesFrom } from "@/modules/tools/builtins/read-image.ts";
-import type { UpdateToolOptions } from "@/modules/tools/builtins/update.ts";
+import { createUpdateTool } from "@/modules/tools/builtins/update.ts";
+import { audited } from "@/modules/tools/audited.ts";
+import { updateToolOptions, type SelfUpdateDeps } from "@/modules/update/self-update.ts";
 import type { TurnStore } from "@/modules/turns/turns.store.ts";
 import type { ChildEnv } from "@/modules/tools/exec-secrets.ts";
 
 const log = createLogger("daemon");
+
+/** Attach the audited tool only after the device supplies its release source. */
+export function offerUpdateTool(tools: Map<string, Tool>, deps: SelfUpdateDeps, audit: AuditPort): void {
+  const options = updateToolOptions(deps);
+  if (!options) return;
+  const tool = createUpdateTool(options);
+  tools.set(tool.definition.name, audited(tool.definition.name, tool, audit));
+}
 
 export function buildTools(deps: {
   /** A worktree for a writing helper of a mission in one (`delegate` `isolated`). */
@@ -93,15 +103,6 @@ export function buildTools(deps: {
   ownSecrets?: () => Record<string, string>;
   /** `skills/` beside the executable, when this build ships any — see `resolveBuiltinSkillsDir`. */
   builtinSkillsDir?: string;
-  /**
-   * Checking for a newer release, and taking it.
-   *
-   * Prepared by the caller rather than assembled here, because taking an update is three steps in a
-   * fixed order — schedule the follow-up, swap the files, end the process — and two of those need
-   * things `buildTools` has no business holding: the cron store and the restart hook. See
-   * `modules/update/self-update.ts`.
-   */
-  update?: UpdateToolOptions;
   /** Each conversation's work notes: `notes`, and `plan` kept past the turn. */
   notes?: NotesPort;
 }): Map<string, Tool> {
@@ -123,7 +124,6 @@ export function buildTools(deps: {
     heldSecrets,
     ownSecrets,
     builtinSkillsDir,
-    update,
     notes,
   } = deps;
 
@@ -212,7 +212,6 @@ export function buildTools(deps: {
      */
     ...(attachmentRead ? { attachmentRead } : {}),
     ...(nourideCli(dirname(dirname(config.daemon.dataDir)), (agentId) => changesSharedTools(config, registry.get(agentId)), (agentId) => registry.get(agentId)?.config.external?.cli) ?? {}),
-    ...(update ? { update } : {}),
     sessionStatus: (toolCtx) => pipeline.sessionStatus(toolCtx),
     runSubagent: pipeline.subagentRunner(),
     // A helper as a job of its own (0.7.15): its turn ends at once, and its end wakes the agent — `background-helper.ts`.

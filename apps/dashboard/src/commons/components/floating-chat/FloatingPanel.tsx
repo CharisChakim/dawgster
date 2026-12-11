@@ -138,7 +138,7 @@ export function FloatingPanel({
         </span>
       </button>
       {/* Once the list is read: before it, the panel does not know which conversation a pick would be for. */}
-      {ready ? <ChatChoice agentId={agentId} name={name} sessionId={sessionId} first={first} onFirst={setFirst} buttonClassName={ICON_BUTTON} iconOnly /> : null}
+      {ready ? <ChatChoice key={sessionId ?? agentId} agentId={agentId} sessionId={sessionId} first={first} onFirst={setFirst} buttonClassName={ICON_BUTTON} iconOnly /> : null}
       {/* Only where there is a conversation to leave: with none yet, the panel is on a new one already. */}
       <button
         type="button"

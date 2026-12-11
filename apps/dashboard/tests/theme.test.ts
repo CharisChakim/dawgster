@@ -38,8 +38,9 @@ const daisyThemeVariables = (() => {
   return [...new Set([...light.matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]!))].sort();
 })();
 
-/** The variables each theme carries for the soft look's own rules in `main.css`, beside daisyUI's. */
-const OWN = ["--fill-primary", "--fill-secondary", "--fill-success", "--fill-failed", "--fill-ink", "--shade"];
+/** The dashboard's own theme variables, beside daisyUI's. */
+const STYLE_VARS = ["--fill-primary", "--fill-secondary", "--fill-success", "--fill-failed", "--fill-ink", "--shade"];
+const OWN = [...STYLE_VARS, "--quota-ring"];
 
 describe("the themes", () => {
   test("are the two the dashboard switches between", () => {
@@ -60,7 +61,7 @@ describe("the themes", () => {
     // Read by `main.css` alone (the main action, a progress bar, `shadow-soft`): one theme without one would draw that
     // piece in nothing.
     for (const theme of themes) expect({ theme: theme.name, own: theme.variables.filter((name) => OWN.includes(name)).sort() }).toEqual({ theme: theme.name, own: [...OWN].sort() });
-    for (const name of OWN) expect(css).toContain(`var(${name})`);
+    for (const name of STYLE_VARS) expect(css).toContain(`var(${name})`);
   });
 
   test("daisyUI's stock themes are not compiled in", () => {

@@ -31,7 +31,7 @@ export function RoadCard({ missions, helpers, nameOf }: { /** The missions on th
           </p>
         </div>
       ) : (
-        <QuietCard title="Nothing is on the road" line="A mission you give an agent shows here as it moves." pose={<Mascot pose="ready" decorative className="w-20 shrink-0 sm:w-24" />} />
+        <QuietCard title="Nothing is on the road" line="A mission you give an agent shows here as it moves." pose={<Mascot pose="ready" variant="marker" decorative className="w-10 sm:w-12" />} />
       )}
     </HomeCard>
   );

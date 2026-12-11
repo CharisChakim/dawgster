@@ -37,6 +37,13 @@ export interface SecretLock {
   key?: { where: string; level: "outside" | "install" | "data" };
 }
 
+export interface SecretListing {
+  secrets: SecretEntry[];
+  sealedInSnapshots?: boolean;
+  lock?: SecretLock;
+  separateAgentUsers?: boolean;
+}
+
 /** A change to what is said about a secret: names to texts to set (an empty text removes), names to remove. */
 export interface FieldChange {
   set?: Record<string, string>;

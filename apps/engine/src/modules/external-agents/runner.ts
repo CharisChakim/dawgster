@@ -614,7 +614,7 @@ export class ExternalTurnRunner {
   private async situation(cli: CliConnection, req: TurnRequest, sessionId: string | undefined): Promise<Situation> {
     const sandboxed = sandboxSaid(cli.row, this.host.preset(this.agent.config.external!.permissions), (await this.host.ownSandboxRefused?.(cli.row)) === true);
     // Its credentials by where each is: read by the command its CLI was started as, as its start reads them (`launchFor`).
-    const credentials = credentialsSaid({ bindings: this.agent.config.execSecrets ?? [], argv: [cli.row.command, ...cli.row.args], exec: lent(req, "exec"), asks: (this.deps.approvalLevel?.() ?? "careful") !== "trusted" });
+    const credentials = credentialsSaid({ bindings: req.toolset.execSecrets ?? this.agent.config.execSecrets ?? [], argv: [cli.row.command, ...cli.row.args], exec: lent(req, "exec"), asks: (this.deps.approvalLevel?.() ?? "careful") !== "trusted" });
     return situationOf(req, sessionId ? this.host.told?.get(sessionId) : undefined, sandboxed, credentials);
   }
 

@@ -71,6 +71,15 @@ describe("the list beside the chat", () => {
     expect(hrefs.room).toBe("/dashboard/chat/room/room_1");
   });
 
+  test("opening a new chat marks its agent before there is a session", async () => {
+    answer(list);
+    await renderPage("/chat?agent=kuro", async (host) => {
+      await eventually(() => rowNames(host).includes("Kuro"), 3_000, "the list");
+      const current = aside(host)?.querySelector('a[aria-current="page"]');
+      expect(current?.textContent).toContain("Kuro");
+    });
+  });
+
   test("Groups: one row each and the rooms made here, newest first, a chip per app and the dashboard's, the quiet ones folded", async () => {
     answer(list);
     const seen: Record<string, unknown> = {};

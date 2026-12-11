@@ -204,6 +204,7 @@ describe("the ssh-agent socket", () => {
     credentialsDir: "/tmp/nouride-test-credentials",
     execSecrets: () => [],
     sshAgent: (agentId) => agentId === "ops",
+    allowBroadCredentials: () => false,
     resolve: () => undefined,
   });
   const context = (agentId: string): ToolContext => ({

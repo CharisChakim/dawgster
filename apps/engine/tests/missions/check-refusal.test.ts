@@ -42,7 +42,7 @@ const exec = createBuiltinTools({
   web: {} as never,
   sessionStatus: (() => undefined) as never,
   memory: {} as never,
-  childEnv: childEnvFor({ credentialsDir: join(dir, ".credentials"), execSecrets: () => BINDINGS, resolve: (name) => VALUES[name] }),
+  childEnv: childEnvFor({ credentialsDir: join(dir, ".credentials"), execSecrets: () => BINDINGS, allowBroadCredentials: () => true, resolve: (name) => VALUES[name] }),
 }).get("exec")!;
 
 function ctx(): ToolContext {

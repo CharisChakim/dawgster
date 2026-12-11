@@ -19,7 +19,7 @@ import { NotesPanel } from "./NotesPanel";
 import { RoomHeader } from "./RoomHeader";
 
 export function OpenConversation(
-  { sessionId, roomChatId, agent, draft, data, lastSeen }: { sessionId?: string; roomChatId?: string; agent?: string; draft?: string; data: ChatListData; lastSeen?: number | undefined },
+  { sessionId, roomChatId, agent, draft, data, lastSeen, showHistory = false }: { sessionId?: string; roomChatId?: string; agent?: string; draft?: string; data: ChatListData; lastSeen?: number | undefined; showHistory?: boolean },
 ) {
   const navigate = useNavigate();
   const me = useMe();
@@ -41,8 +41,16 @@ export function OpenConversation(
   const closeNotes = () => setNotesFor(null);
   // History and the notes are drawers either side of the pane, one open at a time; a conversation picked in History opens
   // where it was, and the drawer is done.
-  const [historyOpen, setHistoryOpen] = useState(false);
-  useEffect(() => setHistoryOpen(false), [sessionId]);
+  const [manualHistory, setManualHistory] = useState(false);
+  useEffect(() => setManualHistory(false), [sessionId, agent]);
+  // An unknown URL agent can fall back to the orchestrator in Chat, but its History must stay closed.
+  const historyOpen = (currentAgent: string) => manualHistory || (showHistory && agent === currentAgent);
+  const closeHistory = () => {
+    setManualHistory(false);
+    if (showHistory && agent) {
+      void navigate({ to: "/chat", search: { agent, ...(draft ? { draft } : {}) }, replace: true });
+    }
+  };
   const toggleNotes = () => {
     // Opened, read again: what the agent wrote in a turn on another connection is there without waiting for one here.
     if (!notesOpen) void workNotes.refetch();
@@ -69,7 +77,7 @@ export function OpenConversation(
       lastSeen={lastSeen}
       onSession={(id) => void navigate({ to: "/chat/$sessionId", params: { sessionId: id }, replace: true })}
       // Dropped from the address once it is in the box, so a reload does not put it back; the agent it named stays.
-      draft={{ text: draft, onTaken: () => void navigate({ to: "/chat", search: agent ? { agent } : {}, replace: true }) }}
+      draft={{ text: draft, onTaken: () => void navigate({ to: "/chat", search: agent ? { agent, ...(showHistory ? { history: true } : {}) } : {}, replace: true }) }}
       firstChoice={() => first}
       header={(now) =>
         now.room ? (
@@ -83,8 +91,8 @@ export function OpenConversation(
             sessionId={sessionId}
             {...(now.elsewhere ? { readOnly: { platform: now.elsewhere } } : {})}
             gone={now.gone}
-            history={{ open: historyOpen, toggle: () => { closeNotes(); setHistoryOpen((was) => !was); } }}
-            {...(workNotes.data ? { notes: { open: notesOpen, count: workNotes.data.tasks.length, toggle: () => { setHistoryOpen(false); toggleNotes(); } } } : {})}
+            history={{ open: historyOpen(now.agentId), toggle: () => { closeNotes(); if (historyOpen(now.agentId)) closeHistory(); else setManualHistory(true); } }}
+            {...(workNotes.data ? { notes: { open: notesOpen, count: workNotes.data.tasks.length, toggle: () => { closeHistory(); toggleNotes(); } } } : {})}
             {...(writes ? { choice: { first, onFirst: setFirst } } : {})}
             onDelete={open.deleteOnScreen}
             deleting={open.deleting}
@@ -105,7 +113,7 @@ export function OpenConversation(
             />
           ) : null}
 
-          {now.room ? null : <HistoryPanel open={historyOpen} onClose={() => setHistoryOpen(false)} agentId={now.agentId} agentName={now.agentName} gone={now.gone} current={sessionId} list={data.list.data} />}
+          {now.room ? null : <HistoryPanel open={historyOpen(now.agentId)} onClose={closeHistory} agentId={now.agentId} agentName={now.agentName} gone={now.gone} current={sessionId} list={data.list.data} />}
         </>
       )}
     />

@@ -27,6 +27,7 @@ import { StartMenu } from "./StartMenu";
 
 /** What is open beside the list, to mark its row and keep it read. */
 export interface OpenNow {
+  agentId?: string;
   sessionId?: string;
   roomChatId?: string;
   /** A group's `groupKey`. */
@@ -88,6 +89,7 @@ export function ChatList({ data, open, className, onOpened }: { data: ChatListDa
     if (tab === "groups") lookedAtGroups();
   }, [tab, latestGroup, lookedAtGroups]);
 
+  const selected = (row: ChatRow) => rowIsOpen(row, open) || (row.kind === "agent" && open.agentId === row.agent.id);
   const unread = (row: ChatRow) => !rowIsOpen(row, open) && seen.unread(row.key, row.at, fromAgent(row));
   const loading = data.status.isPending || (data.list.isPending && !data.list.isError);
 
@@ -95,7 +97,7 @@ export function ChatList({ data, open, className, onOpened }: { data: ChatListDa
     <aside aria-label="Chats" className={className}>
       <div className="flex shrink-0 flex-col gap-3 px-3 pt-4 pb-2 sm:px-4">
         <div className="flex items-center justify-between gap-2 px-1">
-          <h1 className="font-display text-2xl font-medium tracking-tight text-base-content">Chats</h1>
+          <h1 className="font-display text-xl font-extrabold tracking-tight text-base-content">Chats</h1>
           <StartMenu data={data} />
         </div>
         <div className="flex items-center gap-2">
@@ -139,10 +141,10 @@ export function ChatList({ data, open, className, onOpened }: { data: ChatListDa
           <p className="px-3 py-8 text-center text-sm text-base-content/65">Nothing matches “{query.trim()}”.</p>
         ) : (
           <div className="flex flex-col gap-0.5">
-            {view.pinned ? <ChatsRow row={view.pinned} data={data} current={rowIsOpen(view.pinned, open)} unread={unread(view.pinned)} /> : null}
+            {view.pinned ? <ChatsRow row={view.pinned} data={data} current={selected(view.pinned)} unread={unread(view.pinned)} /> : null}
             {view.pinned && (view.recent.length > 0 || view.untouched.length > 0) ? <div className="mx-3 my-1.5 h-px bg-base-content/[0.08]" /> : null}
             {view.recent.map((row) => (
-              <ChatsRow key={row.key} row={row} data={data} current={rowIsOpen(row, open)} unread={unread(row)} />
+              <ChatsRow key={row.key} row={row} data={data} current={selected(row)} unread={unread(row)} />
             ))}
             {view.recent.length === 0 && !view.pinned?.entry?.sessionId && !query.trim() ? (
               <p className="flex items-center gap-2 px-3 py-2 text-[13px] text-base-content/65">
@@ -152,12 +154,12 @@ export function ChatList({ data, open, className, onOpened }: { data: ChatListDa
             ) : null}
             {view.untouched.length > 0 ? <ListHeading>Not talked to yet</ListHeading> : null}
             {view.untouched.map((row) => (
-              <ChatsRow key={row.key} row={row} data={data} current={false} unread={false} />
+              <ChatsRow key={row.key} row={row} data={data} current={selected(row)} unread={false} />
             ))}
             {/* Kept to read: nothing more is written in them while no agent has the id. */}
             {view.gone.length > 0 ? <ListHeading>Deleted agents</ListHeading> : null}
             {view.gone.map((row) => (
-              <ChatsRow key={row.key} row={row} data={data} current={rowIsOpen(row, open)} unread={false} />
+              <ChatsRow key={row.key} row={row} data={data} current={selected(row)} unread={false} />
             ))}
           </div>
         )}

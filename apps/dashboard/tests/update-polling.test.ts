@@ -131,7 +131,7 @@ describe("the progress poll", () => {
      * release check along with it — which is the outage, wearing a different name.
      */
     const { calls } = countingFetch();
-    const { useDownloadProgress } = await import("@/modules/update/useUpdate");
+    const { useDownloadProgress } = await import("@/commons/hooks/use-update");
     await mountOnce(() => useDownloadProgress());
 
     expect(calls.some((url) => url.endsWith("/update/progress"))).toBe(true);
@@ -142,7 +142,7 @@ describe("the progress poll", () => {
     // It polls on its own answer, so "idle" is what turns it off — and an idle install must not
     // be making a request a second for ever.
     const { calls } = countingFetch();
-    const { useDownloadProgress } = await import("@/modules/update/useUpdate");
+    const { useDownloadProgress } = await import("@/commons/hooks/use-update");
 
     const React = await import("react");
     const { createRoot } = await import("react-dom/client");
@@ -165,5 +165,43 @@ describe("the progress poll", () => {
     client.clear();
 
     expect(calls.filter((url) => url.endsWith("/update/progress"))).toHaveLength(1);
+  });
+
+  test("a transfer reaches the toolbar's ready state even off the Update page", async () => {
+    const React = await import("react");
+    const { createRoot } = await import("react-dom/client");
+    const { QueryClient, QueryClientProvider } = await import("@tanstack/react-query");
+    const { badgeState, useUpdate } = await import("@/commons/hooks/use-update");
+    const { eventually } = await import("./wait.ts");
+    const calls: string[] = [];
+    const download = { received: 1, total: 1, tag: "v0.3.2", artifact: null, error: null };
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      calls.push(url);
+      const body = url.endsWith("/update/progress")
+        ? { download: { ...download, status: "ready" } }
+        : {
+          supported: true,
+          install: { version: "0.3.1", compiled: true },
+          check: { current: "0.3.1", latest: "v0.3.2", newer: true },
+          download: { ...download, status: "downloading" },
+        };
+      return new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
+    }) as typeof fetch;
+    const client = new QueryClient();
+    const ToolbarProbe = () => React.createElement("span", null, badgeState(useUpdate().data));
+    const host = dom.document.createElement("div");
+    dom.document.body.appendChild(host);
+    const root = createRoot(host as unknown as HTMLElement);
+    try {
+      root.render(React.createElement(QueryClientProvider, { client }, React.createElement(ToolbarProbe)));
+      await eventually(() => host.textContent === "ready", 2_000, "the toolbar's ready label");
+      expect(calls.filter((url) => url.endsWith("/update"))).toHaveLength(1);
+      expect(calls.filter((url) => url.endsWith("/update/progress"))).toHaveLength(1);
+    } finally {
+      root.unmount();
+      host.remove();
+      client.clear();
+    }
   });
 });

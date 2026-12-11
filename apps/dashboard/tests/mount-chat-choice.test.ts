@@ -30,17 +30,17 @@ const says = (host: HTMLElement) => button(host)?.getAttribute("aria-label")?.re
 /** The panel, drawn at the body. */
 const panel = () => dom.document.querySelector('[role="dialog"][aria-label="Model and effort for this conversation"]') as HTMLElement | null;
 const field = () => panel()?.querySelector('input[role="combobox"]') as HTMLInputElement | null;
-const level = (name: string) => [...(panel()?.querySelectorAll('[role="radio"]') ?? [])].find((one) => one.textContent?.trim() === name) as HTMLButtonElement | undefined;
-const checked = () => [...(panel()?.querySelectorAll('[role="radio"][aria-checked="true"]') ?? [])].map((one) => one.textContent?.trim());
-/** The rows of the model field's list, drawn at the body. */
-const rows = () => [...dom.document.querySelectorAll('ul[role="listbox"] [role="option"]')].map((row) => row.textContent?.trim() ?? "");
-const row = (starts: string) => [...dom.document.querySelectorAll('ul[role="listbox"] [role="option"] button')].find((one) => one.textContent?.trim().startsWith(starts)) as HTMLButtonElement | undefined;
+const effortField = () => panel()!.querySelector('select[aria-label="Reasoning effort"]') as HTMLSelectElement;
+const changeLevel = (value: string) => {
+  effortField().value = value;
+  effortField().dispatchEvent(new (dom as unknown as { Event: typeof Event }).Event("change", { bubbles: true }));
+};
+const checked = () => effortField().selectedOptions[0]?.textContent;
+const rows = () => [...(panel()?.querySelectorAll('[role="option"]') ?? [])].map((row) => row.getAttribute("aria-label"));
+const row = (label: string) => panel()?.querySelector<HTMLButtonElement>(`[role="option"][aria-label="${label}"]`);
 const key = (target: Element, name: string) => target.dispatchEvent(new (dom as unknown as { KeyboardEvent: typeof KeyboardEvent }).KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }));
 /** A finger or a mouse going down on something, before the click it becomes. */
 const pressDown = (target: Element) => target.dispatchEvent(new (dom as unknown as { Event: typeof Event }).Event("pointerdown", { bubbles: true }));
-const wholeList = () => (panel()!.querySelector('button[aria-label="Show the whole list"]') as HTMLButtonElement).click();
-const backButton = () => [...(panel()?.querySelectorAll("button") ?? [])].find((one) => one.textContent?.trim().startsWith("Back to "));
-const submit = (form: Element) => form.dispatchEvent(new (dom as unknown as { Event: typeof Event }).Event("submit", { bubbles: true, cancelable: true }));
 const composer = (host: HTMLElement) => host.querySelector("textarea") as HTMLTextAreaElement;
 const sendButton = (host: HTMLElement) => host.querySelector('button[aria-label="Send message"]') as HTMLButtonElement | null;
 /** Whether the bar's button marks the conversation as on a pick of its own. */
@@ -75,24 +75,19 @@ describe("a conversation not begun", () => {
         expect(says(host)).toBe("gemini-3.8-flash · low");
         // In words on the button too, in this bar: the floating chat's has the mark alone.
         expect(button(host)!.textContent?.trim()).toBe("gemini-3.8-flash · low");
-        expect(button(host)!.hasAttribute("title")).toBe(false);
+        expect(button(host)!.getAttribute("title")).toContain("gemini-3.8-flash");
         expect(seen.asked).toEqual(["GET /chat/choices?agent=nouva"]);
         button(host)!.click();
         await eventually(() => seen.asked.includes("GET /chat/models?agent=nouva"), 3_000, "the list asked for");
-        expect(checked()).toEqual(["Nouva's own (low)"]);
-        // Nothing is picked, so there is nothing to go back from.
-        expect(backButton()).toBeUndefined();
-        // The whole list, by the field's arrow: the provider's models that chat, never one that embeds.
-        await eventually(() => (panel()!.querySelector('button[aria-label="Show the whole list"]') as HTMLButtonElement | null)?.disabled === false, 3_000, "the list in the field");
-        wholeList();
-        await eventually(() => rows().length > 0, 2_000, "the whole list");
+        expect(checked()).toBe("Agent default (low)");
+        expect(field()!.value).toBe("");
+        await eventually(() => rows().includes("claude-sonnet-5-5"), 3_000, "the models visible on opening");
         expect(rows()).toEqual(["gemini-3.8-flash", "claude-sonnet-5-5"]);
-        // Its own name picked from the list is no pick: the conversation stays on the agent's own.
+        expect(row("claude-sonnet-5-5")!.querySelector(".lucide-square-terminal")).not.toBeNull();
+        expect(row("gemini-3.8-flash")!.getAttribute("aria-selected")).toBe("true");
         row("gemini-3.8-flash")!.click();
-        await eventually(() => rows().length === 0, 2_000, "the list closed on the pick");
         expect(says(host)).toBe("gemini-3.8-flash · low");
         expect(picked(host)).toBe(false);
-        expect(backButton()).toBeUndefined();
       });
     } finally {
       seen.restore();
@@ -105,15 +100,16 @@ describe("a conversation not begun", () => {
     try {
       await renderPage(NEW_CHAT, async (host) => {
         await opened(host);
-        level("high")!.click();
+        changeLevel("high");
         await eventually(() => says(host) === "gemini-3.8-flash · high", 2_000, "the level on the button");
         // A name typed is no pick yet: every prefix of it on the way would be one.
         type(field()!, "claude-son");
         await eventually(() => rows().length > 0, 2_000, "the list");
         expect(says(host)).toBe("gemini-3.8-flash · high");
         // The typed text first, then what the provider lists that holds it; a model that embeds is never offered.
-        expect(rows().map((one) => one.replace(/use as typed$/, "").trim())).toEqual(["claude-son", "claude-sonnet-5-5"]);
-        // The list is drawn at the body, outside the panel: a press on it is a press in the panel, which stays.
+        await eventually(() => rows().includes("Use claude-son"), 2_000, "custom model action");
+        expect(rows()).toEqual(["claude-sonnet-5-5", "Use claude-son"]);
+        // An option stays inside the picker so pressing it does not dismiss the panel.
         pressDown(row("claude-sonnet-5-5")!);
         row("claude-sonnet-5-5")!.click();
         await eventually(() => says(host) === "claude-sonnet-5-5 · high", 2_000, "the model on the button");
@@ -134,37 +130,24 @@ describe("a conversation not begun", () => {
     }
   });
 
-  test("a name typed and Enter is a pick; the agent's own name is its own back, and a message then carries no model", async () => {
+  test("can use an unlisted model ID and restore the default before sending", async () => {
     answer({ "/chat/choices": ok(OWN), "/chat/models": ok({ models: [] }) });
     const posted = recordPosts(SENT);
     try {
       await renderPage(NEW_CHAT, async (host) => {
         await opened(host);
-        const typeAndEnter = (name: string) => {
-          type(field()!, name);
-          key(field()!, "Enter");
-          submit(panel()!.querySelector("form")!);
-        };
-        // A level picked and taken back, before anything is sent: the agent's own again, and nothing left picked.
-        level("high")!.click();
+        changeLevel("high");
         await eventually(() => says(host) === "gemini-3.8-flash · high" && picked(host), 2_000, "the level picked");
-        level("Nouva's own (low)")!.click();
-        await eventually(() => says(host) === "gemini-3.8-flash · low" && !picked(host), 2_000, "the level taken back");
-
-        typeAndEnter("my-own-finetune");
+        changeLevel("");
+        await eventually(() => !picked(host), 2_000, "the level taken back");
+        type(field()!, "my-own-finetune");
+        await eventually(() => rows().includes("Use my-own-finetune"), 2_000, "custom ID action");
+        key(field()!, "Enter");
         await eventually(() => says(host) === "my-own-finetune · low", 2_000, "the typed model on the button");
         expect(picked(host)).toBe(true);
-        expect(backButton()?.textContent?.trim()).toBe("Back to Nouva's own (gemini-3.8-flash)");
-        // The field emptied and Enter: the agent's own back, never a model called nothing.
-        typeAndEnter("");
-        await eventually(() => says(host) === "gemini-3.8-flash · low", 2_000, "its own, by an emptied field");
-        expect(picked(host)).toBe(false);
-        // And by its button.
-        typeAndEnter("my-own-finetune");
-        await eventually(() => backButton() !== undefined, 2_000, "the way back");
-        backButton()!.click();
-        await eventually(() => says(host) === "gemini-3.8-flash · low" && !picked(host), 2_000, "its own, by the button");
-
+        await eventually(() => row("gemini-3.8-flash") !== undefined, 2_000, "the default row");
+        row("gemini-3.8-flash")!.click();
+        await eventually(() => says(host) === "gemini-3.8-flash · low" && !picked(host), 2_000, "the model reset");
         type(composer(host), "halo");
         await eventually(() => sendButton(host)?.disabled === false, 2_000, "send enabled");
         sendButton(host)!.click();
@@ -177,92 +160,57 @@ describe("a conversation not begun", () => {
   });
 });
 
-describe("the model field's list", () => {
-  /** Forty models that chat, the agent's own after them, and one that embeds. */
+describe("searching the model catalog", () => {
   const MANY = ok({ models: [...Array.from({ length: 40 }, (_, index) => `model-${String(index + 1).padStart(2, "0")}`), "gemini-3.8-flash", "text-embedding-3-large"] });
-  const listReady = () => eventually(() => (panel()!.querySelector('button[aria-label="Show the whole list"]') as HTMLButtonElement | null)?.disabled === false, 3_000, "the list in the field");
-  const phone = () => dom.happyDOM.setViewport({ width: 390, height: 844 });
 
-  test("is not there as the panel opens; a press on the field brings the whole of it, at the model the field holds", async () => {
-    answer({ "/chat/choices": ok(OWN), "/chat/models": MANY });
-    // What the list brought into view: no layout here, so the call itself is what is read.
-    const shown: string[] = [];
-    const rowsOf = (dom as unknown as { HTMLElement: { prototype: { scrollIntoView?: unknown } } }).HTMLElement.prototype;
-    const had = rowsOf.scrollIntoView;
-    rowsOf.scrollIntoView = function (this: HTMLElement) {
-      shown.push(this.textContent?.trim() ?? "");
-    };
-    try {
-      await renderPage(NEW_CHAT, async (host) => {
-        await opened(host);
-        await listReady();
-        // The panel hands the field the focus as it opens: a list then would cover the levels under it.
-        expect(rows()).toEqual([]);
-        field()!.click();
-        await eventually(() => rows().length > 0, 2_000, "the list on a press");
-        // Every model that chats, though the field holds one of them: on typing alone it showed that one and no other.
-        expect(rows().length).toBe(41);
-        expect(rows()).not.toContain("text-embedding-3-large");
-        // It scrolls: held to a height, and opened at the model the conversation is on, its forty-first row.
-        const list = dom.document.querySelector('ul[role="listbox"]') as unknown as HTMLElement;
-        expect(list.style.maxHeight).toBe("240px");
-        expect(list.className).toContain("overflow-y-auto");
-        expect(shown).toEqual(["gemini-3.8-flash"]);
-        // The list's own scroll is no opening. The field measures where its list goes at every scroll, and the model
-        // followed again at each one pulled the list back to it: under a real wheel it never reached its last row.
-        const { flushSync } = await import("react-dom");
-        flushSync(() => void list.dispatchEvent(new (dom as unknown as { Event: typeof Event }).Event("scroll")));
-        expect(shown).toEqual(["gemini-3.8-flash"]);
-        row("model-07")!.click();
-        await eventually(() => says(host) === "model-07 · low", 2_000, "the row picked");
-      });
-    } finally {
-      rowsOf.scrollIntoView = had;
-    }
-  });
-
-  test("an emptied field shows the whole list again, and a name typed narrows it", async () => {
+  test("shows the entire catalog on opening and lets a keyboard choose a filtered model", async () => {
     answer({ "/chat/choices": ok(OWN), "/chat/models": MANY });
     await renderPage(NEW_CHAT, async (host) => {
       await opened(host);
-      await listReady();
-      type(field()!, "");
-      await eventually(() => rows().length === 41, 2_000, "the whole list for an emptied field");
-      type(field()!, "model-1");
-      // The words typed, then the ten models that hold them.
+      await eventually(() => rows().length === 41, 3_000, "the whole catalog");
+      expect(rows()[0]).toBe("gemini-3.8-flash");
+      expect(rows()).not.toContain("text-embedding-3-large");
+      expect(dom.document.activeElement?.getAttribute("aria-label")).toBe("Search models");
+      type(field()!, "MODEL-1");
       await eventually(() => rows().length === 11, 2_000, "the list narrowed");
-      expect(rows().slice(1)).toEqual(Array.from({ length: 10 }, (_, index) => `model-1${index}`));
+      expect(rows().slice(0, 10)).toEqual(Array.from({ length: 10 }, (_, index) => `model-1${index}`));
+      key(field()!, "ArrowDown");
+      await eventually(() => field()!.getAttribute("aria-activedescendant") === row("model-10")!.id, 2_000, "the first match highlighted");
+      key(field()!, "ArrowDown");
+      await eventually(() => field()!.getAttribute("aria-activedescendant") === row("model-11")!.id, 2_000, "the second match highlighted");
+      key(field()!, "Enter");
+      await eventually(() => says(host) === "model-11 · low", 2_000, "the highlighted result selected");
+      key(field()!, "Escape");
+      await eventually(() => button(host)!.getAttribute("aria-expanded") === "false", 2_000, "the panel closed");
     });
   });
 
-  test("Escape closes the list and leaves the panel; pressed again, it closes the panel", async () => {
+  test("on a phone the list opens without focusing the search field", async () => {
+    dom.happyDOM.setViewport({ width: 390, height: 844 });
     answer({ "/chat/choices": ok(OWN), "/chat/models": MANY });
     await renderPage(NEW_CHAT, async (host) => {
       await opened(host);
-      await listReady();
-      field()!.click();
-      await eventually(() => rows().length > 0, 2_000, "the list on a press");
-      key(field()!, "Escape");
-      await eventually(() => rows().length === 0, 2_000, "the list closed");
-      expect(field()).not.toBeNull();
-      expect(panel()!.closest("[data-leaving]")).toBeNull();
-      key(field()!, "Escape");
-      await eventually(() => panel() === null || panel()!.closest("[data-leaving]") !== null, 2_000, "the panel closed");
+      await eventually(() => rows().length === 41, 3_000, "the catalog in the sheet");
+      expect(panel()!.hasAttribute("data-sheet")).toBe(true);
+      expect(dom.document.activeElement?.getAttribute("aria-label")).not.toBe("Search models");
     });
   });
 
-  test("on a phone a press brings no list, which the keyboard would move under the finger: the field's arrow does", async () => {
-    phone();
-    answer({ "/chat/choices": ok(OWN), "/chat/models": MANY });
+  test("failed catalog reads leave the current choice, offer retry, and still allow a model ID", async () => {
+    answer({ "/chat/choices": ok(OWN), "/chat/models": { status: 502, body: { error: "unavailable" } } });
     await renderPage(NEW_CHAT, async (host) => {
       await opened(host);
-      await listReady();
-      field()!.click();
-      type(field()!, "");
-      await eventually(() => (panel()!.querySelector('button[aria-label="Show the whole list"]') as HTMLButtonElement).getAttribute("aria-expanded") === "false", 2_000, "the field settled");
-      expect(rows()).toEqual([]);
-      wholeList();
-      await eventually(() => rows().length === 41, 2_000, "the whole list by the arrow");
+      await eventually(() => panel()!.textContent!.includes("Couldn't load models"), 3_000, "the catalog failure");
+      expect(row("gemini-3.8-flash")!.getAttribute("aria-selected")).toBe("true");
+      const retry = [...panel()!.querySelectorAll("button")].find((control) => control.textContent === "Retry");
+      expect(retry).toBeDefined();
+      answer({ "/chat/choices": ok(OWN), "/chat/models": LISTED });
+      retry!.click();
+      await eventually(() => row("claude-sonnet-5-5") !== undefined, 3_000, "the catalog recovered");
+      type(field()!, "local-fallback");
+      await eventually(() => row("Use local-fallback") !== undefined, 2_000, "the custom action");
+      row("Use local-fallback")!.click();
+      await eventually(() => says(host) === "local-fallback · low", 2_000, "the model picked");
     });
   });
 });
@@ -281,8 +229,8 @@ describe("a conversation that has begun", () => {
         expect(button(host)!.className).toContain("text-secondary");
         button(host)!.click();
         await eventually(() => panel() !== null, 3_000, "the panel");
-        expect(checked()).toEqual(["high"]);
-        level("max")!.click();
+        expect(checked()).toBe("high");
+        changeLevel("max");
         await eventually(() => says(host) === "claude-sonnet-5-5 · max", 3_000, "the answer drawn");
         expect(posted.posts).toEqual([{ path: "/chat/choices", body: { sessionId: "ses_1", effort: "max" } }]);
       });
@@ -293,16 +241,17 @@ describe("a conversation that has begun", () => {
 
   test("the agent's own back is a pick of nothing, for the model and for the level", async () => {
     answer({ "/chat/choices?session=ses_1": ok(CHOSEN), "/chat/models": LISTED });
-    const posted = recordPosts({ "/chat/choices": ok(OWN) });
+    const replies = { "/chat/choices": ok({ ...OWN, effort: CHOSEN.effort }) };
+    const posted = recordPosts(replies);
     try {
       await renderPage("/chat/ses_1", async (host) => {
         await opened(host);
-        [...panel()!.querySelectorAll("button")].find((one) => one.textContent?.trim().startsWith("Back to Nouva's own"))!.click();
-        await eventually(() => posted.posts.length === 1, 3_000, "the model's pick");
-        await eventually(() => says(host) === "gemini-3.8-flash · low", 3_000, "its own on the button");
-        expect(picked(host)).toBe(false);
-        level("Nouva's own (low)")!.click();
-        await eventually(() => posted.posts.length === 2, 3_000, "the level's pick");
+        row("gemini-3.8-flash")!.click();
+        await eventually(() => says(host) === "gemini-3.8-flash · high", 3_000, "the default model with the chosen effort");
+        expect(picked(host)).toBe(true);
+        replies["/chat/choices"] = ok(OWN);
+        changeLevel("");
+        await eventually(() => says(host) === "gemini-3.8-flash · low" && !picked(host), 3_000, "the default effort restored");
         expect(posted.posts.map((post) => post.body)).toEqual([{ sessionId: "ses_1", model: null }, { sessionId: "ses_1", effort: null }]);
       });
     } finally {
@@ -316,7 +265,7 @@ describe("a conversation that has begun", () => {
     try {
       await renderPage("/chat/ses_1", async (host) => {
         await opened(host);
-        level("max")!.click();
+        changeLevel("max");
         await eventually(() => panel()?.textContent?.includes("That level is not offered for the model it is on. Pick another.") === true, 3_000, "the refusal");
         expect(says(host)).toBe("gemini-3.8-flash · low");
       });
@@ -335,7 +284,23 @@ describe("a conversation that has begun", () => {
 });
 
 describe("an agent a coding CLI answers", () => {
-  const CLI: ChatChoices = { model: { own: "default" }, effort: {}, efforts: ["low", "high"], cli: { id: "claude", name: "Claude Code", models: [{ value: "default", name: "Opus 5.5" }, { value: "sonnet", name: "Sonnet 5.5" }] } };
+  const CLI: ChatChoices = { model: { own: "default" }, effort: {}, efforts: ["low", "high"], cli: { id: "claude", name: "Claude Code", mark: "asterisk", models: [{ value: "default", name: "Opus 5.5" }, { value: "sonnet", name: "Sonnet 5.5" }] } };
+
+  test("shows the connected provider's logo in the trigger, heading, and model rows", async () => {
+    answer({ "/chat/choices?session=ses_1": ok(CLI) });
+    const logo = '[data-provider-mark="claude"]';
+    await renderPage("/chat/ses_1", async (host) => {
+      await opened(host);
+      expect(button(host)!.querySelector(logo)).not.toBeNull();
+      expect(panel()!.querySelector(`h2 + span ${logo}`)).not.toBeNull();
+      expect(row("Opus 5.5")!.querySelector(logo)).not.toBeNull();
+      expect(row("Sonnet 5.5")!.querySelector(logo)).not.toBeNull();
+      type(field()!, "custom-id");
+      await eventually(() => row("Use custom-id") !== undefined, 2_000, "the custom action");
+      expect(row("Use custom-id")!.querySelector(logo)).toBeNull();
+      expect(row("Use custom-id")!.querySelector(".lucide-plus")).not.toBeNull();
+    });
+  });
 
   test("picks among its CLI's own models by their names, and its provider is never asked for a list", async () => {
     answer({ "/chat/choices?session=ses_1": ok(CLI) });
@@ -348,12 +313,11 @@ describe("an agent a coding CLI answers", () => {
         expect(says(host)).toBe("Opus 5.5");
         button(host)!.click();
         await eventually(() => field() !== null, 3_000, "the panel");
-        expect([...panel()!.querySelectorAll('[role="radio"]')].map((one) => one.textContent?.trim())).toEqual(["Nouva's own", "low", "high"]);
-        // The whole list, by the field's own arrow: nothing is typed, and the panel opened with no list over it.
-        expect(rows()).toEqual([]);
-        (panel()!.querySelector('button[aria-label="Show the whole list"]') as HTMLButtonElement).click();
-        await eventually(() => rows().length === 2, 2_000, "its CLI's models");
-        expect(rows()).toEqual([expect.stringContaining("Opus 5.5"), expect.stringContaining("Sonnet 5.5")]);
+        expect([...effortField().options].map((one) => one.textContent)).toEqual(["Agent default", "low", "high"]);
+        expect(rows()).toEqual(["Opus 5.5", "Sonnet 5.5"]);
+        expect(panel()!.textContent).toContain("Claude Code");
+        type(field()!, "sonnet 5.5");
+        await eventually(() => rows().length === 1, 2_000, "search by CLI display name");
         row("Sonnet 5.5")!.click();
         await eventually(() => says(host) === "Sonnet 5.5", 3_000, "the pick drawn");
         expect(posted.posts).toEqual([{ path: "/chat/choices", body: { sessionId: "ses_1", model: "sonnet" } }]);
@@ -372,9 +336,9 @@ describe("an agent a coding CLI answers", () => {
       expect(says(host)).toBe("Claude Code's own");
       button(host)!.click();
       await eventually(() => panel() !== null, 3_000, "the panel");
-      expect(panel()!.textContent).toContain("Claude Code lists its models after its first answer.");
-      const link = panel()!.querySelector("a") as HTMLAnchorElement;
-      expect(link.textContent).toBe("Nouva's own page");
+      expect(panel()!.textContent).toContain("Claude Code reports its models after its first answer.");
+      const link = panel()!.querySelector('a[href$="/agents/nouva/cli"]') as HTMLAnchorElement;
+      expect(link.textContent).toBe("Set up Claude Code");
       expect(link.getAttribute("href")).toEndWith("/agents/nouva/cli");
     });
   });

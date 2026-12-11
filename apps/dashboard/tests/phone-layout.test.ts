@@ -174,7 +174,7 @@ describe("the height of a page", () => {
   });
 
   test("the shell, which holds every page to the window, is one of them", () => {
-    const shell = /<div className="(bg-app flex [^"]+)"/.exec(read("commons/components/layout/RootLayout.tsx"))?.[1] ?? "";
+    const shell = /<div className="(workspace-shell flex [^"]+)"/.exec(read("commons/components/layout/RootLayout.tsx"))?.[1] ?? "";
     expect(shell.split(" ")).toContain("h-dvh");
     expect(shell.split(" ")).toContain("overflow-hidden");
   });

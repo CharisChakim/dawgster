@@ -50,9 +50,9 @@ test("an unfinished install opened at Overview goes to the setup wizard without 
   try {
     const html = await renderPage("/", async (host, app) => {
       await eventually(() => app.location() === "/dashboard/setup" || app.location() === "/setup", 2_000, "sent to the setup wizard");
-      await eventually(() => (host.textContent ?? "").includes("Set up Nouride"), 2_000, "the wizard drawn");
+      await eventually(() => (host.textContent ?? "").includes("Set up Dawgster"), 2_000, "the wizard drawn");
     });
-    expect(html).toContain("Set up Nouride");
+    expect(html).toContain("Set up Dawgster");
   } finally {
     observer.disconnect();
   }
@@ -68,7 +68,7 @@ async function atTheAgentStep(run: (field: HTMLInputElement, list: () => Element
     "/setup/models": { status: 200, body: { ok: true, models: ["text-embedding-3-small", "model-one", "model-two", "other-three"] } },
   });
   await renderPage("/setup", async (host, app) => {
-    await eventually(() => (host.textContent ?? "").includes("Set up Nouride"), 2_000, "the wizard drawn");
+    await eventually(() => (host.textContent ?? "").includes("Set up Dawgster"), 2_000, "the wizard drawn");
     // One that only embeds is among what the provider lists, and is no model for an agent to answer on.
     app.queryClient.setQueryData(["models"], ["text-embedding-3-small", "model-one", "model-two", "other-three"]);
     answer({ "/setup/state": { status: 200, body: { complete: false, hasAdmin: true, hasUser: true, hasProvider: true, hasAgent: false } } });

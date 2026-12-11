@@ -33,7 +33,7 @@ function stateOf(health: HealthPayload, warnings: number): { words: string; well
 export function BoxLine({ health, agents = [] }: { health: HealthPayload; agents?: readonly { external?: { cli: string } | undefined }[] }) {
   const state = stateOf(health, healthWarnings(health).length);
   return (
-    <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+    <div className="flex flex-wrap items-center gap-2">
       {/* Two pieces that wrap between them, each kept on one line: in one pill, a phone broke both halves in two. */}
       <span className="flex items-center gap-2 whitespace-nowrap rounded-full border border-base-content/[0.08] bg-base-100/70 px-3 py-1.5 text-xs">
         <span className={`status size-2 rounded-full ${state.well ? "status-success" : "status-warning"}`} aria-hidden="true" />

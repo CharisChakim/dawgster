@@ -1,5 +1,5 @@
 /**
- * One update check per page load, and nothing else.
+ * One release check per page load, shared by the workspace toolbar and update page.
  *
  * ## Why it does not re-check on its own
  *
@@ -13,19 +13,19 @@
  * the only thing that asks for another, and a full browser reload is the other.
  *
  * Three places share the check — the sidebar's version line, Home's badge and Your box, and the update
- * page — and one query key means React Query de-duplicates it and they cannot disagree. That is why
- * it is here and not in `modules/update`: the sidebar and Home are not the update page. The
- * download's progress and the install are the update page's own (`modules/update/useUpdate.ts`).
+ * page. Transfer progress takes a separate endpoint so following it never asks the channel.
  */
 
-import { useQuery, type UseQueryResult } from "@tanstack/react-query";
+import { useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { api } from "@/commons/lib/api";
-import type { UpdateStatus } from "@nouride/wire";
+import type { UpdateDownload, UpdateStatus } from "@nouride/wire";
 
 export const UPDATE_QUERY_KEY = ["update"] as const;
+export const UPDATE_PROGRESS_KEY = ["update", "progress"] as const;
+const WHILE_DOWNLOADING_MS = 1_000;
 
 export function useUpdate(): UseQueryResult<UpdateStatus> {
-  return useQuery<UpdateStatus>({
+  const status = useQuery<UpdateStatus>({
     queryKey: UPDATE_QUERY_KEY,
     queryFn: () => api.updateStatus(),
     /**
@@ -44,6 +44,28 @@ export function useUpdate(): UseQueryResult<UpdateStatus> {
     // that cannot reach the channel at all, and the answer to that is a sentence, not a wait.
     retry: false,
   });
+
+  useDownloadProgress(badgeState(status.data) === "downloading");
+  return status;
+}
+
+/** The update page checks the transfer on arrival. Outside it, poll only during a known download. */
+export function useDownloadProgress(enabled = true): UseQueryResult<{ download: UpdateDownload }> {
+  const client = useQueryClient();
+  return useQuery({
+    queryKey: UPDATE_PROGRESS_KEY,
+    enabled,
+    queryFn: async () => {
+      const progress = await api.updateProgress();
+      if (progress.download) {
+        client.setQueryData<UpdateStatus>(UPDATE_QUERY_KEY, (status) => status && { ...status, download: progress.download });
+      }
+      return progress;
+    },
+    refetchInterval: (query) =>
+      query.state.data?.download?.status === "downloading" ? WHILE_DOWNLOADING_MS : false,
+    retry: false,
+  });
 }
 
 export type UpdateBadgeState =
@@ -53,31 +75,28 @@ export type UpdateBadgeState =
   | "current"
   | "available"
   | "downloading"
+  | "paused"
   | "ready";
 
-/**
- * The one-word state a badge can show.
- *
- * Three of these used to be one word, "unknown", and it was the wrong word for all of them. The
- * version is never unknown — it is on the daemon and printed two inches away — so a badge
- * saying so next to `v0.3.1` reads as a bug in the thing that is supposed to be reassuring you.
- *
- * What can be unknown is whether there is anything *newer*, and there are three reasons for
- * that which a person acts on differently: the check has not finished (wait), the channel could
- * not be reached (usually a rate limit, or a box with no way out), or this build has no update
- * provider at all (nothing will ever change).
- *
- * `ready` is deliberately distinct from `available` for the same reason: a finished download
- * waiting to be installed is a decision sitting with somebody, and calling that "update
- * available" loses the fact that the waiting part is nearly over.
- */
+/** Older daemons can check an upstream channel from source, although a checkout cannot install from it. */
+export function canCheckUpdates(status: UpdateStatus): boolean {
+  return status.supported && status.install?.compiled !== false;
+}
+
+/** Reflect the offered release. A staged artifact can refer to a different release after switching tracks. */
 export function badgeState(status: UpdateStatus | undefined): UpdateBadgeState {
   if (!status) return "checking";
-  if (!status.supported) return "unsupported";
+  if (!canCheckUpdates(status)) return "unsupported";
   if (status.error || !status.check || !status.download) return "unreachable";
-  if (status.download.status === "ready") return "ready";
-  if (status.download.status === "downloading" || status.download.status === "paused") return "downloading";
-  return status.check.newer ? "available" : "current";
+  if (!status.check.newer) return "current";
+
+  const download = status.download;
+  if (download.tag === status.check.latest) {
+    if (download.status === "ready") return "ready";
+    if (download.status === "downloading") return "downloading";
+    if (download.status === "paused") return "paused";
+  }
+  return "available";
 }
 
 /**

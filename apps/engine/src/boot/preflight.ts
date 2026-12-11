@@ -50,6 +50,8 @@ export function runPreflightChecks(deps: {
   state: StateRows;
   /** Whether a secret name holds a value: for the lint on a search fallback with no key of its own. */
   secretSet?: (name: string) => boolean;
+  /** Whether the Vault can give credentials to every command, rather than only the commands named in a pack. */
+  allowBroadCredentials?: () => boolean;
 }): void {
   const { config, registry, providers, credentialsDir } = deps;
 
@@ -87,6 +89,12 @@ export function runPreflightChecks(deps: {
   // A secret bound to a bare interpreter: every command by another name.
   for (const agent of registry.active()) {
     for (const warning of secretBindingWarnings(agent.config.execSecrets)) advise(warning, { agent_id: agent.config.id });
+    if (agent.config.execSecrets.some((secret) => secret.commands.includes("*")) && deps.allowBroadCredentials?.() === false) {
+      advise(`The Vault withholds credentials bound to every command for ${agent.config.id}.`, {
+        agent_id: agent.config.id,
+        hint: "Bind these secrets to named commands, or give agents separate system users and keep the Vault key outside the install.",
+      });
+    }
   }
   warnAboutSecretsOutOfReach(registry, config, advise);
   warnAboutBlockedOnACli(registry, advise);

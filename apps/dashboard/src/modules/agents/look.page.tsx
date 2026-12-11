@@ -1,5 +1,5 @@
 /**
- * An agent's Look (0.8.1): its cat in the Office, part by part, drawn as it will be. Each part is one a person picks or
+ * An agent's Look: its dog in the Office, part by part, drawn as it will be. Each part is one a person picks or
  * the one its id gives — and the page says which that is — so an agent nobody styled keeps the look it always had.
  * Saved to `[look]` in its pack.
  */
@@ -13,8 +13,8 @@ import type { AgentLook } from "@nouride/wire";
 import { canWrite, useMe } from "@/commons/lib/session";
 import { Card, ErrorNote, Field } from "@/commons/components/ui/ui";
 import { looksOf, type Look } from "@/commons/cat/look";
-import { CatPortrait } from "@/commons/cat/CatPortrait";
-import type { Pose } from "@/commons/cat/compose";
+import { DogPortrait } from "@/commons/cat/DogPortrait";
+import type { Pose } from "@/commons/cat/character";
 import { CardLoading } from "@/commons/components/ui/Skeleton";
 
 type Part = keyof AgentLook;
@@ -32,6 +32,11 @@ const POSES: { pose: Pose; label: string }[] = [
   { pose: "wave", label: "waiting for you" },
   { pose: "sleep", label: "asleep" },
 ];
+const COAT_LABELS: Record<Look["pattern"], string> = { plain: "Plain", tabby: "Sable ears", tuxedo: "White blaze" };
+
+function lookLabel(part: Part, value: string): string {
+  return part === "pattern" ? (COAT_LABELS[value as Look["pattern"]] ?? value) : value;
+}
 
 export default function AgentLookPage({ agentId }: { agentId: string }) {
   const me = useMe();
@@ -79,7 +84,7 @@ export default function AgentLookPage({ agentId }: { agentId: string }) {
         <div className="flex flex-wrap items-end justify-center gap-4">
           {POSES.map(({ pose, label }) => (
             <figure key={pose} className="flex flex-col items-center gap-1">
-              <CatPortrait look={look} pose={pose} scale={pose === "stand" ? 6 : 4} />
+              <DogPortrait look={look} pose={pose} size={pose === "stand" ? 192 : 128} animate={pose === "stand"} />
               <figcaption className="text-base-content/70 font-mono text-[11px]">{label}</figcaption>
             </figure>
           ))}
@@ -93,7 +98,7 @@ export default function AgentLookPage({ agentId }: { agentId: string }) {
             save.mutate();
           }}
         >
-          <p className="text-base-content/70 text-sm">How {agent.displayName} is drawn in the Office. A part left to its id keeps the one it has always had.</p>
+          <p className="text-base-content/70 text-sm">Choose how {agent.displayName} looks in chat and the Office.</p>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {PARTS.map(({ part, label }) => (
               <Field key={part} label={label}>
@@ -104,10 +109,10 @@ export default function AgentLookPage({ agentId }: { agentId: string }) {
                   aria-label={label}
                   onChange={(event) => setPicked((now) => ({ ...now, [part]: event.target.value || undefined }))}
                 >
-                  <option value="">From its id: {fromId[part]}</option>
+                  <option value="">From its id: {lookLabel(part, fromId[part])}</option>
                   {(LOOK_PARTS[part].values as readonly string[]).map((value) => (
                     <option key={value} value={value}>
-                      {value}
+                      {lookLabel(part, value)}
                     </option>
                   ))}
                 </select>

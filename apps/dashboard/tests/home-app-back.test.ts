@@ -64,7 +64,7 @@ const appLinks = (host: HTMLElement) =>
 const GATES: { name: string; path: string; drawn: (host: HTMLElement) => boolean; within: string }[] = [
   { name: "the sign-in", path: "/login", drawn: (host) => host.querySelector("input") !== null, within: '[class~="max-w-sm"][class~="bg-base-100"]' },
   { name: "the welcome", path: "/welcome", drawn: (host) => (host.textContent ?? "").includes("Personalize Your Account"), within: '[class~="max-w-md"][class~="bg-base-100"]' },
-  { name: "the setup", path: "/setup", drawn: (host) => (host.textContent ?? "").includes("Set up Nouride"), within: '[class~="max-w-xl"]' },
+  { name: "the setup", path: "/setup", drawn: (host) => (host.textContent ?? "").includes("Set up Dawgster"), within: '[class~="max-w-xl"]' },
   { name: "a connector's sign-in coming back", path: "/oauth/mcp/callback?code=c&state=s", drawn: (host) => host.querySelector(".card-body") !== null, within: ".card-body" },
 ];
 
@@ -79,7 +79,7 @@ function gate(host: HTMLElement, within: string): Seen {
   return {
     links: all.map((link) => {
       const box = link.closest(within);
-      const mascot = box?.querySelector("img") ?? null;
+      const mascot = box?.querySelector("[data-mascot-pose]") ?? null;
       return {
         href: link.getAttribute("href"),
         words: (link.textContent ?? "").trim(),
@@ -230,7 +230,7 @@ describe("the menu's way out", () => {
       });
     });
     await renderPage("/", async (host) => {
-      await eventually(() => (host.textContent ?? "").includes("Nouride"), 3_000, "the page");
+      await eventually(() => (host.textContent ?? "").includes("Dawgster"), 3_000, "the page");
       outside = closes(host);
     });
     expect(inside).toContainEqual({ words: "Back to Nouride Home", label: null, scrolls: false });

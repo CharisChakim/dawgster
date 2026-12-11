@@ -21,7 +21,7 @@ import { ToolCaller } from "@/modules/llm/executor/tool-caller.ts";
 import type { ExecutorDeps, TurnRequest } from "@/modules/llm/executor/types.ts";
 import { buildSystemPrompt } from "@/modules/llm/prompt/index.ts";
 import { closeAllSessions } from "@/modules/tools/builtins/sessions.ts";
-import { createBuiltinTools } from "@/modules/tools/registry.ts";
+import { createBuiltinTools, resolveToolset } from "@/modules/tools/registry.ts";
 import { fakeAgent, stateRows } from "../helpers.ts";
 import { sleep } from "../wait.ts";
 
@@ -43,7 +43,7 @@ const BINDINGS: ExecSecret[] = [
   // Named and never stored: nothing to hand, and nothing to ask about.
   { name: "missing_token", commands: ["*"] },
 ];
-const childEnv = childEnvFor({ credentialsDir: join(dir, ".credentials"), execSecrets: () => BINDINGS, resolve: (name) => VALUES[name] });
+const childEnv = childEnvFor({ credentialsDir: join(dir, ".credentials"), execSecrets: () => BINDINGS, allowBroadCredentials: () => true, resolve: (name) => VALUES[name] });
 
 let grants = new Set<string>();
 const audited: { details?: Record<string, unknown> }[] = [];
@@ -79,6 +79,30 @@ describe("what a command is handed", () => {
     expect(bound.metadata).toMatchObject({ exitCode: 0, secrets: ["npm_token", "status_token"] });
     const unbound = await exec.execute({ command: "printenv PYPI_TOKEN" }, ctx());
     expect(unbound.metadata).toMatchObject({ exitCode: 1, secrets: ["status_token"] });
+  });
+
+  test("without Vault protection a child keeps named grants, while interactive and unrelated commands receive no wildcard credentials", () => {
+    const restricted = childEnvFor({
+      credentialsDir: join(dir, ".credentials"),
+      execSecrets: (agentId) => agentId === "nouva"
+        ? [...BINDINGS.filter((item) => item.name !== "npm_token"), { name: "npm_token", commands: ["*", "npm publish"] }]
+        : [],
+      allowBroadCredentials: () => false,
+      resolve: (name) => VALUES[name],
+    });
+    expect(restricted.forCommand("nouva", null).secrets).toEqual([]);
+    expect(restricted.forCommand("nouva", ["npm", "view"]).secrets).toEqual([]);
+    expect(restricted.forCommand("nox", ["npm", "publish"]).secrets).toEqual([]);
+    expect(restricted.forCommand("nouva", ["npm", "publish"])).toMatchObject({
+      env: { NPM_TOKEN: VALUES.npm_token },
+      secrets: ["npm_token"],
+      bound: ["npm_token"],
+    });
+    expect(restricted.forCommand("nouva", ["twine", "upload"]).bound).toEqual(["pypi_token"]);
+    expect(restricted("nouva")).toMatchObject({ STATUS_TOKEN: VALUES.status_token });
+    const toolset = resolveToolset(fakeAgent(), tools, DEFAULT_CONFIG.security, { childEnv: restricted });
+    expect(toolset.execSecrets?.map(({ name }) => name)).toEqual(["pypi_token", "npm_token"]);
+    expect(toolset.execSecrets?.find(({ name }) => name === "npm_token")?.commands).toEqual(["npm publish"]);
   });
 
   test("the audit row keeps the names it was handed — never a value", async () => {
@@ -207,7 +231,7 @@ describe("a secret named and never stored", () => {
     addLogSink((entry) => {
       if (entry.message === "exec_secrets names a secret that is not set") said.push(String(entry.agent_id));
     });
-    const env = childEnvFor({ credentialsDir: join(dir, ".credentials"), execSecrets: () => BINDINGS, resolve: (name) => VALUES[name] });
+    const env = childEnvFor({ credentialsDir: join(dir, ".credentials"), execSecrets: () => BINDINGS, allowBroadCredentials: () => true, resolve: (name) => VALUES[name] });
     for (let i = 0; i < 3; i += 1) {
       env("nouva");
       env.forCommand("nouva", ["ls"]);

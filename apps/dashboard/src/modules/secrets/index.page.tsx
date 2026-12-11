@@ -124,8 +124,8 @@ export default function SecretsPage() {
         ask={PAGE_ASKS.secrets}
         className="shrink-0"
         pose={secrets.isPending || entries.length > 0 ? "security" : undefined}
-        title="Secrets"
-        description="The passwords and keys your agents and connections use. Add or replace one here; once saved, nobody can read it back, not even you."
+        title="Vault"
+        description="Passwords and keys for agents and connections. Use a secret's name when configuring a connection."
         actions={
           <button
             type="button"
@@ -139,6 +139,8 @@ export default function SecretsPage() {
       />
 
       <ErrorNote error={secrets.error ?? save.error ?? remove.error ?? details.error} />
+
+      <LockNote lock={secrets.data?.lock} separateAgentUsers={secrets.data?.separateAgentUsers} />
 
       {notice ? (
         <div className="alert alert-warning bg-warning/10 text-warning border border-warning/20 rounded-xl p-3 text-xs flex items-center gap-2">
@@ -253,7 +255,6 @@ export default function SecretsPage() {
         <Eye size={13} className="shrink-0 mt-0.5" />
         <span>A saved secret cannot be shown again, here or anywhere, so nobody can read it out of this page. If you have lost one, replace it.</span>
       </p>
-      <LockNote lock={secrets.data?.lock} />
       {dialog}
     </div>
   );

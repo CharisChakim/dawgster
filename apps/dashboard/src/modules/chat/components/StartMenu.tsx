@@ -25,7 +25,7 @@ export function StartMenu({ data }: { data: ChatListData }) {
     <span ref={anchor} className="inline-flex">
       <DropdownMenu
         trigger={<Plus size={18} aria-hidden="true" />}
-        triggerClassName="btn btn-ghost btn-square size-11 rounded-[14px] bg-base-content/[0.05] text-base-content hover:bg-base-content/[0.09] sm:size-10"
+        triggerClassName="workspace-control workspace-primary btn btn-primary btn-square size-11 rounded-xl sm:size-10"
         ariaLabel="Start a chat or a room"
         width={260}
         menuClassName="rounded-2xl border border-base-content/[0.08] bg-base-100 p-1.5 shadow-soft"

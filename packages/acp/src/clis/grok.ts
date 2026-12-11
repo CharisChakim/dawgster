@@ -32,6 +32,7 @@ export function grokUse(answer: unknown): CliUse | null {
 
 export const grok: CliRow = {
   id: "grok",
+  mark: "orbit",
   name: "Grok Build",
   maker: "xAI",
   ownKept: true,

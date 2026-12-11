@@ -155,10 +155,8 @@ describe("the memory graph", () => {
     answer({ "/memory/graph": { status: 200, body: { nodes: [], links: [], episodes: 0, total: 0 } } });
     const html = await renderPage("/memories/graph", frames);
     expect(crashes()).toEqual([]);
-    // The page itself: the shell around it draws an agent's cat on the floating chat's button, on a canvas of its own.
-    const page = html.slice(html.indexOf("<main"), html.indexOf("</main>"));
-    expect(page).toContain("Nothing remembered yet");
-    expect(page).not.toContain("<canvas");
+    expect(html).toContain("Nothing remembered yet");
+    expect(html).not.toContain('aria-label="Zoom in"');
   });
 
   test("says what failed when the graph cannot be read", async () => {
@@ -706,8 +704,8 @@ describe("pending work is announced on Home and answered elsewhere", () => {
     expect(html).toContain(">Approve<");
     expect(html).toContain(">Deny<");
     expect(html).toContain(">Block<");
-    // Beside Access while Settings' list is open, because the code expires; folded, beside Settings (below).
-    expect(html).toMatch(/<span[^>]*>Access<\/span><span[^>]*badge[^>]*>1<\/span>/);
+    // The sidebar keeps the badge on Settings even when its Access page is open.
+    expect(html).toMatch(/<span[^>]*>Settings<\/span><span[^>]*badge[^>]*>1<\/span>/);
     const home = await renderPage("/");
     expect(home).toMatch(/<span[^>]*>Settings<\/span><span[^>]*badge[^>]*>1<\/span>/);
     expect(home).not.toMatch(/<span class="min-w-0 flex-1 truncate">Access<\/span>/);
@@ -1459,17 +1457,18 @@ describe("a page older than its daemon", () => {
     stamp("0.7.7");
     answer(daemonRuns("0.7.8"));
     const html = await renderPage("/agents");
-    expect(html).toContain("Nouride was updated to 0.7.8");
-    expect(html).toContain("Reload");
+    expect(html).toContain("Dashboard update ready");
+    expect(html).toContain("Dawgster is running 0.7.8.");
+    expect(html).toContain("Reload dashboard");
   });
 
   test("says nothing when they match, or when the page carries no stamp", async () => {
     stamp("0.7.8");
     answer(daemonRuns("0.7.8"));
-    expect(await renderPage("/agents")).not.toContain("Nouride was updated");
+    expect(await renderPage("/agents")).not.toContain("Dashboard update ready");
     stamp(undefined);
     answer(daemonRuns("0.7.8"));
-    expect(await renderPage("/agents")).not.toContain("Nouride was updated");
+    expect(await renderPage("/agents")).not.toContain("Dashboard update ready");
   });
 });
 
@@ -1482,7 +1481,7 @@ describe("a page that is not there, or that throws", () => {
     const html = await renderPage("/no-such-page");
     expect(html).toContain("No page here");
     expect(html).toContain("Go to Home");
-    expect(html).toContain("13-lost");
+    expect(html).toContain('data-mascot-pose="lost"');
   });
 
   test("a page that throws while drawing shows what failed, with a way to reload", async () => {

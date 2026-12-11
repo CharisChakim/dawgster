@@ -5,7 +5,7 @@
 
 import { Link, Outlet, useMatches, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type Ref } from "react";
 import { ChevronLeft } from "lucide-react";
 import { api } from "@/commons/lib/api";
 import { homeAppPageBack, inHomeApp } from "@/commons/lib/home-app";
@@ -31,6 +31,8 @@ import { chatOpen, onChats } from "@/commons/lib/chat-place";
 import { menuOpenKey } from "@/commons/lib/side-menu-fold";
 import { SectionTabs } from "@/commons/components/layout/SectionTabs";
 import { SettingsBack } from "@/commons/components/layout/SettingsBack";
+import { SETTINGS, SETTINGS_HOME, isCurrent } from "./nav";
+import { MobileWorkspaceActions, WorkspaceHeader } from "./WorkspaceHeader";
 import { Mascot } from "@/commons/components/brand/Mascot";
 import { useNeedsYou } from "@/commons/hooks/use-needs-you";
 import { cn } from "@/commons/lib/utils";
@@ -38,7 +40,7 @@ import { cn } from "@/commons/lib/utils";
 /** The browser tab says how many things wait for you, so a tab in the background still tells you. */
 function useTitle(total: number) {
   useEffect(() => {
-    document.title = total > 0 ? `(${total}) Nouride` : "Nouride";
+    document.title = total > 0 ? `(${total}) Dawgster` : "Dawgster";
   }, [total]);
 }
 
@@ -77,6 +79,28 @@ function HomeAppBack({ className }: { className: string }) {
     <a href={homeAppPageBack()} className={cn("btn btn-ghost btn-square size-11 text-secondary active:scale-90 transition-transform", className)} aria-label="Back">
       <ChevronLeft size={22} />
     </a>
+  );
+}
+
+/** The phone's sticky header, tucked away while scrolling down or reading a whole-screen conversation. */
+function PhoneHeader({ headerRef, shown, phoneChat, admin }: { headerRef: Ref<HTMLElement>; shown: boolean; phoneChat: boolean; admin: boolean }) {
+  return (
+    <header
+      ref={headerRef}
+      inert={!shown}
+      className={cn(
+        "bg-app-bar sticky top-0 z-30 flex h-[calc(3.5rem+env(safe-area-inset-top))] shrink-0 items-center gap-2 border-b border-base-content/[0.07] px-4 pt-[env(safe-area-inset-top)] transition-[translate] duration-200 ease-out lg:hidden",
+        !shown && "-translate-y-full",
+        phoneChat && "max-md:hidden",
+      )}
+    >
+      {inHomeApp() && <HomeAppBack className="-mr-1" />}
+      <Link to="/" className="flex min-h-11 shrink-0 items-center gap-2.5 rounded-xl focus-visible:ring-2 focus-visible:ring-secondary/60">
+        <Mascot pose="head" decorative className="w-7" />
+        <span className="text-base font-extrabold tracking-tight">Dawgster</span>
+      </Link>
+      <MobileWorkspaceActions admin={admin} />
+    </header>
   );
 }
 
@@ -191,44 +215,27 @@ export function RootLayout() {
   }
 
   const where = { admin: isAdmin(gate.principal), onBox };
+  const routeSearch = new URLSearchParams(search);
+  const onWorkflow = pathname.startsWith("/automations/") && (routeSearch.get("from") === "workflows" || (pathname === "/automations/new" && routeSearch.has("template")));
+  const menuPath = onWorkflow ? "/workflows" : pathname;
   // On Chats and beside an automation's canvas the menu folds to its icons from a laptop up, unless it was expanded
   // there; on a phone a conversation is the whole screen (`chat-place.ts`).
   const chats = onChats(pathname);
+  const settingsPage = pathname === SETTINGS_HOME || SETTINGS.some(({ items }) => items.some((item) => isCurrent(item, pathname)));
   const compact = foldsUnder !== null && !menuOpen;
   const phoneChat = chatOpen(pathname, search);
 
-  /**
-   * A phone's header: the name, and Back inside Nouride Home's app; the rest is the tab bar's. It is the
-   * first thing in what scrolls (`SCROLLS`), before the page's `<main>`, held at the top: a scroll down puts it up and
-   * gives the page the screen, the first scroll up brings it back (`useHead`). A row a page keeps in reach
-   * (`StickyBar`) stops under it.
-   */
-  const phoneHeader = (
-    <header
-      ref={headerRef}
-      inert={!headShown}
-      className={cn(
-        "bg-app-bar sticky top-0 z-30 flex h-[calc(3.25rem+env(safe-area-inset-top))] shrink-0 items-center gap-2 px-3 pt-[env(safe-area-inset-top)] transition-[translate] duration-200 ease-out lg:hidden",
-        !headShown && "-translate-y-full",
-        phoneChat && "max-md:hidden",
-      )}
-    >
-      {inHomeApp() && <HomeAppBack className="-mr-1" />}
-      <Link to="/" className="flex min-h-11 items-center gap-2">
-        <Mascot pose="head" decorative className="w-7" />
-        <span className="font-display text-base font-medium tracking-tight">Nouride</span>
-      </Link>
-    </header>
-  );
+  const phoneHeader = !laptop && <PhoneHeader headerRef={headerRef} shown={headShown} phoneChat={phoneChat} admin={where.admin} />;
   const sidebar = (
     <Sidebar
-      pathname={pathname}
+      pathname={menuPath}
       where={where}
       principal={gate.principal}
       theme={theme}
       toggleTheme={toggleTheme}
       signOut={signOut}
       inSheet={!laptop}
+      onNavigate={() => setMoreOpen(false)}
       {...(foldsUnder !== null && laptop ? { onFold: () => setMenuOpen(false) } : {})}
     />
   );
@@ -236,14 +243,14 @@ export function RootLayout() {
   return (
     /* The page's edges kept clear of a phone's notch, side and top, with `viewport-fit=cover` in index.html: on a
        desktop each inset is 0. The bottom is each page's own (`PAGE_BOTTOM`), past the tab bar that floats there. */
-    <div className="bg-app flex h-dvh flex-col overflow-hidden pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] text-base-content selection:bg-secondary/20">
+    <div className="workspace-shell flex h-dvh flex-col overflow-hidden pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] text-base-content selection:bg-secondary/20">
       {/* Beside the menu, not in it: folded, the menu that holds Sign out on a phone is not drawn on a laptop. */}
       {signOutDialog}
       {/* The sidebar, drawn once: fixed beside the page from a laptop's width up, and below it More, a sheet as every
           sheet is (`Sheet`): its head Nouride's name and a close, a swipe down on it puts it away. */}
       {laptop ? (
-        <div className="fixed inset-y-0 left-0 z-30 flex border-r border-base-content/[0.06] bg-base-200">
-          {compact ? <CompactSidebar pathname={pathname} where={where} onExpand={() => setMenuOpen(true)} theme={theme} toggleTheme={toggleTheme} signOut={signOut} /> : sidebar}
+        <div className="fixed inset-y-0 left-0 z-30 flex bg-base-300">
+          {compact ? <CompactSidebar pathname={menuPath} where={where} onExpand={() => setMenuOpen(true)} theme={theme} toggleTheme={toggleTheme} signOut={signOut} /> : sidebar}
         </div>
       ) : (
         // Room at its foot for the tab bar, which stays over it while it is open (`TabBar`).
@@ -252,52 +259,55 @@ export function RootLayout() {
         </Sheet>
       )}
 
-      <div className={cn("flex h-full min-h-0 flex-1 flex-col overflow-hidden", compact ? "lg:pl-[5.5rem]" : "lg:pl-64")}>
-        <ReconnectingBanner offline={gate.offline} />
-        <RestartPendingBar />
-        <RestartedToast />
-        {newBuild ? <NewBuildBar /> : !gate.offline && health.data && staleBundle(bundleVersion(), health.data.version) && <UpdatedBanner running={health.data.version} />}
-        {/* For whoever can change how the server runs: the image's new name is theirs to switch to. */}
-        {where.admin && health.data?.imageMovedTo && <ImageMovedBanner to={health.data.imageMovedTo} />}
+      <div className={cn("flex h-full min-h-0 flex-1 flex-col overflow-hidden", compact ? "lg:pl-[4.75rem]" : "lg:pl-60")}>
+        {laptop && !chats && <WorkspaceHeader pathname={menuPath} where={where} />}
+        <div className="workspace-surface flex min-h-0 flex-1 flex-col overflow-hidden">
+          <ReconnectingBanner offline={gate.offline} />
+          <RestartPendingBar />
+          <RestartedToast />
+          {newBuild ? <NewBuildBar /> : !gate.offline && health.data && staleBundle(bundleVersion(), health.data.version) && <UpdatedBanner running={health.data.version} />}
+          {/* For whoever can change how the server runs: the image's new name is theirs to switch to. */}
+          {where.admin && health.data?.imageMovedTo && <ImageMovedBanner to={health.data.imageMovedTo} />}
 
-        {/* A page fades in as it is drawn (`*:animate-fade`): its root is a new element when the page changes, and the
-            same one, not moved, while it stays. */}
-        {ownsViewport ? (
-          /* Above the tab bar on a phone: a chat's composer sits on the page's foot. Nothing scrolls the page here, so the
-             header stays above it. */
-          <>
-            {phoneHeader}
-            <main className={cn("flex min-h-0 flex-1 flex-col overflow-hidden *:animate-fade", phoneChat ? PHONE_CHAT_SPACE : TAB_BAR_SPACE)}>
-              <PageTop pathname={pathname} admin={where.admin} className="mx-4 mt-2 sm:mx-6 lg:mx-8 lg:mt-4" />
-              <Outlet />
-            </main>
-          </>
-        ) : fillsViewport ? (
-          /* Never sideways: a tooltip waiting unseen at the edge of a phone's screen made the page pan by a few pixels under
-             a finger (a mission's turn chips). What is wider than the page is that element's to wrap or scroll. */
-          <div ref={setScroller} className={SCROLLS}>
-            {phoneHeader}
-            {/* Held to the window from a laptop's width up; on a phone it scrolls as a document, as the page beside it
-                does — a list scrolling inside a card inside a scrolling page, under a header, is a sliver there. */}
-            <main className={`mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 pt-2 sm:px-6 sm:pt-4 lg:h-full lg:p-8 ${HELD_BOTTOM} *:animate-fade`}>
-              <PageTop pathname={pathname} admin={where.admin} />
-              <Outlet />
-            </main>
-          </div>
-        ) : (
-          <div ref={setScroller} className={SCROLLS}>
-            {phoneHeader}
-            <main className={`mx-auto w-full max-w-6xl space-y-6 px-4 pt-2 sm:px-6 sm:pt-4 lg:p-8 ${PAGE_BOTTOM} *:animate-fade`}>
-              <PageTop pathname={pathname} admin={where.admin} />
-              <Outlet />
-            </main>
-          </div>
-        )}
+          {/* A page fades in as it is drawn (`*:animate-fade`): its root is a new element when the page changes, and the
+              same one, not moved, while it stays. */}
+          {ownsViewport ? (
+            /* Above the tab bar on a phone: a chat's composer sits on the page's foot. Nothing scrolls the page here, so the
+               header stays above it. */
+            <>
+              {phoneHeader}
+              <main className={cn("flex min-h-0 flex-1 flex-col overflow-hidden *:animate-fade", phoneChat ? PHONE_CHAT_SPACE : TAB_BAR_SPACE)}>
+                <PageTop pathname={pathname} admin={where.admin} className="mx-4 mt-2 sm:mx-6 lg:mx-8 lg:mt-4" />
+                <Outlet />
+              </main>
+            </>
+          ) : fillsViewport ? (
+            /* Never sideways: a tooltip waiting unseen at the edge of a phone's screen made the page pan by a few pixels under
+               a finger (a mission's turn chips). What is wider than the page is that element's to wrap or scroll. */
+            <div ref={setScroller} className={SCROLLS}>
+              {phoneHeader}
+              {/* Held to the window from a laptop's width up; on a phone it scrolls as a document, as the page beside it
+                  does — a list scrolling inside a card inside a scrolling page, under a header, is a sliver there. */}
+              <main className={`mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 pt-2 sm:px-6 sm:pt-4 lg:h-full lg:p-8 ${HELD_BOTTOM} *:animate-fade`}>
+                <PageTop pathname={pathname} admin={where.admin} />
+                <Outlet />
+              </main>
+            </div>
+          ) : (
+            <div ref={setScroller} className={SCROLLS}>
+              {phoneHeader}
+              <main className={`mx-auto w-full max-w-6xl space-y-6 px-4 pt-3 sm:px-6 sm:pt-5 lg:px-8 lg:pt-7 ${PAGE_BOTTOM} workspace-page-content`}>
+                <PageTop pathname={pathname} admin={where.admin} />
+                <Outlet />
+              </main>
+            </div>
+          )}
+        </div>
       </div>
 
       <TabBar pathname={pathname} more={moreOpen} onMore={() => setMoreOpen((open) => !open)} onTab={() => setMoreOpen(false)} phoneChat={phoneChat} />
       {/* A chat over every page but the one that is the chat: there the conversation is the page, and its box is at the foot. */}
-      {!chats && <FloatingChat pathname={pathname} />}
+      {!chats && <FloatingChat pathname={pathname} hideLauncher={settingsPage} />}
     </div>
   );
 }

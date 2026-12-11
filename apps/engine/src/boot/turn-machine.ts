@@ -53,7 +53,7 @@ import { createSkillRootTool } from "@/modules/tools/builtins/skill-root.ts";
 import { McpManager } from "@/modules/tools/mcp.ts";
 import { ApprovalReach } from "@/modules/tools/reachability.ts";
 import { DaemonRestart } from "@/modules/update/restart.ts";
-import { busyWith, updateToolOptions, workingJobs } from "@/modules/update/self-update.ts";
+import { busyWith, workingJobs } from "@/modules/update/self-update.ts";
 import { holdsDashboardLink, linksFor } from "@/modules/web/links.ts";
 import type { BootProgress } from "@/modules/web/server.ts";
 import type { SupervisorInfo } from "@/service/supervisor.ts";
@@ -66,7 +66,7 @@ import { LiveEdits } from "@/modules/live-edit/index.ts";
 import { requestRestart } from "./restart.ts";
 import { secretKeepingFor } from "./secret-keeping.ts";
 import type { Stores } from "./stores.ts";
-import { buildTools } from "./tools.ts";
+import { buildTools, offerUpdateTool } from "./tools.ts";
 
 const log = createLogger("daemon");
 
@@ -433,7 +433,6 @@ export async function buildTurnMachine(
   const mcpCatalog = catalogFromEnvironment(process.env);
   // And its skills catalog (`modules/skills-hub`): Explore on Skills, the CLI, `skill_search`. One, so one kept answer.
   const skillsCatalog = skillsCatalogFromEnvironment(process.env);
-  const updateTool = updateToolOptions({ dataDir: config.daemon.dataDir, cron: stores.cron, requestRestart, busy: busyWith(pipeline, jobs), jobs: workingJobs(jobs, pipeline) });
   const tools = buildTools({
     config, secrets, registry, providers: stores.providers, pipeline, approvals, grants: stores.grants, toolGrants: stores.toolGrants,
     jobs, memory: input.memory, turns: stores.turns, audit, childEnv: stores.childEnv, heldSecrets: stores.heldSecrets, ownSecrets: stores.ownSecrets,
@@ -445,9 +444,6 @@ export async function buildTurnMachine(
     // Fresh each time: a CLI installed a minute ago is one an agent can be made on now.
     clis: () => externalAgents.scan(true),
     cliModels: (agentId, cli) => ({ name: externalAgents.row(cli)?.name ?? cli, offered: externalAgents.models.of(agentId), runsOn: externalAgents.models.runsOn(agentId) }),
-    // Undefined when this build has no update provider, and then the tool is not offered at all
-    // rather than offered and answering "not available in this build".
-    ...(updateTool ? { update: updateTool } : {}),
     ...(builtinSkillsDir ? { builtinSkillsDir } : {}),
   });
   pipeline.setTools(tools);
@@ -460,5 +456,8 @@ export async function buildTurnMachine(
   const waysOn = pipeline.waysOn();
   const carryOn = continuePresses({ turns: stores.turns, resume: (turn, why) => pipeline.resumeTurn(turn, why), isAdmin: (who) => pipeline.isAdmin(who), handedOver: waysOn.handedOver });
   routePresses(input.gateways.values(), [parts.prompts, proposals.cards, stepAsks, ...missions.presses(pipeline), carryOn, waysOn.presses, pipeline.choicePresses(), parts.draftCards, pairAsks]);
-  return { mcp, mcpLogins, mcpCatalog, skillsCatalog, skillRoots, pipeline, scheduler, tools };
+  const enableReleaseTool = () => offerUpdateTool(tools, {
+    dataDir: config.daemon.dataDir, cron: stores.cron, requestRestart, busy: busyWith(pipeline, jobs), jobs: workingJobs(jobs, pipeline),
+  }, audit);
+  return { mcp, mcpLogins, mcpCatalog, skillsCatalog, skillRoots, pipeline, scheduler, tools, enableReleaseTool };
 }

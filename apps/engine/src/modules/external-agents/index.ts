@@ -324,14 +324,14 @@ export class ExternalAgents implements RunnerHost {
    * so no agent sends a message there to be refused until it starts again (`rotation.ts`). Where each agent signs in
    * by itself: each agent's own, marking nothing, as an agent on its own sign-in has no other account to move to.
    */
-  async useOf(row: CliRow, account: string, agents: readonly LoadedAgent[]): Promise<{ seen: UseSeen | null; agents?: { id: string; seen: UseSeen | null }[] }> {
+  async useOf(row: CliRow, account: string, agents: readonly LoadedAgent[], fresh = false): Promise<{ seen: UseSeen | null; readFailed?: boolean; agents?: { id: string; seen: UseSeen | null; readFailed?: boolean }[] }> {
     if (this.sharedSignIn(row, account)) {
-      const seen = await this.uses.of(row, account);
-      this.rotation.seen(row, account, seen?.use ?? null);
-      return { seen };
+      const reading = await this.uses.reading(row, account, undefined, fresh);
+      this.rotation.seen(row, account, reading.seen?.use ?? null);
+      return reading;
     }
     const own = agents.filter((agent) => agent.config.external?.cli === row.id && (agent.config.external.profile ?? "default") === account);
-    return { seen: null, agents: await Promise.all(own.map(async (agent) => ({ id: agent.config.id, seen: await this.uses.of(row, account, agent.config.id) }))) };
+    return { seen: null, agents: await Promise.all(own.map(async ({ config: { id } }) => ({ id, ...await this.uses.reading(row, account, id, fresh) }))) };
   }
 
   /**

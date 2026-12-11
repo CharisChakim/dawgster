@@ -171,10 +171,12 @@ export async function openStores(input: {
   if (!agentUsers.finding.users) setFileMode(credentialsDir, 0o700);
 
   // What a command an agent runs may see of its credentials — see `boot/child-env.ts`.
+  const allowBroadCredentials = () => agentUsers.own() && secrets.lock().key?.level === "outside";
   const childEnv = childEnvFor({
     credentialsDir,
     execSecrets: (agentId) => input.agent(agentId)?.config.execSecrets ?? [],
     sshAgent: (agentId) => input.agent(agentId)?.config.sshAgent === true,
+    allowBroadCredentials,
     resolve: (name) => secrets.resolve(name),
   });
 
@@ -260,7 +262,7 @@ export async function openStores(input: {
   return {
     dbPath, vaultFormat, db, state, agentUsers, secrets, heldSecrets, ownSecrets, knownSecrets, providers, sessions,
     events, turns, durable, chatEvents, rooms, roomMessages, attachmentIndex, recoveredTurns, orphanedTurns, usage,
-    integrity, audit, credentialsDir, keptFolders: kept, childEnv, cron, watch, logs, logStore, attachments, access, openDoor, jobWakes, jobs, uploads, spill,
+    integrity, audit, credentialsDir, keptFolders: kept, childEnv, allowBroadCredentials, cron, watch, logs, logStore, attachments, access, openDoor, jobWakes, jobs, uploads, spill,
     notes, accounts, drafts, autoApprove, grants, toolGrants,
   };
 }

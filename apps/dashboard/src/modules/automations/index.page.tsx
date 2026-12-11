@@ -18,7 +18,7 @@
 import { useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { AlertTriangle, Plus } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, Plus } from "lucide-react";
 import type { AutomationSummary } from "@nouride/wire";
 import { PAGE_ASKS } from "@/commons/components/agents/page-asks";
 import type { Pose } from "@/commons/components/brand/Mascot";
@@ -41,9 +41,10 @@ import { useToast } from "@/commons/components/ui/toast";
 import { AutomationRow } from "./components/AutomationRow";
 import { UnsavedNew } from "./components/UnsavedNew";
 import { useKeptDrafts } from "./hooks/use-kept-drafts";
-import { NEW } from "./lib/kept-draft";
+import { NEW, NEW_WORKFLOW } from "./lib/kept-draft";
 import { QuietHours } from "./components/QuietHours";
 import { counts, matches, rows, searchedIn, type StartFilter } from "./lib/list";
+import { WORKFLOW_TEMPLATES } from "./lib/workflow";
 
 const FILTERS: { value: StartFilter; label: string }[] = [
   { value: "all", label: "All" },
@@ -75,7 +76,7 @@ function noneOf(whose: Whose): None {
 
 const GRID = "grid grid-cols-1 items-start gap-4 lg:grid-cols-2";
 
-export default function AutomationsPage({ start, onStart }: { start: StartFilter; onStart: (next: StartFilter) => void }) {
+export default function AutomationsPage({ start, onStart, workflows = false }: { start: StartFilter; onStart: (next: StartFilter) => void; workflows?: boolean }) {
   const me = useMe();
   const queryClient = useQueryClient();
   const toast = useToast();
@@ -96,7 +97,7 @@ export default function AutomationsPage({ start, onStart }: { start: StartFilter
   const self = useQuery({ queryKey: ["people-me"], queryFn: api.peopleMe, staleTime: 60_000, enabled: canPick });
   const agentName = (id: string) => status.data?.agents.find((agent) => agent.id === id)?.displayName || id;
   // What the page holds: the list asked for, or the one before it while that is on its way, which is not drawn.
-  const held = list.data ? rows(list.data.automations) : [];
+  const held = list.data ? rows(list.data.automations).filter((one) => !workflows || one.payload.kind === "steps") : [];
   const arriving = list.isPlaceholderData;
   const listed = list.data && !arriving ? held : undefined;
   const found = new Set(useTextFilter(listed ?? [], search, (one) => searchedIn(one, agentName)));
@@ -117,22 +118,28 @@ export default function AutomationsPage({ start, onStart }: { start: StartFilter
 
   const count = counts(held);
   const writable = canWrite(me.data ?? null);
+  const admin = isAdmin(me.data ?? null);
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ["automations"] });
-  const none = whose !== "mine" && start === "all" ? noneOf(whose) : NONE[start];
+  const none = workflows
+    ? { pose: "schedule" as const, title: "No workflows in this view", description: "Workflows combine several steps into one automation." }
+    : whose !== "mine" && start === "all" ? noneOf(whose) : NONE[start];
   // How many more an admin's own list leaves out: the daemon's count, and only of the list now on the page.
-  const elsewhere = !failed && !arriving ? (list.data?.elsewhere ?? 0) : 0;
+  const elsewhere = !workflows && !failed && !arriving ? (list.data?.elsewhere ?? 0) : 0;
   const everyone = () => setWhose("everyone");
   // Set apart by person wherever it is not the reader's own list: the person looked at first, or the reader.
   const groups = whose === "mine" ? null : byPerson(drawn, (one) => one.item.person, whose.startsWith("person:") ? whose.slice("person:".length) : self.data?.person?.key);
   const row = ({ key, item, motion }: Moving<AutomationSummary>) => (
-    <AutomationRow key={key} automation={item} home={list.data?.timezone ?? "UTC"} agentName={agentName} writable={writable} admin={isAdmin(me.data ?? null)} motion={motion} onChanged={refresh} unsaved={kept.drafts[item.id] !== undefined} />
+    <AutomationRow key={key} automation={item} home={list.data?.timezone ?? "UTC"} agentName={agentName} writable={writable} admin={admin} motion={motion} onChanged={refresh} unsaved={kept.drafts[item.id] !== undefined} workflow={workflows} />
   );
   // The one being made and never saved: thrown away from here with a way back, since it is a press and not a question.
-  const making = writable ? kept.drafts[NEW] : undefined;
+  const draftKey = workflows ? NEW_WORKFLOW : NEW;
+  const making = writable ? kept.drafts[draftKey] : undefined;
+  const createSearch = workflows ? { template: "blank" as const } : start === "all" || (start === "webhook" && !admin) ? {} : { start };
+  const createLabel = workflows ? "New workflow" : "New automation";
   const discardNew = () => {
     if (!making) return;
-    kept.set(NEW, null);
-    toast.show({ kind: "info", message: "The unsaved automation was discarded", duration: 7_000, action: { label: "Undo", onPress: () => kept.set(NEW, making) } });
+    kept.set(draftKey, null);
+    toast.show({ kind: "info", message: "The unsaved draft was discarded", duration: 7_000, action: { label: "Undo", onPress: () => kept.set(draftKey, making) } });
   };
 
   return (
@@ -141,24 +148,38 @@ export default function AutomationsPage({ start, onStart }: { start: StartFilter
         ask={PAGE_ASKS.automations}
         // The cat beside the title while there are rows under it, or on their way; with none, the empty list has the cat.
         pose={!failed && (arriving || (count[start] > 0 && drawn.length > 0)) ? "schedule" : undefined}
-        title="Automations"
-        description="What your agents do on their own: at a time, when another app calls, or by hand."
+        title={workflows ? "Workflows" : "Automations"}
+        description={workflows ? "Connect agent steps, approvals, and outcomes in one flow." : "Run work on a schedule, from a webhook, or on demand."}
         actions={
           writable ? (
-            <Link to="/automations/new" className="btn btn-primary btn-sm gap-2">
-              <Plus size={16} aria-hidden="true" /> New automation
+            <Link to="/automations/new" search={createSearch} className="btn btn-primary btn-sm gap-2">
+              <Plus size={16} aria-hidden="true" /> {making && workflows ? "Continue workflow" : createLabel}
             </Link>
           ) : null
         }
       />
 
       {/* One setting for every automation here, said under the head: not one of the list's filters, which come next. */}
-      <QuietHours />
+      {!workflows ? <QuietHours /> : null}
+
+      {workflows && writable && !making && !failed && !arriving ? (
+        <section aria-label="Workflow templates" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {WORKFLOW_TEMPLATES.map(({ id, title, description }) => (
+            <Link key={id} to="/automations/new" search={{ template: id }} className="workspace-control group flex items-center gap-3 rounded-2xl border border-base-content/10 bg-base-100 p-4">
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold">{title}</span>
+                <span className="block text-xs leading-relaxed text-base-content/70">{description}</span>
+              </span>
+              <ArrowUpRight size={16} className="shrink-0 text-secondary" aria-hidden="true" />
+            </Link>
+          ))}
+        </section>
+      ) : null}
 
       {/* The picker stays where a list is empty: it is how an admin gets from nobody's back to their own. */}
       {held.length > 0 || canPick ? (
         <StickyBar label="Which automations" className="gap-x-2.5">
-          {held.length > 0 ? <SearchInput value={search} onChange={setSearch} placeholder="Find an automation" className="h-11 min-w-0 flex-[1_1_14rem] rounded-full sm:h-10 sm:max-w-sm" /> : null}
+          {held.length > 0 ? <SearchInput value={search} onChange={setSearch} placeholder={workflows ? "Find a workflow" : "Find an automation"} className="h-11 min-w-0 flex-[1_1_14rem] rounded-full sm:h-10 sm:max-w-sm" /> : null}
           {canPick ? <PeopleFilter value={whose} onChange={setWhose} label="Whose automations" nobody={NOBODYS} className="rounded-full" /> : null}
           {held.length > 0 ? (
             <SearchSelect named label="Starts" options={FILTERS.map((filter) => ({ ...filter, detail: String(count[filter.value]) }))} value={start} onChange={onStart} align="start" width={220} className="rounded-full" />
@@ -166,7 +187,7 @@ export default function AutomationsPage({ start, onStart }: { start: StartFilter
         </StickyBar>
       ) : null}
 
-      {making && !failed ? <UnsavedNew kept={making} onDiscard={discardNew} /> : null}
+      {making && !failed ? <UnsavedNew kept={making} onDiscard={discardNew} workflow={workflows} /> : null}
 
       {failed ? (
         <ErrorNote error={failed} />
@@ -181,9 +202,9 @@ export default function AutomationsPage({ start, onStart }: { start: StartFilter
           title={none.title}
           description={none.description}
           action={
-            writable && whose === "mine" ? (
-              <Link to="/automations/new" className="btn btn-sm btn-ghost border border-base-content/10">
-                New automation
+            writable && whose === "mine" && !workflows ? (
+              <Link to="/automations/new" search={createSearch} className="btn btn-sm btn-ghost border border-base-content/10">
+                {createLabel}
               </Link>
             ) : undefined
           }

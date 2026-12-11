@@ -38,7 +38,7 @@ import { useOpenChange } from "../hooks/use-open-change";
 import { useRoomBeside } from "../hooks/use-room-beside";
 import { useSave, type Saving } from "../hooks/use-save";
 import { draftOf, draftProblems, turnsIntoList, type Draft } from "../lib/draft";
-import { NEW, keptKey } from "../lib/kept-draft";
+import { NEW, NEW_WORKFLOW, keptKey } from "../lib/kept-draft";
 import { pathsOf } from "../lib/paths";
 import { outcomesOf, whenWords } from "../lib/runs";
 import type { Step, StepProblem } from "../lib/steps";
@@ -66,7 +66,13 @@ function editing(editor: Editor, agents: readonly AgentChoice[], issues: readonl
   return { kind: "edit", editor, agents, problems, refused, onRemove };
 }
 
-export function AutomationView({ detail, blank, home }: { detail: AutomationDetail | null; blank: Draft; home: string }) {
+function RunViewTabs({ runs, runId, view, setView }: Pick<ReturnType<typeof useDrawn>, "runs" | "runId" | "view" | "setView">) {
+  const selected = runs.find((one) => one.id === runId);
+  const label = selected && selected.id !== runs[0]?.id ? `Run of ${whenWords(selected.startedAt)}` : "Last run";
+  return <SegmentedTabs label="What to show" tabs={[{ value: "steps", label: "Steps" }, { value: "run", label }]} value={view} onChange={setView} />;
+}
+
+export function AutomationView({ detail, blank, home, workflow = false }: { detail: AutomationDetail | null; blank: Draft; home: string; workflow?: boolean }) {
   const automation = detail?.automation ?? null;
   // What the floating chat tells an agent this page is about: the automation by its name; nothing while one is made.
   usePageSubject(automation?.name);
@@ -90,7 +96,7 @@ export function AutomationView({ detail, blank, home }: { detail: AutomationDeta
   const loaded = useMemo(() => (automation ? draftOf(automation, home) : blank), [automation, blank, home]);
   // Its draft is kept in this browser as it changes, for the reader alone: only where the page can change it.
   const who = me.data?.actor;
-  const keeping = useMemo(() => (who && writable && !automation?.proposal ? { key: keptKey(who), id: automation?.id ?? NEW } : null), [who, writable, automation?.id, automation?.proposal]);
+  const keeping = useMemo(() => (who && writable && !automation?.proposal ? { key: keptKey(who), id: automation?.id ?? (workflow ? NEW_WORKFLOW : NEW) } : null), [who, writable, automation?.id, automation?.proposal, workflow]);
   const editor = useEditor(loaded, fresh, keeping);
   const { draft, open } = editor;
   // What the chat over this page tells an agent is open, and the change an agent wrote to it: only where the page can
@@ -104,7 +110,7 @@ export function AutomationView({ detail, blank, home }: { detail: AutomationDeta
     if (fresh) {
       // And a change the agent wrote to the one being made, still waiting: it was for this draft, which is over.
       change.over();
-      void navigate({ to: "/automations/$id", params: { id } });
+      void navigate({ to: "/automations/$id", params: { id }, search: workflow ? { from: "workflows" } : {} });
     } else editor.discard();
   });
 
@@ -149,7 +155,7 @@ export function AutomationView({ detail, blank, home }: { detail: AutomationDeta
   const gone = () => {
     editor.forgetKept();
     refresh();
-    void navigate({ to: "/automations" });
+    void navigate({ to: workflow ? "/workflows" : "/automations" });
   };
   const whose = open === OPEN_OWNER && automation && !automation.proposal ? <Whose automation={automation} onHanded={gone} onDone={close} /> : null;
   // A webhook's standing yes is an admin's to give, as making the webhook was.
@@ -161,6 +167,7 @@ export function AutomationView({ detail, blank, home }: { detail: AutomationDeta
     <div ref={page} data-beside={laptop ? "" : undefined} className="space-y-5">
       <AutomationHeader
         automation={automation}
+        workflow={workflow}
         draft={draft}
         home={home}
         // As the person has it, like its name and how it starts beside it: where a change that waits would report is
@@ -178,17 +185,7 @@ export function AutomationView({ detail, blank, home }: { detail: AutomationDeta
         onGone={gone}
       />
 
-      {automation && !automation.proposal && runs.length > 0 ? (
-        <SegmentedTabs
-          label="What to show"
-          tabs={[
-            { value: "steps", label: "Steps" },
-            { value: "run", label: !runId || runId === runs[0]?.id ? "Last run" : `Run of ${whenWords(runs.find((one) => one.id === runId)?.startedAt ?? 0)}` },
-          ]}
-          value={view}
-          onChange={setView}
-        />
-      ) : null}
+      {automation && !automation.proposal && runs.length > 0 ? <RunViewTabs runs={runs} runId={runId} view={view} setView={setView} /> : null}
 
       {view === "steps" ? (
         <ChangeFromChat

@@ -57,6 +57,7 @@ function antigravityUse(printed: string, now: number): CliUse | null {
 
 export const antigravity: CliRow = {
   id: "antigravity",
+  mark: "sparkle",
   name: "Antigravity",
   maker: "Google",
   terms: "https://antigravity.google/terms",

@@ -6,7 +6,7 @@
 
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { FolderOpen, MessageSquare, Moon, Palette, SquareArrowOutUpRight, Sun, Target } from "lucide-react";
+import { FolderOpen, History, MessageSquare, Moon, Palette, SquareArrowOutUpRight, Sun, Target } from "lucide-react";
 import { api } from "@/commons/lib/api";
 import type { AgentSummary } from "@nouride/wire";
 import { canWrite, isAdmin, useMe } from "@/commons/lib/session";
@@ -65,6 +65,9 @@ export function AgentActions({ agent, status }: { agent: AgentSummary; status: S
         {/* This agent's newest conversation, as its row in the chat list opens; a new chat with it when it has none. */}
         <Link {...chat} className="btn btn-sm gap-1.5">
           <MessageSquare size={14} aria-hidden="true" /> Open chat
+        </Link>
+        <Link to="/chat" search={{ agent: agent.id, history: true }} className="btn btn-sm gap-1.5">
+          <History size={14} aria-hidden="true" /> History
         </Link>
         <button type="button" className="btn btn-sm gap-1.5" disabled={!editable || act.isPending} onClick={() => act.mutate(asleep ? "wake" : "sleep")}>
           {asleep ? <Sun size={14} aria-hidden="true" /> : <Moon size={14} aria-hidden="true" />} {asleep ? "Wake" : "Sleep"}

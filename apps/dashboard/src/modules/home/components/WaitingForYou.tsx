@@ -53,7 +53,7 @@ export function WaitingForYou({
             <p data-asked className="font-display text-lg leading-snug font-medium text-base-content [overflow-wrap:anywhere]">
               {askedLine(askers, answers, facts)}
             </p>
-            <Mascot pose="pointing" decorative className="-mt-1 w-16 shrink-0 sm:w-20" />
+            <Mascot pose="pointing" variant="marker" decorative className="w-10 sm:w-12" />
           </div>
           <div className="mt-auto flex flex-wrap gap-2">
             {answers > 0 ? (
@@ -76,7 +76,7 @@ export function WaitingForYou({
           ) : null}
         </>
       ) : (
-        <QuietCard title="Nothing is waiting for you" line={resting.line} pose={<Mascot pose={resting.pose} decorative className="w-20 shrink-0 sm:w-24" />} />
+        <QuietCard title="Nothing is waiting for you" line={resting.line} pose={<Mascot pose={resting.pose} variant="marker" decorative className="w-10 sm:w-12" />} />
       )}
     </HomeCard>
   );

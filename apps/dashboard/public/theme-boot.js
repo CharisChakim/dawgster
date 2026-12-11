@@ -31,6 +31,6 @@
   // theme-color metas above this script follow the system by their media. The colours are theme.ts's GROUNDS.
   if (chosen === "light" || chosen === "dark") {
     var metas = document.querySelectorAll('meta[name="theme-color"]');
-    for (var i = 0; i < metas.length; i++) metas[i].setAttribute("content", theme === "light" ? "#f9f7f3" : "#1f1d29");
+    for (var i = 0; i < metas.length; i++) metas[i].setAttribute("content", theme === "light" ? "#fbfaf7" : "#1f1f1d");
   }
 })();

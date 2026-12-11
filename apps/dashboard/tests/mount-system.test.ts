@@ -58,7 +58,7 @@ describe("System", () => {
       expect([way.textContent, way.getAttribute("href")]).toEqual(["0.7.10 is out", "/dashboard/update"]);
     });
     // Downloaded and waiting: the same way, in its own words.
-    answer({ "/update": { status: 200, body: { ...UPDATE, install: { ...UPDATE.install, edition: "pro" }, download: { status: "ready", received: 1, total: 1, tag: "v0.7.10", artifact: "a", error: null } } } });
+    answer({ "/update": { status: 200, body: { ...UPDATE, install: { ...UPDATE.install, edition: "pro" }, download: { status: "ready", received: 1, total: 1, tag: "0.7.10", artifact: "a", error: null } } } });
     await renderPage("/system", async (host) => {
       await drawn(host, "0.8.36 (Pro)");
       expect(version(host).querySelector("a")!.textContent).toBe("Update ready to install");
@@ -539,8 +539,8 @@ describe("a path of the data folder is a link to its file", () => {
       },
     });
     await renderPage("/chat/ses_1", async (host) => {
-      const line = () => host.querySelector<HTMLButtonElement>("button[aria-controls][aria-expanded]");
-      await eventually(() => line() !== null, 3_000, "the step line");
+      const line = () => [...host.querySelectorAll<HTMLButtonElement>("button[aria-controls][aria-expanded]")].find((button) => button.textContent?.includes("render.mjs"));
+      await eventually(() => line() !== undefined, 3_000, "the command's step line");
       line()!.click();
       await eventually(() => hrefs(host).length === 2, 3_000, "the paths as links");
       expect(hrefs(host)).toEqual([

@@ -27,6 +27,7 @@ import {
   join,
   normalize,
   randomBytes,
+  realPathStrict,
   readTextFileSync,
   relative,
   removePath,
@@ -69,6 +70,7 @@ export interface KeyLayout {
   /** The install's folder and its data folder, to tell how far a file is from the data. */
   installDir?: string;
   nourideDir?: string;
+  dataDir?: string;
   /** Env files a command outside the service reads for the key, in order. */
   envFiles?: readonly string[];
   /**
@@ -125,8 +127,10 @@ function inside(dir: string | undefined, path: string): boolean {
 
 /** How far a file is from the data: in the data folder, in the install, or outside both. */
 function levelOf(path: string, layout: KeyLayout): KeyLevel {
-  if (inside(layout.nourideDir, path) || normalize(path) === normalize(layout.keptKey)) return "data";
-  if (inside(layout.installDir, path)) return "install";
+  const target = realPathStrict(path);
+  const under = (dir: string | undefined) => inside(dir, path) || (dir !== undefined && target !== null && inside(realPathStrict(dir) ?? dir, target));
+  if (under(layout.dataDir) || under(layout.nourideDir) || normalize(path) === normalize(layout.keptKey)) return "data";
+  if (under(layout.installDir)) return "install";
   return "outside";
 }
 
@@ -155,7 +159,7 @@ export function findStoreKeys(env: Record<string, string | undefined>, layout: K
     // Where systemd or the shell took it from, as near as can be told: the install's `.env` when it holds this value,
     // root's file when it is there, the environment otherwise.
     if (installLine?.trim() === fromEnv && layout.installEnv) add(storeKeyFrom(fromEnv, layout.installEnv, levelOf(layout.installEnv, layout)));
-    else if (statFile(SYSTEM_KEY_FILE)) add(storeKeyFrom(fromEnv, SYSTEM_KEY_FILE, "outside"));
+    else if (statFile(SYSTEM_KEY_FILE)) add(storeKeyFrom(fromEnv, SYSTEM_KEY_FILE, levelOf(SYSTEM_KEY_FILE, layout)));
     else add(storeKeyFrom(fromEnv, "the environment", "outside"));
   }
   const file = env[KEY_FILE_VARIABLE]?.trim();
@@ -183,7 +187,7 @@ export async function makeStoreKey(layout: KeyLayout): Promise<StoreKey> {
   if (layout.systemKeyFile) {
     ensureDir(dirname(layout.systemKeyFile), 0o755);
     await writeTextFileAtomic(layout.systemKeyFile, `# The secret store's key (Nouride). Keep it: without it, or the backup password, the store cannot be opened.\n${KEY_VARIABLE}=${text}\n`, { mode: 0o600 });
-    return storeKeyFrom(text, layout.systemKeyFile, "outside");
+    return storeKeyFrom(text, layout.systemKeyFile, levelOf(layout.systemKeyFile, layout));
   }
   const env = layout.installEnv;
   if (env && fileExistsSync(env) && canReadWrite(env)) {
@@ -222,6 +226,7 @@ export function installKeyLayout(paths: { dataDir: string; nourideDir: string; i
   return {
     ...(paths.root ? { systemKeyFile: SYSTEM_KEY_FILE } : {}),
     keptKey: join(paths.nourideDir, "encryption.key"),
+    dataDir: paths.dataDir,
     installEnv: join(paths.installDir, ".env"),
     installDir: paths.installDir,
     nourideDir: paths.nourideDir,

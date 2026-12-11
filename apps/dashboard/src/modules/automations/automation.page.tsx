@@ -24,7 +24,7 @@ const SETTLED_MS = 10_000;
 /** Never drawn from: a page that shows an automation has one. */
 const NONE = blankDraft("", "", "UTC");
 
-export default function AutomationPage({ id }: { id: string }) {
+export default function AutomationPage({ id, workflow = false }: { id: string; workflow?: boolean }) {
   const found = useQuery({
     queryKey: ["automations", "detail", id],
     queryFn: () => api.automation(id),
@@ -69,5 +69,5 @@ export default function AutomationPage({ id }: { id: string }) {
     return <ErrorNote error={found.error} />;
   }
   // Keyed by the automation: another one's page starts with nothing of this one's draft.
-  return <AutomationView key={id} detail={found.data} blank={NONE} home={found.data.timezone} />;
+  return <AutomationView key={id} detail={found.data} blank={NONE} home={found.data.timezone} workflow={workflow} />;
 }

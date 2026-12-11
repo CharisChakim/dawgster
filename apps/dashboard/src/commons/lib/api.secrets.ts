@@ -12,11 +12,11 @@
  */
 
 import { control, request } from "./api.client";
-import type { FieldChange, SecretEntry, SecretLock } from "@nouride/wire";
+import type { FieldChange, SecretListing } from "@nouride/wire";
 
 export const secretsApi = {
   /** `sealedInSnapshots`: whether the config snapshots hold the store, sealed to the backup passphrase (0.8.18). */
-  secrets: () => request<{ secrets: SecretEntry[]; sealedInSnapshots?: boolean; lock?: SecretLock }>(`${control}/secrets`),
+  secrets: () => request<SecretListing>(`${control}/secrets`),
 
   /**
    * Add or replace, which are the same call.

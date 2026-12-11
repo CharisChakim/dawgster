@@ -507,7 +507,12 @@ describe("the model and effort its conversation is answered with", () => {
   const PICKER = { ...AT_REST, "/chat/choices": { status: 200, body: CHOICES }, "/chat/models": { status: 200, body: { models: ["gemini-3.8-flash", "claude-sonnet-5-5"] } } };
   const picker = (panel: () => HTMLElement | null = card) => panel()?.querySelector('header button[aria-label^="Model and effort for this conversation"]') as HTMLButtonElement | null;
   const pickerPanel = () => dom.document.querySelector('[role="dialog"][aria-label="Model and effort for this conversation"]') as unknown as HTMLElement | null;
-  const level = (name: string) => [...(pickerPanel()?.querySelectorAll('[role="radio"]') ?? [])].find((one) => one.textContent?.trim() === name) as HTMLButtonElement | undefined;
+  const levels = () => pickerPanel()?.querySelector('select[aria-label="Reasoning effort"]') as HTMLSelectElement | null;
+  const level = (name: string) => [...(levels()?.options ?? [])].find((one) => one.value === name);
+  const changeLevel = (value: string) => {
+    levels()!.value = value;
+    levels()!.dispatchEvent(new (dom as unknown as { Event: typeof Event }).Event("change", { bubbles: true }));
+  };
   const chosen = (posts: { path: string; body: unknown }[]) => posts.filter((post) => post.path === "/chat/choices").map((post) => post.body);
 
   test("its bar has the picker Chats has, as a mark alone, and a pick is kept on the conversation it is on", async () => {
@@ -528,8 +533,8 @@ describe("the model and effort its conversation is answered with", () => {
 
         picker()!.click();
         await eventually(() => level("high") !== undefined, 3_000, "the panel's levels");
-        expect(pickerPanel()!.textContent).toContain("For this conversation only, from your next message.");
-        level("high")!.click();
+        expect(pickerPanel()!.textContent).toContain("Changes apply from the next message in this chat.");
+        changeLevel("high");
         await eventually(() => picker()?.hasAttribute("data-picked") === true, 3_000, "the pick, marked on the button");
         expect(picker()!.getAttribute("aria-label")).toBe("Model and effort for this conversation: gemini-3.8-flash · high");
         // The chat is still open under it.
@@ -552,7 +557,7 @@ describe("the model and effort its conversation is answered with", () => {
         await eventually(() => picker() !== null, 3_000, "the picker in the bar");
         picker()!.click();
         await eventually(() => level("medium") !== undefined, 3_000, "the panel's levels");
-        level("medium")!.click();
+        changeLevel("medium");
         await eventually(() => picker()?.hasAttribute("data-picked") === true, 3_000, "the pick, marked on the button");
         pressKey("Escape");
         await eventually(() => pickerPanel() === null, 3_000, "the picker put away");
@@ -579,7 +584,7 @@ describe("the model and effort its conversation is answered with", () => {
         await eventually(() => picker() !== null, 3_000, "the picker in the bar");
         picker()!.click();
         await eventually(() => level("medium") !== undefined, 3_000, "the panel's levels");
-        level("medium")!.click();
+        changeLevel("medium");
         await eventually(() => picker()?.hasAttribute("data-picked") === true, 3_000, "the pick, marked on the button");
         pressKey("Escape");
         await eventually(() => pickerPanel() === null, 3_000, "the picker put away");
@@ -638,7 +643,7 @@ describe("the model and effort its conversation is answered with", () => {
       picker(sheet)!.click();
       const pickerSheet = () => dom.document.querySelector('[data-sheet][data-open][aria-label="Model and effort for this conversation"]') as unknown as HTMLElement | null;
       await eventually(() => pickerSheet() !== null, 3_000, "the picker's sheet");
-      expect([...pickerSheet()!.querySelectorAll('[role="radio"]')].map((one) => one.textContent?.trim())).toContain("high");
+      expect([...pickerSheet()!.querySelectorAll('select[aria-label="Reasoning effort"] option')].map((one) => one.textContent?.trim())).toContain("high");
       (pickerSheet()!.querySelector('button[aria-label^="Close"]') as HTMLButtonElement).click();
       await eventually(() => pickerSheet() === null, 3_000, "the picker's sheet put away");
       expect(sheet()).not.toBeNull();

@@ -1,5 +1,7 @@
 # Getting started
 
+> This is the upstream Nouride installation guide. For the Dawgster branch, follow [Run from source](./README.md#run-from-source).
+
 Nouride is one binary. It carries its own runtime, so there is nothing to install alongside it: no
 Node, no Bun, no package manager. Pick your machine below, run one command, and finish the setup in
 the browser.

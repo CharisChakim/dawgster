@@ -14,7 +14,7 @@ export function DayCard({ beats, nameOf }: { beats: readonly DayBeat[]; nameOf: 
       {beats.length > 0 ? (
         <DayLine upright beats={beats} nameOf={nameOf} />
       ) : (
-        <QuietCard title="No automation runs today" line="One you schedule shows here, with how it went." pose={<Mascot pose="schedule" decorative className="w-20 shrink-0 sm:w-24" />} />
+        <QuietCard title="No automation runs today" line="One you schedule shows here, with how it went." pose={<Mascot pose="schedule" variant="marker" decorative className="w-10 sm:w-12" />} />
       )}
     </HomeCard>
   );

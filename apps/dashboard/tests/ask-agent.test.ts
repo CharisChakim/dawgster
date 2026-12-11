@@ -25,6 +25,19 @@ const ask = (host: HTMLElement) => [...host.querySelectorAll("button")].find((bu
 const focused = () => dom.document.activeElement as unknown as HTMLElement | null;
 const sent = (posts: { path: string; body: unknown }[]) => posts.filter((post) => post.path === "/chat/send");
 
+async function openOnNixFromSetup(host: HTMLElement): Promise<void> {
+  await eventually(() => ask(host) !== undefined, 3_000, "the setup button");
+  expect(floatButton(host)).toBeNull();
+  ask(host)!.click();
+  const picker = () => card()?.querySelector<HTMLButtonElement>('button[aria-label^="Chatting with Nouva"]');
+  await eventually(() => picker() != null, 2_000, "the agent picker");
+  picker()!.click();
+  const nix = () => [...(card()?.querySelectorAll<HTMLButtonElement>("li button") ?? [])].find((row) => row.textContent?.startsWith("Nix"));
+  await eventually(() => nix() !== undefined, 2_000, "Nix in the picker");
+  nix()!.click();
+  await eventually(() => boxIn(card())?.getAttribute("placeholder") === "Message Nix…", 3_000, "Nix's chat");
+}
+
 describe("Ask Nouva to set it up", () => {
   test("opens the chat over the page with Nouva and the message in the box, the caret in it: not sent, and the page not left", async () => {
     answer({ ...AT_REST, ...CLIS });
@@ -60,14 +73,11 @@ describe("Ask Nouva to set it up", () => {
 
   test("what the box held, an ask from another page, is replaced by the message, whichever agent the chat was on", async () => {
     answer({ ...AT_REST, ...CLIS });
-    dom.localStorage.setItem(LAST_AGENT_KEY, JSON.stringify("nix"));
     const posted = recordPosts();
     try {
       await renderPage("/models?tab=clis", async (host) => {
-        await eventually(() => floatButton(host) !== null && ask(host) !== undefined, 3_000, "the page");
         // The chat is open on Nix, holding the ask another page wrote there and nobody sent.
-        floatButton(host)!.click();
-        await eventually(() => boxIn(card())?.getAttribute("placeholder") === "Message Nix…", 3_000, "Nix's chat");
+        await openOnNixFromSetup(host);
         type(boxIn(card())!, "Update Claude Code on this server: run `nouride cli update claude-code`, and tell me how it went.");
         await eventually(() => sendIn(card())?.disabled === false, 2_000, "typed");
         // Pressed as a browser presses it: the button on the page has the focus, outside the open chat.
@@ -87,13 +97,10 @@ describe("Ask Nouva to set it up", () => {
 
   test("a file attached in the box and not sent goes with what the box held: the message is sent alone", async () => {
     answer({ ...AT_REST, ...CLIS, "/chat/upload": { status: 200, body: { files: [{ path: "/srv/uploads/shot.png", name: "shot.png", mimeType: "image/png", bytes: 4 }] } } });
-    dom.localStorage.setItem(LAST_AGENT_KEY, JSON.stringify("nix"));
     const posted = recordPosts({ "/chat/send": { status: 200, body: { sessionId: "ses_1", chatId: "web-1", messageId: "msg_9", agentId: "nouva" } } });
     try {
       await renderPage("/models?tab=clis", async (host) => {
-        await eventually(() => floatButton(host) !== null && ask(host) !== undefined, 3_000, "the page");
-        floatButton(host)!.click();
-        await eventually(() => boxIn(card())?.getAttribute("placeholder") === "Message Nix…", 3_000, "Nix's chat");
+        await openOnNixFromSetup(host);
         // A screenshot pasted into Nix's box, and not sent.
         const paste = new (dom as unknown as typeof globalThis).Event("paste", { bubbles: true, cancelable: true });
         Object.defineProperty(paste, "clipboardData", { value: { files: [new File([new Uint8Array(4)], "shot.png", { type: "image/png" })] } });

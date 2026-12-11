@@ -313,7 +313,7 @@ describe("the head of the page", () => {
       await eventually(() => host.textContent?.includes("No such automation") === true, 3_000, "not found");
     });
     expect(gone).toContain('href="/dashboard/automations"');
-    expect(gone).toContain("13-lost");
+    expect(gone).toContain('data-mascot-pose="lost"');
     answer({ [PAGE]: { status: 501, body: { error: "the scheduler is not enabled" } } });
     const off = await renderPage(PAGE, async (host) => {
       await eventually(() => host.textContent?.includes("not turned on") === true, 3_000, "not turned on");

@@ -48,4 +48,5 @@ export type * from "./tiers.ts";
 export type * from "./tool-budget.ts";
 export type * from "./turns.ts";
 export type * from "./update.ts";
+export type * from "./usage.ts";
 export type * from "./web-search.ts";

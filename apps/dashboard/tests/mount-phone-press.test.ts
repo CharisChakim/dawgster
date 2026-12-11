@@ -10,7 +10,7 @@
  */
 
 import { describe, expect, test } from "bun:test";
-import { answer, recordPosts, renderPage, RESPONSES, type, useMountHarness } from "./mount-harness.ts";
+import { answer, dom, recordPosts, renderPage, RESPONSES, type, useMountHarness } from "./mount-harness.ts";
 import { eventually } from "./wait.ts";
 
 useMountHarness();
@@ -25,10 +25,15 @@ const refused = { status: 500, body: { plain: "It could not be saved.", error: "
 describe("on every page", () => {
   test("the phone header's name is as tall as the button beside it", async () => {
     let brand: string[] = [];
-    await renderPage("/", async (host) => {
-      await eventually(() => saying(host, "header a", "Nouride") !== undefined, 3_000, "the header");
-      brand = classes(saying(host, "header a", "Nouride"));
-    });
+    dom.happyDOM.setViewport({ width: 390, height: 844 });
+    try {
+      await renderPage("/", async (host) => {
+        await eventually(() => saying(host, "header a", "Dawgster") !== undefined, 3_000, "the header");
+        brand = classes(saying(host, "header a", "Dawgster"));
+      });
+    } finally {
+      dom.happyDOM.setViewport({ width: 1024, height: 768 });
+    }
     expect(brand).toContain("min-h-11");
   });
 });
@@ -97,8 +102,8 @@ describe("a pill", () => {
     let badge: string[] = [];
     let steps: string[] = [];
     await renderPage("/", async (host) => {
-      await eventually(() => saying(host, "a", /available$/) !== undefined, 3_000, "the update badge");
-      badge = classes(saying(host, "a", /available$/));
+      await eventually(() => saying(host, "main a", /available$/) !== undefined, 3_000, "the update badge");
+      badge = classes(saying(host, "main a", /available$/));
     });
     await renderPage("/chat/ses_1", async (host) => {
       await eventually(() => host.querySelector("button.rounded-full.font-mono") !== null, 3_000, "the turn's steps");

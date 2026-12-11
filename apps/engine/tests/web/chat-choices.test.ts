@@ -88,7 +88,7 @@ async function daemon(options: Options = {}) {
     ...(options.cli
       ? {
           externalAgents: {
-            row: (id: string) => (id === "claude" ? { id, name: "Claude Code" } : undefined),
+            row: (id: string) => (id === "claude" ? { id, name: "Claude Code", mark: "asterisk" } : undefined),
             models: { of: () => options.cli!.models, runsOn: () => options.cli!.runsOn ?? null },
             efforts: { of: () => options.cli!.efforts.map((value) => ({ value })) },
           },
@@ -355,7 +355,7 @@ describe("an agent a coding CLI answers", () => {
       model: { own: "Opus 5.5" },
       effort: { own: "low" },
       efforts: ["low", "high"],
-      cli: { id: "claude", name: "Claude Code", models: [{ value: "default", name: "Opus 5.5" }, { value: "sonnet" }] },
+      cli: { id: "claude", name: "Claude Code", mark: "asterisk", models: [{ value: "default", name: "Opus 5.5" }, { value: "sonnet" }] },
     });
     // The model its pack names for the CLI, where it names one.
     expect((await (await daemon({ cli: { ...CLI, packModel: "sonnet" } })).choices("rina", "agent=nouva")).body.model).toEqual({ own: "sonnet" });
@@ -366,7 +366,7 @@ describe("an agent a coding CLI answers", () => {
     const { body } = await h.choices("rina", "agent=nouva");
     expect(body.model).toEqual({ own: "" });
     expect(body.efforts).toEqual(["low", "medium", "high", "xhigh", "max"]);
-    expect(body.cli).toEqual({ id: "claude", name: "Claude Code", models: [] });
+    expect(body.cli).toEqual({ id: "claude", name: "Claude Code", mark: "asterisk", models: [] });
   });
 
   test("a level its CLI does not offer for the model it is on is refused in the page's words, and one it offers is kept", async () => {

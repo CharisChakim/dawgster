@@ -42,7 +42,7 @@ const BUTTON_PLACE = "right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] 
 const CARD_PLACE =
   "right-4 bottom-[calc(9.5rem+env(safe-area-inset-bottom))] h-[38.75rem] max-h-[calc(100dvh-10.5rem-env(safe-area-inset-bottom))] w-[25rem] max-w-[calc(100vw-2rem)] lg:bottom-20 lg:max-h-[calc(100dvh-6rem)]";
 
-export function FloatingChat({ pathname }: { pathname: string }) {
+export function FloatingChat({ pathname, hideLauncher = false }: { pathname: string; hideLauncher?: boolean }) {
   const me = useMe();
   const chat = useChatAgents();
   const state = useFloatingChat();
@@ -58,9 +58,9 @@ export function FloatingChat({ pathname }: { pathname: string }) {
   useEffect(() => closeFloatingChat, []);
   // On a phone it is a sheet over the page: a page opened from inside it is then seen, not left under it.
   useEffect(() => {
-    if (!wide) closeFloatingChat();
+    if (!wide || hideLauncher) closeFloatingChat();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- on a navigation, not on a window turned or resized
-  }, [pathname]);
+  }, [pathname, hideLauncher]);
   // The agent it is on is the one it opens on next time, in this browser.
   useEffect(() => {
     if (state.open && state.agent) setLast(state.agent);
@@ -77,7 +77,7 @@ export function FloatingChat({ pathname }: { pathname: string }) {
 
   return (
     <>
-      <button
+      {(!hideLauncher || state.open) && <button
         ref={button}
         type="button"
         aria-expanded={state.open}
@@ -102,7 +102,7 @@ export function FloatingChat({ pathname }: { pathname: string }) {
         ) : (
           <MessageCircle size={24} aria-hidden="true" />
         )}
-      </button>
+      </button>}
 
       {wide ? (
         <Leaving value={state.open}>
