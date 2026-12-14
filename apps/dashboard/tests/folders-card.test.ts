@@ -101,7 +101,12 @@ async function mount(): Promise<HTMLElement> {
   dom.document.body.appendChild(host as never);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   mountRoot(createRoot(host)).render(React.createElement(QueryClientProvider, { client }, React.createElement(ToastProvider, null, React.createElement(FoldersCard, { agentId: "nova", name: "Nova" }))));
-  await eventually(() => (host.textContent ?? "").includes("Folders Nova works in, beside its own.") && !host.querySelector(".skeleton"), 2_000, "the card");
+  await eventually(
+    () => rows(host).length > 0 || text(host).includes("Nova works in its own folder alone."),
+    2_000,
+    "the folder list or its empty state",
+  );
+  expect(text(host)).toContain("Folders Nova works in, beside its own.");
   return host;
 }
 
