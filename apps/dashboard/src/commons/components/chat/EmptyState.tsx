@@ -8,7 +8,7 @@
 
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Sparkles } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import type { Room } from "@nouride/wire";
 import { Mascot } from "@/commons/components/brand/Mascot";
 import { DogPortrait } from "@/commons/cat/DogPortrait";
@@ -49,10 +49,10 @@ export function EmptyState({ agent, look, room, senderName, narrow = false, skil
   return (
       // The air around it, measured in a browser with four openers: at the spacing three had, the floating panel's
       // 443 px held 452, and a phone 640 px tall scrolled 63 px on the Chats page. A wide page keeps its own.
-      <div className={`flex-1 flex flex-col justify-center items-center max-w-2xl mx-auto w-full text-center my-auto ${narrow ? "space-y-3 py-3" : "space-y-3.5 py-4 sm:space-y-5 sm:py-8"}`}>
-        <div className="p-3.5 rounded-2xl bg-base-100 border border-base-content/[0.08] shadow-lg shadow-primary/5">
+      <div className={`flex-1 flex flex-col justify-center items-center max-w-xl mx-auto w-full text-center my-auto ${narrow ? "space-y-3 py-3" : "space-y-3.5 py-4 sm:space-y-5 sm:py-8"}`}>
+        <div className="rounded-full bg-radial from-primary/30 via-primary/10 to-transparent">
           {look && !room ? (
-            <DogPortrait look={look} view="face" size={narrow ? 48 : 64} label={`${agentName ?? "Agent"} avatar`} animate />
+            <DogPortrait look={look} view="body" size={narrow ? 68 : 100} label={`${agentName ?? "Agent"} avatar`} animate />
           ) : (
             <Mascot pose="head" decorative className="size-12" />
           )}
@@ -65,7 +65,7 @@ export function EmptyState({ agent, look, room, senderName, narrow = false, skil
         */}
         {room ? (
           <div className="space-y-1">
-            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-base-content">
+            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-base-content [overflow-wrap:anywhere]">
               {room.title ?? room.members.map((member) => member.agentId).join(", ")}
             </h2>
             <p className="text-sm text-base-content/65 max-w-md mx-auto leading-relaxed">
@@ -79,7 +79,7 @@ export function EmptyState({ agent, look, room, senderName, narrow = false, skil
           </div>
         ) : (
           <div className="space-y-1">
-            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-base-content">
+            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-base-content [overflow-wrap:anywhere]">
               {agentName || "Dawgster"}
             </h2>
             <p className="text-sm text-base-content/65 max-w-md mx-auto leading-relaxed">
@@ -88,23 +88,23 @@ export function EmptyState({ agent, look, room, senderName, narrow = false, skil
                   Hello <b>{senderName}</b>!{" "}
                 </>
               ) : null}
-              Ask a question, and it can use tools and do work on this server.
+              Write a message or pick a suggestion to edit.
             </p>
           </div>
         )}
 
         {/* One column on a phone, each opener whole: in a grid track sized by its content, a cut-off line held the track
             at its full width, past the screen's edge (0.8.12). */}
-        <div className={`grid grid-cols-1 w-full text-left pt-1 ${narrow ? "gap-1.5" : "gap-2 sm:grid-cols-2"} ${room ? "hidden" : ""}`}>
+        <div className={`grid grid-cols-1 w-full text-left divide-y divide-base-content/10 ${room ? "hidden" : ""}`}>
           {prompts.map((prompt) => (
             <button
               key={prompt}
               type="button"
               onClick={() => onPick(prompt)}
-              className={`p-3 rounded-xl bg-base-100/80 hover:bg-base-100 hover:border-primary/40 border border-base-content/[0.08] text-sm text-base-content/85 font-medium transition-all active:scale-[0.98] shadow-xs flex min-w-0 items-center justify-between text-left group gap-2 ${narrow ? "" : "sm:text-xs"}`}
+              className="workspace-control group flex min-h-11 min-w-0 items-center justify-between gap-3 px-2 py-2 text-left text-sm font-medium text-base-content/85 hover:text-secondary"
             >
-              <span className={`min-w-0 ${narrow ? "" : "sm:truncate"}`}>{shown(prompt)}</span>
-              <Sparkles size={13} className="text-primary/40 group-hover:text-primary transition-colors shrink-0" />
+              <span className="min-w-0 [overflow-wrap:anywhere]">{shown(prompt)}</span>
+              <ArrowUpRight size={16} aria-hidden="true" className="text-secondary group-hover:text-primary transition-colors shrink-0" />
             </button>
           ))}
         </div>

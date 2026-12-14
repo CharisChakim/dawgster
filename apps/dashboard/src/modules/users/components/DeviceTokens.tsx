@@ -23,11 +23,11 @@ export function DeviceTokens() {
   const list = devices.data?.devices ?? [];
 
   return (
-    <Card title="Devices that stay signed in" description="Nouride Home on the machine Nouride runs on stays signed in without a password, until it is taken off here. Taken off, that app asks for a password again.">
+    <Card title="Devices that stay signed in" description="Nouride Home on the machine Dawgster runs on stays signed in without a password, until it is taken off here. Taken off, that app asks for a password again.">
       {dialog}
       {list.length === 0 ? (
         <p className="text-sm text-base-content/65" data-devices="none">
-          None yet. A device is added from the machine Nouride runs on, never from here.
+          None yet. A device is added from the machine Dawgster runs on, never from here.
         </p>
       ) : (
         <ul className="divide-y divide-base-content/[0.06]">

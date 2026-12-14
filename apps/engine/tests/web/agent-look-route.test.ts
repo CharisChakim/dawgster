@@ -23,8 +23,8 @@ describe("an agent's look, from the dashboard", () => {
       setup: { setLook: async (input: unknown) => (seen.push(input), { ok: true as const }) },
     } as unknown as ControlDeps);
     const post = (body: unknown) => app.request("/api/control/agents/nouva/look", { method: "POST", headers: { "x-nouride-token": TOKEN, "content-type": "application/json" }, body: JSON.stringify(body) }, { clientAddress: "203.0.113.10" });
-    expect((await post({ fur: "ginger", hat: "", unknown: "x" })).status).toBe(200);
+    expect((await post({ fur: "ginger", ears: "floppy", hat: "", unknown: "x" })).status).toBe(200);
     expect((await post({ eyes: 2 })).status).toBe(400);
-    expect(seen).toEqual([{ agentId: "nouva", look: { fur: "ginger", hat: "" }, actor: "cli" }]);
+    expect(seen).toEqual([{ agentId: "nouva", look: { fur: "ginger", ears: "floppy", hat: "" }, actor: "cli" }]);
   });
 });

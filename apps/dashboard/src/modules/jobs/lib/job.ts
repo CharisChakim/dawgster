@@ -43,7 +43,7 @@ function firstLine(text: string): string {
 /** The row's one line: what it is doing while it runs, how it ended once it has. Null when there is nothing to add. */
 export function rowLine(job: BackgroundJob, now = Date.now()): { label: string; text: string } | null {
   if (job.status === "running") {
-    if (job.processAlive === false) return { label: "Not running", text: "it says running, but nothing is running it: Nouride stopped while it worked" };
+    if (job.processAlive === false) return { label: "Not running", text: "it says running, but nothing is running it: Dawgster stopped while it worked" };
     return job.logUpdatedAt ? { label: "Now", text: `last wrote ${Math.max(0, Math.round((now - job.logUpdatedAt) / 1000))}s ago` } : null;
   }
   if (job.report) {

@@ -16,7 +16,7 @@ useMountHarness();
 
 afterEach(() => dom.localStorage.removeItem(LAST_AGENT_KEY));
 
-const MESSAGE = "Please install Claude Code on this server, with what Nouride needs to use it as an agent (its ACP adapter), and tell me when it is ready to sign in.";
+const MESSAGE = "Please install Claude Code on this server, with what Dawgster needs to use it as an agent (its ACP adapter), and tell me when it is ready to sign in.";
 const MISSING = { id: "claude-code", name: "Claude Code", maker: "Anthropic", installed: false, install: "npm i -g @agentclientprotocol/claude-agent-acp", shared: true, canLogin: true, accounts: [] };
 const STATUS = { ...(WIRE["/status"] as Record<string, unknown>), orchestrator: "nouva" };
 const CLIS = { "/cli-accounts": { status: 200, body: { clis: [MISSING] } } };

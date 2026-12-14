@@ -1,6 +1,7 @@
+import { drawEars } from "./dog-ears";
 import type { Look } from "./look";
 import { drawEyewear, drawHat, drawOutfit, drawScarf } from "./dog-clothes";
-import { COATS, FABRICS, line, oval, rounded, shape, type Coat, type Fabric } from "./dog-paint";
+import { COATS, FABRICS, line, oval, paw, rounded, shape, type Coat, type Fabric } from "./dog-paint";
 
 type DogPose = "stand" | "step" | "sit" | "wave" | "sleep";
 type Gaze = "center" | "left" | "right" | "closed";
@@ -60,9 +61,7 @@ function drawArms(ctx: CanvasRenderingContext2D, look: Look, pose: DogPose, coat
   const sleeve = look.outfit === "none" ? coat.base : fabric.base;
   const seam = look.outfit === "none" ? coat.ink : fabric.shade;
   const paw = look.pattern === "tuxedo" ? "#fff5e4" : coat.light;
-  if (pose === "wave") {
-    drawWave(ctx, sleeve, seam, paw);
-  } else {
+  if (pose !== "wave") {
     shape(ctx, sleeve, () => {
       ctx.moveTo(35, 58);
       ctx.bezierCurveTo(25, 59, 20, 69, 22, 78);
@@ -102,31 +101,10 @@ function drawBody(ctx: CanvasRenderingContext2D, look: Look, pose: DogPose, coat
   });
   drawOutfit(ctx, look, coat, fabric);
   if (look.accessory === "scarf") drawScarf(ctx, fabric);
-}
-
-function drawEars(ctx: CanvasRenderingContext2D, coat: Coat): void {
-  for (const side of [1, -1]) {
-    ctx.save();
-    ctx.translate(48, 0);
-    ctx.scale(side, 1);
-    shape(ctx, coat.shade, () => {
-      ctx.moveTo(-20, 23);
-      ctx.bezierCurveTo(-24, 15, -38, 17, -39, 29);
-      ctx.bezierCurveTo(-40, 42, -36, 57, -29, 59);
-      ctx.bezierCurveTo(-22, 59, -18, 47, -17, 40);
-      ctx.quadraticCurveTo(-15, 29, -20, 23);
-    }, coat.ink);
-    shape(ctx, "#d296867d", () => {
-      ctx.moveTo(-32, 27);
-      ctx.bezierCurveTo(-37, 24, -37, 36, -33, 46);
-      ctx.quadraticCurveTo(-31, 52, -29, 50);
-      ctx.quadraticCurveTo(-26, 43, -29, 34);
-    });
-    line(ctx, "#ffe1bd38", 1.45, () => {
-      ctx.moveTo(-36, 28);
-      ctx.quadraticCurveTo(-35, 38, -31, 45);
-    });
-    ctx.restore();
+  if (look.outfit !== "none" || look.accessory === "scarf") {
+    oval(ctx, 48, 67.5, 4.6, 4.6, "#8a4d1e");
+    oval(ctx, 48, 67.1, 4.1, 4.1, "#ffd76d");
+    paw(ctx, 48, 67.4, 5.4, "#80421d");
   }
 }
 
@@ -160,7 +138,7 @@ function drawCoatPattern(ctx: CanvasRenderingContext2D, pattern: Look["pattern"]
   }
 }
 
-function drawFace(ctx: CanvasRenderingContext2D, look: Look, coat: Coat): void {
+function drawFace(ctx: CanvasRenderingContext2D, look: Look, coat: Coat, pose: DogPose): void {
   shape(ctx, coat.base, () => {
     ctx.moveTo(48, 15.5);
     ctx.bezierCurveTo(66, 14.8, 75, 25, 76, 39);
@@ -174,6 +152,22 @@ function drawFace(ctx: CanvasRenderingContext2D, look: Look, coat: Coat): void {
     ctx.quadraticCurveTo(65, 18, 70, 29);
     ctx.bezierCurveTo(55, 25, 36, 26, 24, 37);
   });
+  if (look.hat === "none" && look.pattern !== "tuxedo") {
+    shape(ctx, coat.light, () => {
+      ctx.moveTo(35, 19);
+      ctx.quadraticCurveTo(41, 14, 40, 10);
+      ctx.quadraticCurveTo(46, 11, 47, 15);
+      ctx.quadraticCurveTo(54, 9, 59, 11);
+      ctx.quadraticCurveTo(55, 15, 56, 19);
+    });
+    line(ctx, coat.ink, 1.4, () => {
+      ctx.moveTo(35, 18);
+      ctx.quadraticCurveTo(41, 14, 40, 10);
+      ctx.quadraticCurveTo(46, 11, 47, 15);
+      ctx.quadraticCurveTo(54, 9, 59, 11);
+      ctx.quadraticCurveTo(55, 15, 56, 16);
+    });
+  }
   drawCoatPattern(ctx, look.pattern, coat);
 
   shape(ctx, look.pattern === "tuxedo" ? "#fff5e4" : coat.muzzle, () => {
@@ -191,6 +185,19 @@ function drawFace(ctx: CanvasRenderingContext2D, look: Look, coat: Coat): void {
     ctx.moveTo(58, 32);
     ctx.quadraticCurveTo(62, 30, 66, 33);
   });
+  for (const x of [38, 58]) {
+    oval(ctx, x, 50, 0.7, 0.7, "#995a477a");
+    oval(ctx, x + 1.6, 51.7, 0.6, 0.6, "#995a477a");
+  }
+  if (pose === "wave" || pose === "stand" || pose === "step") {
+    shape(ctx, "#593137", () => {
+      ctx.moveTo(41, 54);
+      ctx.quadraticCurveTo(48, 67, 55, 54);
+      ctx.quadraticCurveTo(48, 55, 41, 54);
+    });
+    oval(ctx, 48, 58.2, 3.4, 2.85, "#ec827a");
+    oval(ctx, 48, 57.5, 0.45, 1.2, "#bf5460");
+  }
   line(ctx, "#81584d", 1.25, () => {
     ctx.moveTo(48, 51);
     ctx.lineTo(48, 54);
@@ -215,8 +222,13 @@ export function paintDog(ctx: CanvasRenderingContext2D, look: Look, pose: DogPos
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   if (pose !== "sleep") drawBody(ctx, look, pose, coat, fabric);
-  drawEars(ctx, coat);
-  drawFace(ctx, look, coat);
+  drawEars(ctx, look, coat);
+  drawFace(ctx, look, coat, pose);
+  if (pose === "wave") {
+    const bare = look.outfit === "none";
+    drawWave(ctx, bare ? coat.base : fabric.base, bare ? coat.ink : fabric.shade, look.pattern === "tuxedo" ? "#fff5e4" : coat.light);
+    paw(ctx, 11.5, 53.1, 7.5, "#ae6250");
+  }
   drawHat(ctx, look.hat, fabric);
   drawEyewear(ctx, look.accessory);
   ctx.restore();
@@ -240,9 +252,9 @@ export function paintEyes(ctx: CanvasRenderingContext2D, look: Look, gaze: Gaze)
     const cx = x + offset;
     const sleepy = look.eyes === "sleepy";
     const sparkly = look.eyes === "sparkly";
-    const ry = sleepy ? 2.5 : sparkly ? 5.3 : 4.5;
+    const ry = sleepy ? 2.65 : sparkly ? 5.6 : 4.8;
     if (look.fur === "black") oval(ctx, cx, 40, 4.8, ry + 0.7, "#e8ba7b");
-    oval(ctx, cx, 40, sleepy ? 4.1 : 3.8, ry, iris);
+    oval(ctx, cx, 40, sleepy ? 4.1 : 4.35, ry, iris);
     oval(ctx, cx - 1.15, sleepy ? 39.35 : 38.65, sparkly ? 1.55 : 1.15, 1.15, "#fff6e6", -0.35);
     if (sparkly) oval(ctx, cx + 1.35, 42, 0.7, 0.85, "#ffddbd");
   }

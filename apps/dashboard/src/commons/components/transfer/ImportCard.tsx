@@ -42,7 +42,7 @@ function CheckedFile({ checked, busy, error, onReplace }: { checked: ImportCheck
   return (
     <div className="space-y-3 rounded-2xl border border-base-content/[0.08] bg-base-100 p-4 text-sm" data-import-checked>
       <p className="font-semibold text-base-content">
-        This file was made by Nouride {checked.version} on {new Date(checked.madeAt).toLocaleDateString()}. It holds
+        Backup from version {checked.version}, created on {new Date(checked.madeAt).toLocaleDateString()}. It holds
       </p>
       <ul className="list-disc space-y-1 pl-5 text-base-content/80" data-import-holds>
         <li>{checked.agents.length > 0 ? `${count(checked.agents.length, "agent")}: ${checked.agents.join(", ")}` : "No agents"}</li>
@@ -53,7 +53,7 @@ function CheckedFile({ checked, busy, error, onReplace }: { checked: ImportCheck
       </ul>
       <p className="text-xs text-base-content/65">{NEVER_IN_IT} The coding CLIs are signed in again after.</p>
       <p className="text-base-content/80">
-        It replaces everything this Nouride holds{checked.here.agents.length > 0 ? ` (${count(checked.here.agents.length, "agent")}: ${checked.here.agents.join(", ")})` : ""}. Afterwards its connections and automations wait until you press Go live.
+        It replaces everything this installation holds{checked.here.agents.length > 0 ? ` (${count(checked.here.agents.length, "agent")}: ${checked.here.agents.join(", ")})` : ""}. Afterwards its connections and automations wait until you press Go live.
       </p>
       <button type="button" className="btn btn-error btn-sm rounded-xl" disabled={busy} onClick={onReplace}>
         Replace everything here
@@ -63,7 +63,7 @@ function CheckedFile({ checked, busy, error, onReplace }: { checked: ImportCheck
   );
 }
 
-export function ImportCard({ state, title = "Bring a Nouride in from another machine" }: { state: TransferState | undefined; title?: string }) {
+export function ImportCard({ state, title = "Import workspace" }: { state: TransferState | undefined; title?: string }) {
   const queryClient = useQueryClient();
   const { ask, dialog } = useConfirm();
   const picker = useRef<HTMLInputElement>(null);
@@ -146,9 +146,9 @@ export function ImportCard({ state, title = "Bring a Nouride in from another mac
       <div className="space-y-4" data-import>
         {staged ? (
           <div className="space-y-3 rounded-2xl bg-warning/10 p-4 text-sm" data-import-staged>
-            <p className="font-semibold text-base-content">The file is ready, and goes in when Nouride restarts.</p>
+            <p className="font-semibold text-base-content">The file is ready, and goes in when Dawgster restarts.</p>
             <p className="text-base-content/80">
-              {state?.restarts ? "Nouride is restarting now. This page comes back by itself, and asks you to sign in with the other machine's accounts." : "Nothing on this server starts Nouride again by itself. Whoever runs the server restarts it, and the file goes in then."}
+              {state?.restarts ? "Dawgster is restarting now. This page comes back by itself, and asks you to sign in with the other machine's accounts." : "Nothing on this server starts Dawgster again by itself. Whoever runs the server restarts it, and the file goes in then."}
             </p>
             <button type="button" className="btn btn-ghost btn-sm rounded-xl" disabled={cancel.isPending} onClick={() => cancel.mutate()}>
               Take it back

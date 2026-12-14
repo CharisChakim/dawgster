@@ -38,7 +38,7 @@ describe("the Delete card on an agent's Settings page", () => {
       said = host.querySelector("[data-delete-refused]")?.textContent?.trim() ?? "";
       button = deleteButton(host) !== undefined;
     });
-    expect(said).toBe("You need at least an orchestrator. Make another agent the orchestrator first.");
+    expect(said).toBe("Choose another team lead before deleting this agent.");
     expect(button).toBe(false);
   });
 

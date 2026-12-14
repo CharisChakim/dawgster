@@ -32,7 +32,7 @@ import { CardLoading } from "@/commons/components/ui/Skeleton";
 import { useWide } from "@/commons/hooks/use-wide";
 
 /** Free in its folder on a server where nothing holds an agent to its folder: said as what it is there. */
-const FREE_WITH_NO_WALL = "Works without asking. On this server it is not held to its folder: it can do anything Nouride can.";
+const FREE_WITH_NO_WALL = "Works without asking. On this server it is not held to its folder: it can do anything Dawgster can.";
 
 const PRESETS: { id: CliPreset; label: string; summary: string }[] = [
   { id: "folder", label: "Free in its folder", summary: "Works without asking inside its own folder." },
@@ -96,7 +96,7 @@ export default function AgentCliPage({ agentId }: { agentId: string }) {
     <div className="space-y-6">
       <p className="text-base-content/65 max-w-2xl text-sm leading-relaxed">
         {cliName} answers {agentName}, running on this server as {agentName}. It reads {agentName}'s files from the
-        Files tab and uses Nouride's tools (chat, memory, missions). To get it working, sign in its account below; then
+        Files tab and uses Dawgster's tools (chat, memory, missions). To get it working, sign in its account below; then
         talk to {agentName} like any agent.
       </p>
 
@@ -181,7 +181,7 @@ export default function AgentCliPage({ agentId }: { agentId: string }) {
         </Card>
       ) : (
         <details className="rounded-2xl border border-base-content/10 p-4">
-          <summary className="cursor-pointer text-sm font-semibold">Nouride's own model for {agentName}</summary>
+          <summary className="cursor-pointer text-sm font-semibold">Default model for {agentName}</summary>
           <div className="mt-4">
             <AgentModelPage agentId={agentId} />
           </div>
@@ -253,7 +253,7 @@ function Settings({ agentId, data, cliName, models, asking, admin, onSaved }: { 
   const same = model.trim() ? "the model above" : `${cliName}'s default`;
   // What the two are for depends on where this agent's helpers run: through its coding app where that is its only
   // model, on Nouride's own model for it where it has one. What another agent asks of it reaches the coding app either way.
-  const usedFor = (work: string) => (data.noModel ? `Used when it hands ${work} to a helper, or another agent asks it for some.` : `Used when another agent asks it for ${work}. Its own helpers run on Nouride's own model for it, below.`);
+  const usedFor = (work: string) => (data.noModel ? `Used when it hands ${work} to a helper, or another agent asks it for some.` : `Used when another agent asks it for ${work}. Its helpers use the default model below.`);
 
   return (
     <Card title="How it runs">
@@ -293,7 +293,7 @@ function Settings({ agentId, data, cliName, models, asking, admin, onSaved }: { 
           </div>
           {data.asksAdmin ? (
             <p className="text-base-content/75 mt-2 text-xs" data-asks-admin>
-              This agent is the orchestrator, the one anyone in a room reaches. What it asks, only an admin can answer.
+              Anyone in a room can reach the team lead. Only an admin can answer its requests.
             </p>
           ) : null}
         </Field>

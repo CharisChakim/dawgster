@@ -60,9 +60,9 @@ import {
   createMemoryReadTool,
   createMemoryWriteTool,
   speakerOf,
-  type EarlierTurns,
   type MemoryToolsDeps,
 } from "@/modules/tools/builtins/memory.ts";
+import type { EarlierTurns } from "@/modules/tools/builtins/memory-earlier.ts";
 import { createMemorySearchTool } from "@/modules/tools/builtins/memory-search.ts";
 import { createMemoryAnalyzeTool } from "@/modules/tools/builtins/memory-analyze.ts";
 import { createSkillCreateTool, createSkillToggleTool, type SkillToolOptions } from "@/modules/tools/builtins/skills.ts";
@@ -77,6 +77,7 @@ import { createSendMessageTool, type SendMessageOptions } from "@/modules/tools/
 import { withSecretMask } from "@/modules/tools/secret-mask.ts";
 import { audited } from "@/modules/tools/audited.ts";
 import { openToolset } from "@/modules/tools/open-agent.ts";
+import { ASKING_TOOLS, withFolderAsk, type FolderAsks } from "@/modules/tools/folder-ask.ts";
 import type { ChildEnv } from "@/modules/tools/exec-secrets.ts";
 import type { MachineFacts } from "@/commons/machine.ts";
 import {
@@ -378,6 +379,8 @@ export interface AgentToolset {
    * that would have been refused whatever they answered.
    */
   gate(name: string, args: Record<string, unknown>, ctx: ToolContext): GateDecision;
+  /** What the tool's gate needs found out first, awaited right before `gate` (`Tool.beforeGate`). */
+  beforeGate?(name: string, args: Record<string, unknown>, ctx: ToolContext): Promise<void>;
   /** Per-agent blocked command patterns, applied by `exec`. */
   blockedPatterns: string[];
   /** Command credentials this turn may use, as names and bindings only. */
@@ -469,6 +472,10 @@ export interface ToolsetDeps {
   personaTool?: Tool;
   /** `skill_root` (0.8.24): the same way — it only asks for a folder's skills, and an admin decides. */
   skillRootTool?: Tool;
+  /** `folder`: an agent's ask for a folder outside its own, which an admin answers (`tools/folder-ask.ts`). */
+  folderTool?: Tool;
+  /** And the same ask raised by its file tools themselves, where one is refused at a folder outside its own. */
+  folderAsks?: FolderAsks;
   /** A mission's turn in a worktree of its own (0.8.1): `delegate` offers `isolated`. Absent: its schema has none. */
   helperWorktrees?: boolean;
 }
@@ -557,7 +564,7 @@ function withImplied(enabled: readonly string[], registry: ReadonlyMap<string, T
  */
 export const TURN_GIVEN_TOOLS: readonly string[] = ["mission", "work", "schedule", "persona", "skill_root"];
 /** With the three the registry builds only where the daemon has their parts: on every list brought forward, so never a mistake. */
-const NEVER_UNKNOWN: ReadonlySet<string> = new Set([...TURN_GIVEN_TOOLS, "ask_agent", "attachment_read", "notes"]);
+const NEVER_UNKNOWN: ReadonlySet<string> = new Set([...TURN_GIVEN_TOOLS, "ask_agent", "attachment_read", "notes", "folder"]);
 
 export function resolveToolset(
   agent: LoadedAgent,
@@ -656,6 +663,16 @@ export function resolveToolset(
     else resolved.delete(name);
   }
 
+  // `folder` follows the daemon, to every agent that holds a file tool or `exec`, or is answered by a coding CLI: it only
+  // asks, and an admin decides. A list that had to name it would leave the agent asked for a folder writing instructions.
+  const reaches = ASKING_TOOLS.some((name) => resolved.has(name)) || resolved.has("exec") || agent.config.external !== undefined;
+  if (deps?.folderTool && reaches) resolved.set("folder", deps.folderTool);
+  // And a file tool refused at a folder outside the agent's own asks for it itself.
+  for (const name of deps?.folderAsks ? ASKING_TOOLS : []) {
+    const tool = resolved.get(name);
+    if (tool) resolved.set(name, withFolderAsk(name, tool, deps!.folderAsks!));
+  }
+
   if (unknown.length > 0) {
     // None of `NEVER_UNKNOWN` is in this list: reporting one a pack names as a mistake in its config would send the
     // operator looking for a typo that is not there.
@@ -713,6 +730,7 @@ export function resolveToolset(
     get: (name) => resolved.get(name),
     requiresApproval: (name) => approvalRequired.includes(name),
     parallelSafe: (name) => resolved.get(name)?.parallelSafe === true,
+    beforeGate: async (name, args, ctx) => void (await resolved.get(name)?.beforeGate?.(args, ctx)),
     gate: (name, args, ctx) => {
       const tool = resolved.get(name);
       if (!tool) return { action: "refuse", reason: `unknown tool "${name}"` };

@@ -40,14 +40,14 @@ const OPTIONS: {
     value: "careful",
     label: "Careful: ask before anything new",
     detail:
-      "A new command or change asks once, and “always” remembers it. Deleting outside the workspace, tearing infrastructure down, force-pushing, stopping or replacing Nouride and the rest of the fixed list ask every time.",
+      "A new command or change asks once, and “always” remembers it. Deleting outside the workspace, tearing infrastructure down, force-pushing, stopping or replacing Dawgster and the rest of the fixed list ask every time.",
     icon: ShieldCheck,
   },
   {
     value: "balanced",
     label: "Balanced: only ask about the few that matter",
     detail:
-      "Everything else runs unprompted. Changing Nouride's settings, giving someone access, stopping Nouride, replacing or deleting a stored secret, a credential leaving this machine, and changing its system packages still ask, as does everything Trusted still asks. Where the agents share one user on this machine (Docker, macOS, no helper), so does a recursive delete outside the workspace.",
+      "Everything else runs unprompted. Changing Dawgster's settings, giving someone access, stopping Dawgster, replacing or deleting a stored secret, a credential leaving this machine, and changing its system packages still ask, as does everything Trusted still asks. Where the agents share one user on this machine (Docker, macOS, no helper), so does a recursive delete outside the workspace.",
     icon: ShieldAlert,
   },
   {
@@ -134,7 +134,7 @@ export function ApprovalLevel({ agent }: { agent: AgentSummary }) {
           <p className="text-sm font-medium">Turn every gate off for {agent.displayName}?</p>
           <p className="text-base-content/70 mt-1 text-xs">
             Nothing will ask again: not a change to the settings, not giving someone access, not stopping
-            Nouride. Anyone who can message this agent inherits that. It stays off until you change
+            Dawgster. Anyone who can message this agent inherits that. It stays off until you change
             it here.
           </p>
           <div className="mt-3 flex gap-2">

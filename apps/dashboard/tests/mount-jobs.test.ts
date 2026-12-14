@@ -72,7 +72,7 @@ test("it is Work's last tab, after Automations and Missions, and the menu marks 
       // A tab's name, without the count of what waits that the first one carries after it.
       tabs: [...host.querySelectorAll("main a")].filter((a) => /\/dashboard\/(work|automations|workflows|missions|jobs|schedule|webhooks)$/.test(a.getAttribute("href") ?? "")).map((a) => a.querySelector("span")?.textContent?.trim() ?? ""),
       // The item's name, without the count of what waits there.
-      current: [...host.querySelectorAll('nav[aria-label="Menu"] a[aria-current="page"]')].map((a) => a.querySelector("span")?.textContent?.trim() ?? ""),
+      current: [...host.querySelectorAll('nav[aria-label="Menu"] a[aria-current="page"]')].map((a) => a.getAttribute("aria-label") ?? ""),
     };
   });
   expect(seen.tabs).toEqual(["Overview", "Automations", "Workflows", "Missions", "Helpers"]);

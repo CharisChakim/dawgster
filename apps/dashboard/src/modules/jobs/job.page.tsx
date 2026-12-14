@@ -189,7 +189,7 @@ export default function JobPage({ jobId }: { jobId: string }) {
 
       {running && job.processAlive === false && (
         <div role="status" className="alert alert-soft alert-warning rounded-2xl text-sm">
-          <TriangleAlert size={16} aria-hidden="true" /> It says running, but nothing is running it: Nouride stopped while it worked.
+          <TriangleAlert size={16} aria-hidden="true" /> It says running, but nothing is running it: Dawgster stopped while it worked.
         </div>
       )}
 

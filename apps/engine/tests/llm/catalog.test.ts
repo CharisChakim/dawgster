@@ -252,3 +252,21 @@ describe("the windows kept, in the daemon's own state", () => {
     expect(modelWindowsState({ get: () => null, set: () => {} }).load()).toEqual({});
   });
 });
+
+test("a late model list cannot overwrite a replacement connection or revive a forgotten profile", async () => {
+  let release!: (response: Response) => void;
+  const old = new Promise<Response>((resolve) => { release = resolve; });
+  let reads = 0;
+  const c = new ModelCatalog({
+    endpointFor: () => ENDPOINT,
+    fetchImpl: (async () => ++reads === 1 ? old : Response.json({ data: [{ id: "new", context_window: 8000 }] })) as unknown as typeof fetch,
+  });
+  const pending = c.listing("local");
+  c.forget("local");
+  const updated = c.listing("local");
+  release(Response.json({ data: [{ id: "old", context_window: 4000 }] }));
+  await Promise.all([pending, updated]);
+  expect(reads).toBe(2);
+  expect(c.windowNow("local", "new")).toBe(8000);
+  expect(c.windowNow("local", "old")).toBeNull();
+});

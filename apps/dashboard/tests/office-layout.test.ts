@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, test } from "bun:test";
-import { FEET, layoutOffice, scaleFor, SIDE_BY_SIDE_WIDTH, STACK_BELOW, type OfficeLayout, type Point, type Spot, type Status } from "@/commons/office/lib/layout";
+import { FEET, NAME_TOP, layoutOffice, scaleFor, SIDE_BY_SIDE_WIDTH, STACK_BELOW, type OfficeLayout, type Point, type Spot, type Status } from "@/commons/office/lib/layout";
 import { along, lengthOf, route, straightened } from "@/commons/office/lib/route";
 import { IN_OFFICE, roster } from "@/commons/office/lib/roster";
 
@@ -170,7 +170,7 @@ describe("on a narrow page", () => {
 });
 
 describe("the Office's size", () => {
-  test("is a whole scale where the page holds two offices, a half step below that, and stacked the page's width", () => {
+  test("uses the full column without jumping at half steps, and caps stacked rooms at twice their width", () => {
     expect(scaleFor(343, 248, true)).toBeCloseTo(343 / 248, 5);
     expect(scaleFor(600, 248, true)).toBe(2);
     // Stacked on a wide page is twice the office at most: one above another, the rooms are tall already.
@@ -178,11 +178,32 @@ describe("the Office's size", () => {
     // A 750-pixel window's column stacks: side by side it would be drawn at once its size.
     expect(753 < STACK_BELOW && scaleFor(753, SIDE_BY_SIDE_WIDTH) < 1.5).toBe(true);
     expect(1_088 < STACK_BELOW).toBe(false);
-    expect(scaleFor(1700, 546)).toBe(3);
-    expect(scaleFor(1100, 546)).toBe(2);
+    expect(scaleFor(1700, 546) * 546).toBeCloseTo(1700);
+    expect(scaleFor(1100, 546) * 546).toBeCloseTo(1100);
     expect(scaleFor(3000, 546)).toBe(4);
-    expect(scaleFor(1040, 546)).toBe(1.5);
-    expect(scaleFor(700, 546)).toBe(1);
+    expect(scaleFor(1040, 546) * 546).toBeCloseTo(1040);
+    expect(scaleFor(700, 546) * 546).toBeCloseTo(700);
     expect(scaleFor(343, 546)).toBeCloseTo(0.628, 3);
   });
+});
+
+describe("Dawgster Office clearances", () => {
+  for (const stacked of [false, true]) {
+    for (const activity of ["working", "asleep", "idle"] as const) {
+      test(`${activity} leaves a full frame and a separate name strip for all twelve dogs, stacked=${stacked}`, () => {
+        const team = Array.from({ length: IN_OFFICE }, (_, i) => ({ id: String(i), status: activity, lead: i === 0 }));
+        const layout = layoutOffice(team, new Map(), 0, stacked);
+        const spots = [...layout.places.values()];
+        for (const [i, spot] of spots.entries()) {
+          const room = layout.rooms[spot.room]!;
+          expect(spot.x).toBeGreaterThanOrEqual(room.x);
+          expect(spot.x + 32).toBeLessThanOrEqual(room.x + room.width);
+          expect(spot.y + NAME_TOP + 14).toBeLessThanOrEqual(room.y + room.height);
+          for (const next of spots.slice(i + 1)) {
+            expect(Math.abs(spot.x - next.x) >= 32 || Math.abs(spot.y - next.y) >= NAME_TOP + 14).toBe(true);
+          }
+        }
+      });
+    }
+  }
 });

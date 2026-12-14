@@ -87,11 +87,11 @@ export function SubscriptionStep({
   const rows: Record<SubscriptionWay, { title: string; lines: string }> = {
     cli: {
       title: "Through a coding app",
-      lines: `Its maker's own app (${namedClis(offered)}) runs on this server, and your agent works inside it. Needs more memory. Best for coding work.`,
+      lines: `Its maker's own app (${namedClis(offered)}) runs on this server, and your agent works inside it. Choose this for coding tools and project access.`,
     },
     gateway: {
       title: "Through Nougate",
-      lines: "Nouride signs in to your subscription itself, and your agent uses it as a model. Lighter on the server, with nothing to install.",
+      lines: "Several agents can share one Nougate connection. Each chat can use the model without starting a separate coding app.",
     },
   };
 
@@ -127,10 +127,10 @@ export function SubscriptionStep({
         <div role="note" className="rounded-xl border border-warning/40 bg-warning/10 p-3 flex items-start gap-2 text-xs text-base-content" data-gateway-caution>
           <TriangleAlert size={15} className="text-warning shrink-0 mt-0.5" aria-hidden="true" />
           <span>
-            Some providers (Antigravity, Claude Code and Codex) do not allow their subscription in third-party apps, and an account used through Nougate may be limited or closed.{" "}
+            Check that your plan allows access through Nougate. Otherwise the provider may limit or close your account.{" "}
             {ways.includes("cli")
-              ? "Where this server has the memory for it, a coding app is the proper way to use them. Or go on with Nougate and accept that risk."
-              : "Going on with Nougate means accepting that risk."}
+              ? "If you are unsure, use the provider’s own coding app."
+              : "Check your plan before signing in."}
           </span>
         </div>
       ) : null}

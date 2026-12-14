@@ -22,7 +22,7 @@ export function SetupNotes() {
   return (
     <CollapsibleCard
       title="Setup notes"
-      description="Things in how Nouride is set up for whoever runs this server to look at, found when it last started."
+      description="Dawgster found these settings during startup. A server admin can fix them."
       summary={<span className="badge badge-sm badge-ghost font-mono">{lines.length}</span>}
     >
       <ul className="space-y-4">

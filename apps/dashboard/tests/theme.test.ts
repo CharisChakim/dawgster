@@ -39,7 +39,7 @@ const daisyThemeVariables = (() => {
 })();
 
 /** The dashboard's own theme variables, beside daisyUI's. */
-const STYLE_VARS = ["--fill-primary", "--fill-secondary", "--fill-success", "--fill-failed", "--fill-ink", "--shade"];
+const STYLE_VARS = ["--fill-primary", "--fill-secondary", "--fill-success", "--fill-failed", "--fill-ink", "--shade", "--shade-long"];
 const OWN = [...STYLE_VARS, "--quota-ring"];
 
 describe("the themes", () => {
@@ -57,9 +57,9 @@ describe("the themes", () => {
     }
   });
 
-  test("and the soft look's own, the same in both: the pastel fills, their ink and the shadow's colour", () => {
-    // Read by `main.css` alone (the main action, a progress bar, `shadow-soft`): one theme without one would draw that
-    // piece in nothing.
+  test("and the soft look's own, the same in both: the pastel fills, their ink, the shadow's colour and its picture", () => {
+    // Read by `main.css` alone (the main action, a progress bar, `shadow-soft` and `shadow-soft-long`): one theme
+    // without one would draw that piece in nothing.
     for (const theme of themes) expect({ theme: theme.name, own: theme.variables.filter((name) => OWN.includes(name)).sort() }).toEqual({ theme: theme.name, own: [...OWN].sort() });
     for (const name of STYLE_VARS) expect(css).toContain(`var(${name})`);
   });

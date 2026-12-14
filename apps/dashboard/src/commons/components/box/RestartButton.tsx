@@ -23,9 +23,9 @@ export function RestartButton({ className }: { className?: string }) {
 
   async function handleRestart() {
     const confirmed = await ask({
-      title: "Restart Nouride?",
+      title: "Restart Dawgster?",
       body:
-        "Nouride waits until nothing is running (replies, queued messages and approvals for up to ten minutes, " +
+        "Dawgster waits until nothing is running (replies, queued messages and approvals for up to ten minutes, " +
         "background jobs until they finish), then restarts. Every chat is offline for a few seconds, and " +
         "conversations carry on after. This page comes back by itself.",
       confirmLabel: "Restart",

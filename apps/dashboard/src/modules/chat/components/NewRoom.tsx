@@ -90,7 +90,7 @@ function NewRoomBox({ onClose, data }: { onClose: () => void; data: ChatListData
             {agents.map((agent) => {
               const name = agent.displayName || agent.id;
               const look = data.looks.get(agent.id);
-              const sub = [agent.id === data.orchestrator ? "Orchestrator" : "", agent.headline ?? ""].filter(Boolean).join(" · ");
+              const sub = [agent.id === data.orchestrator ? "Team lead" : "", agent.headline ?? ""].filter(Boolean).join(" · ");
               return (
                 <label key={agent.id} className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl px-2 py-1.5 hover:bg-base-content/[0.04]">
                   <input type="checkbox" className="checkbox checkbox-sm rounded-md" checked={picked.includes(agent.id)} onChange={() => toggle(agent.id)} />

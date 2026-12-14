@@ -32,8 +32,8 @@ export function GatewayOff({ locked }: { locked: boolean }) {
           </div>
         </div>
         <p className="text-sm leading-relaxed text-base-content/80">
-          Nougate lets your agents use an AI account you already pay for, instead of an API key. It runs here, on your
-          server. Once it is on, you sign in to your accounts on this page.
+          Nougate runs on this server. You can share one connection across agents. Only sign in if your plan allows access through Nougate.
+          Check which accounts can take over when a limit is reached and how they are billed.
         </p>
         {locked ? (
           <SetByServer on={false} />

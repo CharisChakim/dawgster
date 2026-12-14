@@ -68,8 +68,10 @@ export interface OfficeLayout {
 export const WALL = 34;
 /** A standing cat's feet, from the top of its frame. */
 export const FEET = 28;
-const TOP = WALL + 4;
-const ROW = 48;
+const TOP = WALL + 7;
+// Each row reserves space for a character, furniture, a name and a clear walking aisle.
+const ROW = 62;
+export const NAME_TOP = 44;
 const HALL = 28;
 /** Under a stacked room's last row: room to walk its aisle before the next room's wall. */
 const STACKED_FOOT = 8;
@@ -77,11 +79,12 @@ const COLUMNS = 3;
 const LANE = 28;
 const DESK_PITCH = 64;
 const BED_PITCH = 52;
-/** A sofa for three, 76 wide: each seat's cat frame from its left edge, and the frame's top from the sofa's. */
-const SOFA_SEATS = [-2, 22, 45];
-const SEAT_RISE = 15;
+// The three 32 unit frames no longer share ears or hit targets.
+export const SOFA_WIDTH = 100;
+const SOFA_SEATS = [2, 34, 66];
+const SEAT_RISE = 18;
 /** 544 in all, so a page's 1,088-pixel column — `max-w-6xl` less its padding — draws the office at twice its size. */
-const LOBBY_WIDTH = LANE + 6 + 76 + 30;
+const LOBBY_WIDTH = SOFA_WIDTH + 40;
 const WIDTHS = [LANE + COLUMNS * DESK_PITCH, LOBBY_WIDTH, LANE + COLUMNS * BED_PITCH];
 /** Side by side, the office is this wide. */
 export const SIDE_BY_SIDE_WIDTH = WIDTHS.reduce((sum, width) => sum + width, 0);
@@ -135,7 +138,7 @@ export function layoutOffice(
     const width = stacked ? stackedWidth : WIDTHS[i]!;
     const height = TOP + rows * ROW + (stacked ? STACKED_FOOT : 0);
     along += stacked ? height : width;
-    const aisles = Array.from({ length: rows }, (_, row) => y + TOP + row * ROW + 16);
+    const aisles = Array.from({ length: rows }, (_, row) => y + TOP + row * ROW + 26);
     // Its door: at the hall's line below its lane, or in its left wall level with its last aisle.
     const door = stacked ? { x, y: aisles.at(-1)! } : { x, y: height + 14 - FEET };
     const hallDoor = stacked ? { x: (HALL - 32) / 2, y: door.y } : door;
@@ -143,7 +146,7 @@ export function layoutOffice(
   });
   const [workroom, lobby, bedroom] = rooms as [OfficeRoom, OfficeRoom, OfficeRoom];
   const rowTop = (room: OfficeRoom, row: number) => room.y + TOP + row * ROW;
-  const deskAt = (row: number, column: number) => ({ x: workroom.x + LANE + column * DESK_PITCH, y: rowTop(workroom, row) });
+  const deskAt = (row: number, column: number) => ({ x: workroom.x + LANE - 2 + column * DESK_PITCH, y: rowTop(workroom, row) });
 
   // The orchestrator's in the middle of the front row; the rest three to a row behind it.
   const leadDesk = lead ? deskAt(0, Math.floor(COLUMNS / 2)) : null;
@@ -151,9 +154,9 @@ export function layoutOffice(
   for (let i = 0; i < Math.ceil(others / COLUMNS) * COLUMNS; i += 1) desks.push(deskAt((lead ? 1 : 0) + Math.floor(i / COLUMNS), i % COLUMNS));
   const beds: Point[] = [];
   for (let i = 0; i < Math.ceil(count / COLUMNS) * COLUMNS; i += 1) {
-    beds.push({ x: bedroom.x + LANE + (i % COLUMNS) * BED_PITCH, y: rowTop(bedroom, Math.floor(i / COLUMNS)) + 14 });
+    beds.push({ x: bedroom.x + (bedroom.width - 142) / 2 + (i % COLUMNS) * BED_PITCH, y: rowTop(bedroom, Math.floor(i / COLUMNS)) + 13 });
   }
-  const sofas = Array.from({ length: Math.max(1, Math.ceil(count / COLUMNS)) }, (_, row) => ({ x: lobby.x + LANE + 6, y: rowTop(lobby, row) + 22 }));
+  const sofas = Array.from({ length: Math.max(1, Math.ceil(count / COLUMNS)) }, (_, row) => ({ x: lobby.x + (lobby.width - SOFA_WIDTH) / 2 + 6, y: rowTop(lobby, row) + SEAT_RISE }));
 
   /** Home `i`'s place at a piece of furniture, and the way out of it: round its side, then down to the aisle. */
   const spotAt = (furniture: Furniture, i: number): Spot => {
@@ -168,7 +171,7 @@ export function layoutOffice(
     const row = Math.floor(i / COLUMNS);
     if (furniture === "bed") {
       const bed = beds[i]!;
-      return { key: `bed:${i}`, furniture, room: 2, row, x: bed.x + 1, y: bed.y - 5, out: [{ x: bed.x + 27, y: bed.y - 5 }, { x: bed.x + 27, y: bedroom.aisles[row]! }] };
+      return { key: `bed:${i}`, furniture, room: 2, row, x: bed.x + 1, y: bed.y - 13, out: [{ x: bed.x + 27, y: bed.y - 13 }, { x: bed.x + 27, y: bedroom.aisles[row]! }] };
     }
     const sofa = sofas[row]!;
     const x = sofa.x + SOFA_SEATS[i % COLUMNS]!;
@@ -195,14 +198,7 @@ export function layoutOffice(
   };
 }
 
-/**
- * How large the office is drawn in a page this wide. Side by side: a whole scale, up to 4, where the page holds twice
- * the office, and a half step below that, which a screen of two pixels to the point still draws square. Stacked: the
- * page's whole width on a phone, and twice its size at most — the rooms one above another are tall already.
- */
+// The illustrated scene scales continuously. Rounding to pixel steps left a wide blank strip on laptops.
 export function scaleFor(width: number, officeWidth: number, stacked = false): number {
-  const fits = width / officeWidth;
-  if (stacked) return Math.min(2, fits);
-  if (fits >= 2) return Math.min(4, Math.floor(fits));
-  return fits >= 1 ? Math.floor(fits * 2) / 2 : fits;
+  return Math.min(stacked ? 2 : 4, width / officeWidth);
 }

@@ -6,7 +6,8 @@
 import { createLogger } from "@nouride/shared";
 import { buttonsFor } from "./actions.ts";
 import { briefOf, sendBrief } from "./brief-sent.ts";
-import { blockedBy } from "./decide.ts";
+import { briefWithInputs } from "./inputs.ts";
+import { heldBack } from "./decide.ts";
 import type { MissionsDeps } from "./deps.ts";
 import { changedDraft, draftChangedLine, draftNotice, ownLimits, type DraftChange, type DraftEditor } from "./drafts.ts";
 import type { Missions } from "./missions.ts";
@@ -35,7 +36,7 @@ export async function announceDraft(deps: MissionsDeps, mission: Mission, brief?
   }
   // What the dispatcher would hold it back for were it started now: said, so a start is known to be a place in the queue.
   const settings = deps.settings();
-  const behind = blockedBy(mission, deps.store.open(), settings);
+  const behind = heldBack(mission, deps.store.open(), settings, (id) => deps.store.get(id), (agentId) => deps.agents.nameOf?.(agentId) ?? agentId);
   const whole = paged(draftNotice(mission, has, changed, behind, ownLimits(mission, settings)), deps.pageOf?.(mission));
   // Its one notice: sent when it is made, rewritten where it stands when it changes (`draft-notices.ts`). A daemon
   // with no such chat (a test bench) says it as any notice.
@@ -52,7 +53,7 @@ export async function editDraft(missions: Missions, deps: MissionsDeps, id: stri
   const mission = missions.find(id);
   if (!mission) return { refused: `No mission ${id}.` };
   const ownFolder = ownFolderOf(deps.agents.privateDir(mission.agentId), mission.id);
-  const result = changedDraft(mission, change, editor, { exists: deps.agents.exists, store: deps.store, now: missions.now(), ownFolder, ...(deps.checkRefusal ? { checkRefusal: deps.checkRefusal } : {}) });
+  const result = changedDraft(mission, change, editor, { exists: deps.agents.exists, store: deps.store, now: missions.now(), ownFolder, ...(deps.checkRefusal ? { checkRefusal: deps.checkRefusal } : {}), ...(deps.checkProse ? { checkProse: deps.checkProse } : {}) });
   if ("refused" in result) return result;
   const next = result.mission;
   if (next.branch && next.workdir !== ownFolder && (next.branch !== mission.branch || next.workdir !== mission.workdir)) {
@@ -65,6 +66,9 @@ export async function editDraft(missions: Missions, deps: MissionsDeps, id: stri
   deps.store.save(next);
   deps.changed?.(next);
   log.info("a draft changed", { mission: next.id, by: editor.byAgent ?? "a person", changed: result.changed });
-  const briefFailed = await announceDraft(deps, next, change.brief, result.changed, change.brief !== undefined && editor.byAgent !== undefined);
+  // A brief written anew keeps the files it was given named under it (`inputs.ts`).
+  const given = deps.inputsOf?.(next) ?? [];
+  const brief = change.brief !== undefined && given.length > 0 ? briefWithInputs(change.brief, given) : change.brief;
+  const briefFailed = await announceDraft(deps, next, brief, result.changed, change.brief !== undefined && editor.byAgent !== undefined);
   return { mission: next, changed: result.changed, briefFailed };
 }

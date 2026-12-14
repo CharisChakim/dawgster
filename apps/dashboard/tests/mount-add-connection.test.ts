@@ -103,7 +103,7 @@ describe("adding a WhatsApp number", () => {
         said[access] = (host.querySelector("[data-whatsapp-risk]") ?? document.body.querySelector("[data-whatsapp-risk]"))!.textContent ?? "";
       });
     }
-    expect(said.pair).toContain("Nouride connects to WhatsApp unofficially");
+    expect(said.pair).toContain("Dawgster connects to WhatsApp unofficially");
     expect(said.pair).toContain("Use a number you can afford to lose");
     expect(said.pair).not.toContain("This agent answers anyone");
     expect(said.open).toContain("This agent answers anyone. That is the riskiest way to use a WhatsApp number");

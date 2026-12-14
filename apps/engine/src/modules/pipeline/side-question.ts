@@ -32,6 +32,7 @@ import { resolveToolset, type AgentToolset } from "@/modules/tools/registry.ts";
 import { conversationSoFar, workInFlight } from "./aside-context.ts";
 import { alertOnFallback } from "./fallback-alert.ts";
 import { composeContent } from "./messages.ts";
+import { senderFields } from "./sender-fields.ts";
 import { SideFiles, type SideFilesRead } from "./side-files.ts";
 import type { TurnContext } from "./turn-context.ts";
 import { providerOf } from "@/modules/llm/providers.ts";
@@ -76,7 +77,8 @@ export function sideQuestionMessage(question: string, conversation: string, step
     "[A side question, asked with /btw beside the conversation. Answer it as yourself, in your own voice and in the language it was asked in, " +
       "from the conversation and the work shown here and what you know. From here you can do nothing: no tools, nothing run, nothing changed. " +
       "If it asks you to do something, or the answer needs something looked up or run, say so in a sentence, in your voice and their language: " +
-      "that it is better said in the chat itself, where you can do it. Neither this question nor your answer is kept in the conversation, and your work goes on as it was.]",
+      "that it is better said in the chat itself, where you can do it. Neither this question nor your answer is kept in the conversation, and your work goes on as it was. " +
+      "Never name a part of what you were given or its markers (NOURIDE:…, DYNAMIC): say what you know, not where it was written.]",
     ...(conversation ? ["", "[The conversation so far:]", conversation] : []),
     ...(steps ? ["", "[Your turn still running, its last steps:]", steps] : []),
     ...(sent?.names.length
@@ -185,6 +187,8 @@ export class SideQuestions {
         chatId: envelope.chatId,
         chatType: envelope.chatType,
         senderId: envelope.senderId,
+        // Who asks, as a turn of this chat is told: an aside in the agent's own voice calls the person what it calls them.
+        ...senderFields(this.ctx, envelope),
         sessionId,
       }), controller.signal);
       const answer = result.text.trim();

@@ -47,7 +47,7 @@ export function RestartingCard({
       <Card title={`Back on ${expected}`} description="" className="border-success/40 bg-success/5">
         <p className="flex items-center gap-2 text-xs text-base-content/80">
           <CheckCircle2 size={14} className="text-success shrink-0" aria-hidden="true" />
-          Nouride restarted and is answering. Reloading the page to show the new version…
+          Dawgster restarted and is answering. Reloading the page to show the new version…
         </p>
       </Card>
     );
@@ -58,7 +58,7 @@ export function RestartingCard({
       <Card title={`Back on ${state.running}, not ${expected}`} description="" className="border-warning/40 bg-warning/5">
         <p className="flex items-center gap-2 text-xs text-base-content/80">
           <AlertTriangle size={14} className="text-warning shrink-0" aria-hidden="true" />
-          Nouride restarted, but the new version did not start, so the version before it is running again.
+          Dawgster restarted, but the new version did not start, so the version before it is running again.
         </p>
         <Details className="mt-2">
           <p>The service log says why: <code>journalctl -u nouride -n 100</code>.</p>
@@ -70,7 +70,7 @@ export function RestartingCard({
   const phase = state.phase === "idle" ? "waiting" : state.phase;
   const waited = formatWait(now - startedAt);
   const line = {
-    waiting: `Installed. Nouride restarts once nothing is running (${waited} so far).`,
+    waiting: `Installed. Dawgster restarts once nothing is running (${waited} so far).`,
     restarting: `Restarting… ${waited}`,
     stuck: `Nothing has answered for longer than a restart takes (${waited}).`,
   }[phase];

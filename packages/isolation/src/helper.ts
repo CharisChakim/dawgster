@@ -73,14 +73,187 @@ export function putCommand(users: AgentUsers, agent: string, path: string, o: Pi
   return [...clientPrefix(users, agent, { cwd: "/", ...o }), users.binary, "put", "--to", path];
 }
 
+/**
+ * The command that writes its stdin into a new file in a tree (`put_under.rs`): as `agent`, through the helper, or as
+ * the daemon's own user where `agent` is null, which runs the helper's `put` itself and is never root's.
+ */
+export function putUnderCommand(users: AgentUsers, agent: string | null, args: readonly string[], o: Pick<ClientOptions, "landlock" | "writable">): string[] {
+  return [...(agent ? clientPrefix(users, agent, { cwd: "/", ...o }) : []), users.binary, "put", ...args];
+}
+
+/** The command that reads files in a tree as `agent`, through the helper, no link followed (`get_under.rs`). */
+export function getUnderCommand(users: AgentUsers, agent: string, args: readonly string[], o: Pick<ClientOptions, "landlock" | "writable">): string[] {
+  return [...clientPrefix(users, agent, { cwd: "/", ...o }), users.binary, "get", ...args];
+}
+
 /** The command that sets an agent's grantable groups to exactly `groups` (`op: groups`). */
 export function groupsCommand(users: AgentUsers, agent: string, groups: readonly string[]): string[] {
   return [users.binary, "groups", ...where(users), "--agent", agent, ...groups.flatMap((group) => ["--group", group])];
 }
 
+/**
+ * The command that says the daemon makes the agent, again or anew (`op: made`): what an earlier removal of an agent of
+ * that id left refusing every start as it is let go. Prints `made`.
+ */
+export function madeCommand(users: AgentUsers, agent: string): string[] {
+  return [users.binary, "made", ...where(users), "--agent", agent];
+}
+
+/** What `made` answered: let go, or a helper of an earlier release that keeps no removal to let go of. */
+export function madeOf(answer: HelperAnswer): { how: "made" } | { how: "old" } | { how: "refused"; why: string } {
+  if (answer.exitCode === 0 && answer.stdout.trim() === "made") return { how: "made" };
+  return refusalOf(answer);
+}
+
 /** The command that removes a deleted agent's user (`op: remove`): prints `absent` or `removed left=<n>`. */
 export function removeCommand(users: AgentUsers, agent: string): string[] {
   return [users.binary, "remove", ...where(users), "--agent", agent];
+}
+
+/** The command that gives the agent a person's folder (`op: grant`, `folders.rs`), to read and write or to read. */
+export function grantCommand(users: AgentUsers, agent: string, path: string, readOnly: boolean): string[] {
+  return [users.binary, "grant", ...where(users), "--agent", agent, ...(readOnly ? ["--read-only"] : []), "--", path];
+}
+
+/**
+ * Where a folder to take back is now, where it is not where it was given and the helper did not find it: where the
+ * person says it is (`at`, taken back there only if it is that folder), `gone`, deleted, or on a drive gone for good
+ * (`driveGone`: one that died or was wiped, let go while it is not connected).
+ */
+export type FolderNow = { at: string } | { gone: true } | { driveGone: true };
+
+/** The command that takes a folder given back (`op: revoke`), wherever it is now (`folders.rs`). */
+export function revokeCommand(users: AgentUsers, agent: string, path: string, now?: FolderNow): string[] {
+  const said = !now ? [] : "at" in now ? ["--now-at", now.at] : "driveGone" in now ? ["--drive-gone"] : ["--gone"];
+  return [users.binary, "revoke", ...where(users), "--agent", agent, ...said, "--", path];
+}
+
+/** The command that lists the agent's grants as the helper keeps them (`op: list`). */
+export function listCommand(users: AgentUsers, agent: string): string[] {
+  return [users.binary, "list", ...where(users), "--agent", agent];
+}
+
+/** The command that names the folder to ask for, for a path the agent was refused at (`op: look`). It changes nothing. */
+export function lookCommand(users: AgentUsers, agent: string, path: string): string[] {
+  return [users.binary, "look", ...where(users), "--agent", agent, "--", path];
+}
+
+/** What the helper said, as a command's run reads it. */
+interface HelperAnswer {
+  exitCode: number | null;
+  stdout: string;
+  stderr: string;
+}
+
+/** A refusal's sentence, or `old` where this helper does not know the operation: an earlier release installed it. */
+function refusalOf(answer: HelperAnswer): { how: "old" } | { how: "refused"; why: string } {
+  const why = answer.stderr.trim().replace(/^nouride-run:\s*/, "");
+  if (/no such operation/.test(why) || answer.exitCode === 2) return { how: "old" };
+  return { how: "refused", why: why || answer.stdout.trim() || `exit ${answer.exitCode}` };
+}
+
+/**
+ * What the helper's folder operations print: a line of words (`given changed=3 left=0`), and a `key=value` a line,
+ * its value whole, since a path may hold a space.
+ */
+function fieldsOf(stdout: string): { first: string; fields: Map<string, string[]> } {
+  const fields = new Map<string, string[]>();
+  const put = (pair: string) => {
+    const at = pair.indexOf("=");
+    if (at > 0) fields.set(pair.slice(0, at), [...(fields.get(pair.slice(0, at)) ?? []), pair.slice(at + 1)]);
+  };
+  let first = "";
+  for (const line of stdout.split("\n").filter(Boolean)) {
+    if (/^[a-z]+=/.test(line)) {
+      put(line);
+      continue;
+    }
+    const [word = "", ...pairs] = line.split(" ");
+    first ||= word;
+    pairs.forEach(put);
+  }
+  return { first, fields };
+}
+
+/**
+ * What `grant` did: given, or given and opened for the daemon, which then restarts once to write there (`opens`). The
+ * folder as it resolved, how many entries changed and were left, and the agent's grants this one now holds.
+ */
+export type FolderGrant =
+  | { how: "given" | "opens"; folder: string; changed: number; left: number; replaced: string[] }
+  | { how: "old" }
+  | { how: "unknown" }
+  | { how: "refused"; why: string };
+
+/**
+ * `unknown`: the command was stopped before it answered (its time ran out). The helper may have gone on and given it,
+ * so it is not read as refused: the helper's own list says (`listOf`).
+ */
+export function grantOf(answer: HelperAnswer): FolderGrant {
+  if (answer.exitCode === null) return { how: "unknown" };
+  const { first, fields } = fieldsOf(answer.stdout);
+  const folder = fields.get("folder")?.[0];
+  if (answer.exitCode === 0 && (first === "given" || first === "opens") && folder) {
+    const count = (key: string) => Number(fields.get(key)?.[0] ?? 0);
+    return { how: first, folder, changed: count("changed"), left: count("left"), replaced: fields.get("replaced") ?? [] };
+  }
+  return refusalOf(answer);
+}
+
+/**
+ * What `revoke` did: taken back, or nothing this helper had given there. `stuck`: what the agent made there that could
+ * not be handed over, for which the helper keeps the grant, to be asked again. `at`: where the folder was found, moved
+ * since it was given. `moved`: not where it was given and not found, nothing changed, the grant kept for the person to
+ * say where it is (`FolderNow`). `offline`: not found, and no filesystem mounted now is the one it was on: a drive not
+ * connected, the grant kept, never let go as gone.
+ */
+export type FolderRevoke = { how: "revoked"; stuck: number; at?: string } | { how: "absent" } | { how: "moved" } | { how: "offline" } | { how: "old" } | { how: "refused"; why: string };
+
+export function revokeOf(answer: HelperAnswer): FolderRevoke {
+  const { first, fields } = fieldsOf(answer.stdout);
+  const at = fields.get("at")?.[0];
+  if (answer.exitCode === 0 && first === "revoked") return { how: "revoked", stuck: Number(fields.get("stuck")?.[0] ?? 0), ...(at ? { at } : {}) };
+  if (answer.exitCode === 0 && first === "absent") return { how: "absent" };
+  if (answer.exitCode === 0 && first === "moved") return { how: "moved" };
+  if (answer.exitCode === 0 && first === "offline") return { how: "offline" };
+  return refusalOf(answer);
+}
+
+/**
+ * A grant as the helper keeps it: `stuck`, what its last take-back could not hand over (0: nothing); `moved`, its folder
+ * is no longer where it was given; `offline`, nor is the drive it was on connected.
+ */
+interface HeldFolder {
+  path: string;
+  access: "r" | "rw";
+  stuck: number;
+  moved: boolean;
+  offline: boolean;
+}
+
+/** The agent's grants as the helper keeps them, or `old` where this helper does not know the operation. */
+export type FolderList = { how: "list"; given: HeldFolder[] } | { how: "old" } | { how: "refused"; why: string };
+
+export function listOf(answer: HelperAnswer): FolderList {
+  if (answer.exitCode !== 0) return refusalOf(answer);
+  const given = answer.stdout
+    .split("\n")
+    .filter((line) => line.startsWith("given\t"))
+    .map((line) => line.split("\t"))
+    .filter((parts) => (parts.length === 3 || parts.length === 4) && (parts[1] === "r" || parts[1] === "rw"))
+    .map(([, access, path, state]) => ({ path: path!, access: access as "r" | "rw", stuck: Number(/^stuck=(\d+)$/.exec(state ?? "")?.[1] ?? 0), moved: state === "moved", offline: state === "offline" }));
+  return { how: "list", given };
+}
+
+/** What `look` found: the folder to ask for, and what the agent has of it already (null: nothing). */
+export type FolderLook = { how: "folder"; folder: string; has: "r" | "rw" | null } | { how: "old" } | { how: "refused"; why: string };
+
+export function lookOf(answer: HelperAnswer): FolderLook {
+  const { fields } = fieldsOf(answer.stdout);
+  const folder = fields.get("folder")?.[0];
+  const has = fields.get("has")?.[0];
+  if (answer.exitCode === 0 && folder) return { how: "folder", folder, has: has === "r" || has === "rw" ? has : null };
+  return refusalOf(answer);
 }
 
 /**

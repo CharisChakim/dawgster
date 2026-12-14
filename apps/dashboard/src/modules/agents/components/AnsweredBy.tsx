@@ -37,10 +37,10 @@ export function AnsweredBy({ value, onChange }: { value: string | null; onChange
   );
 
   return (
-    <Field label="Answered by" hint="A model through Nouride, or a coding CLI on this server that answers with its own model and sign-in.">
+    <Field label="Answered by" hint="A model through Dawgster, or a coding CLI on this server that answers with its own model and sign-in.">
       <div className="space-y-2">
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-          {option("model", value === null, false, () => onChange(null), <Cpu size={13} aria-hidden="true" />, "A model", "Nouride's profiles, with fallbacks.")}
+          {option("model", value === null, false, () => onChange(null), <Cpu size={13} aria-hidden="true" />, "A model", "Dawgster's profiles, with fallbacks.")}
           {clis
             .filter((cli) => cli.installed)
             .map((cli) => option(cli.id, value === cli.id, false, () => onChange(cli.id), <Terminal size={13} aria-hidden="true" />, cliLabel(cli), "Installed. Answers with the account picked below.", cli.experimental ? <ExperimentalBadge /> : undefined))}

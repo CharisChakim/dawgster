@@ -197,7 +197,7 @@ function ManagedUpdates({ data }: { data: UpdateStatus }) {
               title: `Install ${to} and restart?`,
               body: (
                 <>
-                  The new version is put in place and <strong>Nouride restarts</strong> once nothing is running: a reply, a
+                  The new version is put in place and <strong>Dawgster restarts</strong> once nothing is running: a reply, a
                   waiting message or an approval for up to ten minutes, a background job until it finishes. The chat, your
                   chat apps and this page are then away for a few seconds. The current version is kept, so there is a way
                   back.
@@ -262,7 +262,7 @@ function FlowCard({
   return (
     <Card
       title={`${check.current} → ${check.latest}`}
-      description="Downloading changes nothing that is running. Installing restarts Nouride."
+      description="Downloading changes nothing that is running. Installing restarts Dawgster."
       className="border-info/40 bg-info/5"
     >
       <ol className="space-y-5">

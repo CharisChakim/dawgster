@@ -42,7 +42,7 @@ const SCOPE: Record<AgentSkill["scope"], { label: string; icon: typeof BookOpen;
   builtin: {
     label: "Built in",
     icon: Package,
-    hint: "Ships with Nouride and updates when you upgrade.",
+    hint: "Ships with Dawgster and updates when you upgrade.",
   },
   project: {
     label: "Project",
@@ -199,8 +199,8 @@ export default function AgentSkillsPage({ agentId }: { agentId: string }) {
             ? `${cli} gets the skills switched on here. A change reaches a conversation as it starts. In a chat already going, send /new or /reset.`
             : account
               ? // Its skills folder is one every agent here shares, so nothing of one agent's is put in it.
-                `Nouride's skills do not reach ${cli} for ${name} yet. Sign ${cli} in as an account on the Models page, and they do.`
-              : `Nouride's skills do not reach ${cli} yet: it uses its own. What you switch here applies when ${name} goes back to its model.`
+                `Dawgster's skills do not reach ${cli} for ${name} yet. Sign ${cli} in as an account on the Models page, and they do.`
+              : `Dawgster's skills do not reach ${cli} yet: it uses its own. What you switch here applies when ${name} goes back to its model.`
         }
       />
       {/* Above the list, not under it: below forty skills it was a page's scroll away, and read as not there at all. */}

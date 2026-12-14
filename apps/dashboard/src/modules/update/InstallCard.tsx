@@ -14,7 +14,7 @@ export function InstallCard({ data }: { data: UpdateStatus }) {
   const current = check?.current ?? data.install.version;
 
   return (
-    <Card title="This Nouride" description="The version that runs here, and the newest one for it.">
+    <Card title="This installation" description="The version that runs here, and the newest one for it.">
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
         <div>
           <p className="text-[11px] uppercase tracking-wider text-base-content/65 mb-1 font-mono">Running</p>
@@ -87,7 +87,7 @@ export function InstallCard({ data }: { data: UpdateStatus }) {
         <div className="mt-5 rounded-xl border border-warning/30 bg-warning/5 p-3">
           <p className="text-xs opacity-80">
             <Info size={13} className="inline mr-1 -mt-0.5" />
-            Nouride could not check for updates just now, so this is the last answer it had:{" "}
+            Dawgster could not check for updates just now, so this is the last answer it had:{" "}
             {check.stale}.
           </p>
         </div>
@@ -97,7 +97,7 @@ export function InstallCard({ data }: { data: UpdateStatus }) {
         <div className="mt-5 rounded-xl border border-base-content/10 bg-base-200/40 p-3">
           <p className="text-xs opacity-80">
             <Info size={13} className="inline mr-1 -mt-0.5" />
-            <strong>{check.latestElsewhere}</strong> is out, but not as an update for this Nouride:{" "}
+            <strong>{check.latestElsewhere}</strong> is out, but not as an update for this installation:{" "}
             {check.blockedReason ?? `there is no ${editionLabel(data.install.edition)} version of it yet`}.
             Each edition is published on its own, so an update reaches you once yours is out.
           </p>

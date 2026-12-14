@@ -25,7 +25,7 @@ import { count, holdsLines, NEVER_IN_IT } from "@/commons/lib/transfer-words";
 const LEAST = 12;
 
 /** What a file holds, said before anything is counted: the same things the count lists with their sizes. */
-const HOLDS = "Everything this Nouride keeps: your chats, missions, automations and accounts, the settings and people, your agents with their skills, and what they remember, read and were sent.";
+const HOLDS = "Everything this installation keeps: your chats, missions, automations and accounts, the settings and people, your agents with their skills, and what they remember, read and were sent.";
 
 /** The browser's own download of the file: nothing of it passes through the page's memory. */
 function save(href: string, name: string): void {
@@ -69,7 +69,7 @@ export function ExportCard({ state }: { state: TransferState }) {
   const done = working && made.total ? Math.min(100, Math.round(((made.done?.bytes ?? 0) / Math.max(1, made.total)) * 100)) : 0;
 
   return (
-    <Card title="Take this Nouride to another machine" description="One file with everything in it. Make it here, carry it over, and bring it in on the other machine.">
+    <Card title="Export workspace" description="One file with everything in it. Make it here, carry it over, and bring it in on the other machine.">
       <div className="space-y-4" data-export>
         <div className="space-y-2 text-sm">
           <p className="font-semibold text-base-content">The file will hold</p>

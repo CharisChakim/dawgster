@@ -17,7 +17,7 @@ const MINUTE = 60_000;
 const nameOf = (id: string) => (id === "nox" ? "Nox" : id);
 const row = (more: Partial<RunningJob> & Pick<RunningJob, "id" | "command">): RunningJob => ({ startedAt: NOW - 5 * MINUTE, ...more });
 
-function ctx(options: { external: boolean; rows: RunningJob[]; elsewhere: number }): HookContext & { asked: string[] } {
+function ctx(options: { external: boolean; rows: RunningJob[]; elsewhere: number; artifact?: string }): HookContext & { asked: string[] } {
   const asked: string[] = [];
   return {
     agent: { config: { id: "nix", displayName: "Nix", llm: { model: "test-model", provider: "test" }, ...(options.external ? { external: { cli: "claude-code" } } : {}) } },
@@ -26,7 +26,7 @@ function ctx(options: { external: boolean; rows: RunningJob[]; elsewhere: number
     envelope: { gateway: "telegram", gatewayId: "telegram:nix", chatId: "555", chatType: "dm" },
     deps: {
       registry: { status: () => "running", get: (id: string) => (id === "nox" ? { config: { displayName: "Nox" } } : undefined) },
-      sessions: { load: () => ({ id: "ses_1", startedAt: 0, messages: [] }) },
+      sessions: { load: () => ({ id: "ses_1", startedAt: 0, messages: [] }), activeArtifact: (id: string) => (id === "ses_1" ? (options.artifact ?? null) : null) },
       modelOverrides: { get: () => undefined },
       daemon: { startedAt: Date.now(), version: "test" },
       agentStatus: () => ({ activity: "working", working: [], jobs: 2, missions: 1, missionsWaiting: 0, waiting: 0, unavailable: null }),
@@ -54,6 +54,11 @@ describe("/status says what the chat it was asked in has running", () => {
     }
   });
 
+  test("the conversation's active artifact, in one line under what runs, where it points at one", async () => {
+    const reply = (await status.handler(ctx({ external: false, rows: [], elsewhere: 0, artifact: "artifacts/menu/index.html" }))).reply ?? "";
+    expect(reply.split("\n").slice(1, 4)).toEqual(["State: working (2 jobs, 1 mission)", "Active artifact: artifacts/menu/index.html", "Model: test-model"]);
+  });
+
   test("nothing running here or elsewhere adds no line", async () => {
     const reply = (await status.handler(ctx({ external: false, rows: [], elsewhere: 0 }))).reply ?? "";
     expect(reply.split("\n").slice(1, 3)).toEqual(["State: working (2 jobs, 1 mission)", "Model: test-model"]);
@@ -68,6 +73,7 @@ describe("a row in words", () => {
       said([
         row({ id: "j1", kind: "command", command: "bun run build" }),
         row({ id: "j2", kind: "command", command: "bun run dev", service: true, startedAt: NOW - 26 * 60 * MINUTE }),
+        row({ id: "cli:nix:11", kind: "command", command: "whisper talk.mp3", agentId: "nix", cli: "Claude Code", stoppable: false }),
         row({ id: "j3", kind: "helper", command: "helper: Check the links", task: "Check the links", state: "working" }),
         row({ id: "w1", kind: "ask", command: "ask nox: Deployed?", agentId: "nox", task: "Deployed?", state: "done", waited: true }),
         row({ id: "w2", kind: "helper", command: "helper: Read the log", task: "Read the log", state: "failed", waited: true }),
@@ -75,9 +81,10 @@ describe("a row in words", () => {
         row({ id: "m2", kind: "mission", command: "Sort the photos", draft: true }),
       ]),
     ).toEqual([
-      "Running from this chat (7):",
+      "Running from this chat (8):",
       "- A command · 5m: `bun run build`",
       "- A server · 1d · serves until stopped: `bun run dev`",
+      "- A command Claude Code left running · 5m: `whisper talk.mp3`",
       "- A helper · 5m · working: Check the links",
       "- Nox, asked · 5m · done: Deployed?",
       "- A helper · 5m · failed: Read the log",

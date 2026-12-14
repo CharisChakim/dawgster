@@ -29,7 +29,7 @@ function personOfAccount(people: PersonRecord[], userId: string): PersonRecord |
 }
 
 const ROLES = [
-  { id: "admin", label: "Admin", blurb: "Can do everything, including accounts, AI providers, Nouride's own settings, and reading everyone's chats." },
+  { id: "admin", label: "Admin", blurb: "Can do everything, including accounts, AI providers, Dawgster's own settings, and reading everyone's chats." },
   { id: "operator", label: "Operator", blurb: "Runs the day to day: agents, their files, and approvals. Reads only their own chats. Cannot change accounts." },
   { id: "viewer", label: "Viewer", blurb: "Can look at the agents and their settings, and read their own chats. Changes nothing." },
 ];

@@ -11,7 +11,7 @@
  * person's.
  */
 
-import type { ChatChoices } from "@nouride/wire";
+import type { ChatChoices, ChatModelList } from "@nouride/wire";
 import { effortOnCli, effortRefusal, LLM_EFFORTS, pickableEfforts, sessionIdFor, type LoadedAgent, type Session, type SessionKey } from "@nouride/shared";
 import { atLeast, type Principal } from "@/modules/users/auth.ts";
 import { conversationNamed } from "../conversation.ts";
@@ -43,6 +43,17 @@ function effortsOf(deps: ControlDeps, agent: LoadedAgent): { offered: string[]; 
 }
 
 /**
+ * A request's `model` as `/model` reads one: a name, one word, never checked against a list; null for the agent's own
+ * back, which empty, `default` and `reset` also say. A mission's picker reads its choice the same way.
+ */
+export function modelChoice(value: unknown): { model: string | null } | { error: string; plain: string } {
+  if (value !== null && typeof value !== "string") return { error: "`model` is a model's name, or null for the agent's own", plain: INCOMPLETE };
+  const model = (value ?? "").trim();
+  if (model.length > MODEL_MAX || /\s/.test(model)) return { error: "`model` is one word: a model's name as its provider takes it", plain: "A model's name is one word, with no spaces." };
+  return { model: model === "" || model === "default" || model === "reset" ? null : model };
+}
+
+/**
  * A request's `model` and `effort`, read as the commands read theirs: a model is a name never checked against a list
  * (a wrong one meets the provider's own answer at the next message), and a level is one of the levels, and one its
  * CLI offers where a CLI answers. Empty and `default` are the agent's own back.
@@ -50,10 +61,9 @@ function effortsOf(deps: ControlDeps, agent: LoadedAgent): { offered: string[]; 
 function readChoice(deps: ControlDeps, agent: LoadedAgent, body: Record<string, unknown>): Choice | { error: string; plain: string } {
   const choice: Choice = {};
   if (body.model !== undefined) {
-    if (body.model !== null && typeof body.model !== "string") return { error: "`model` is a model's name, or null for the agent's own", plain: INCOMPLETE };
-    const model = (body.model ?? "").trim();
-    if (model.length > MODEL_MAX || /\s/.test(model)) return { error: "`model` is one word: a model's name as its provider takes it", plain: "A model's name is one word, with no spaces." };
-    choice.model = model === "" || model === "default" || model === "reset" ? null : model;
+    const read = modelChoice(body.model);
+    if ("error" in read) return read;
+    choice.model = read.model;
   }
   if (body.effort !== undefined) {
     if (body.effort !== null && typeof body.effort !== "string") return { error: "`effort` is a level, or null for the agent's own", plain: INCOMPLETE };
@@ -83,6 +93,12 @@ export function keepFirstChoice(deps: ControlDeps, agent: LoadedAgent, chatId: s
   deps.pipeline.chooseInChat({ agentId: agent.config.id, gatewayId: deps.local.id, chatId }, choice);
   return null;
 }
+
+/**
+ * How long a choice waits for a CLI with nothing listed to say what it offers: it starts the CLI, a few seconds. Under
+ * the fifteen the dashboard's client gives a call, so the picker gets an answer, with no list where the CLI was slower.
+ */
+export const OFFERED_WAIT_MS = 12_000;
 
 /** What a conversation of this agent is answered with; `sessionId` absent for one that has not begun. */
 function choicesOf(deps: ControlDeps, agent: LoadedAgent, sessionId?: string): ChatChoices {
@@ -114,13 +130,20 @@ function pickedHere(deps: ControlDeps, session: Pick<Session, "gatewayId" | "cha
 export function registerChatChoiceRoutes(control: ControlApp, deps: ControlDeps): void {
   const readerIn = (c: { get(key: "principal"): Principal }) => readerOf(c.get("principal"), deps.ctx.config.people);
 
-  /** What a conversation is answered with, or what a new one with this agent would be. */
-  control.get("/chat/choices", (c) => {
+  /**
+   * What a conversation is answered with, or what a new one with this agent would be. A coding CLI with no models listed
+   * yet is asked first, so the picker lists them (`ExternalAgents.offeredNow`).
+   */
+  control.get("/chat/choices", async (c) => {
     const named = c.req.query("session")?.trim();
     const session = named ? conversationNamed(deps, named) : null;
     if (named && (!session || !mayOpen(deps, readerIn(c), session))) return c.json(NOT_THERE, 404);
     const agent = deps.registry.get(session?.agentId ?? c.req.query("agent")?.trim() ?? "");
     if (!agent) return c.json({ error: "no such agent", plain: "That agent is not there any more. Reload the page." }, 404);
+    // Its CLI started only for someone who could start a conversation with it, and only where it would answer one: a
+    // viewer, or a disabled or paused agent, gets what is kept, as a reader's look started any agent's CLI before.
+    const mayStart = atLeast(c.get("principal"), "operator") && agent.config.enabled && !deps.registry.isPaused(agent.config.id);
+    if (agent.config.external && mayStart) await deps.externalAgents?.offeredNow(agent, OFFERED_WAIT_MS);
     // The conversation's id by its key: one whose first turn is still running has no row yet, and is found by that turn.
     return c.json(choicesOf(deps, agent, session ? sessionIdFor(session) : undefined) satisfies ChatChoices);
   });
@@ -156,16 +179,18 @@ export function registerChatChoiceRoutes(control: ControlApp, deps: ControlDeps)
     if (!atLeast(c.get("principal"), "operator")) return c.json({ error: "operator only" }, 403);
     const agent = deps.registry.get(c.req.query("agent")?.trim() ?? "");
     if (!agent) return c.json({ error: "no such agent", plain: "That agent is not there any more. Reload the page." }, 404);
-    if (agent.config.external || !deps.setup) return c.json({ models: [] } satisfies { models: string[] });
+    c.header("Cache-Control", "private, no-store");
+    if (agent.config.external) return c.json({ models: [] } satisfies ChatModelList);
+    // Keep failed listings distinct from an empty catalog, without exposing the profile or its error.
+    const unavailable = { models: [], unavailable: true } satisfies ChatModelList;
+    if (!deps.setup) return c.json(unavailable satisfies ChatModelList);
     let endpoint: ReturnType<ControlDeps["providers"]["endpointFor"]>;
     try {
       endpoint = deps.providers.endpointFor(agent.config.llm.provider);
     } catch {
-      return c.json({ models: [] } satisfies { models: string[] });
+      return c.json(unavailable satisfies ChatModelList);
     }
     const listed = await deps.setup.probe(endpoint);
-    // A list that could not be had is no list: the field still takes a name typed, and why is the admin's to read
-    // on the Models page.
-    return c.json({ models: listed.ok ? listed.models : [] } satisfies { models: string[] });
+    return c.json((listed.ok ? { models: listed.models } : unavailable) satisfies ChatModelList);
   });
 }

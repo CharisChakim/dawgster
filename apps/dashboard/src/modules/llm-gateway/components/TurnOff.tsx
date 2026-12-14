@@ -3,7 +3,7 @@
  * because the gateway stops only with the process it runs in.
  *
  * The question is asked with what the daemon says now (`GET /llm-gateway`): which agents reach their AI through it,
- * and whether anything starts Nouride again after a restart. Where nothing would, the setting is still saved and the
+ * and whether anything starts Dawgster again after a restart. Where nothing would, the setting is still saved and the
  * page says it takes effect when the server is restarted there. The restart is followed as Restart's is
  * (`restartThrough`), so the page holds still while Nouride is away and comes back on its own.
  */
@@ -34,8 +34,8 @@ function TurnOffWords({ view }: { view: LlmGatewayView }) {
       </p>
       <p>
         {view.restarts
-          ? "Nouride restarts to turn it off, once nothing is running. Chats are offline for a few seconds, and carry on after."
-          : "Nothing on this server starts Nouride again by itself, so Nougate stays on until whoever runs the server restarts it."}
+          ? "Dawgster restarts to turn it off, once nothing is running. Chats are offline for a few seconds, and carry on after."
+          : "Nothing on this server starts Dawgster again by itself, so Nougate stays on until whoever runs the server restarts it."}
       </p>
     </div>
   );
@@ -47,9 +47,9 @@ function TurnOffWords({ view }: { view: LlmGatewayView }) {
  */
 export function StopsAtNextStart() {
   return (
-    <span className="inline-flex items-center gap-1.5 px-2 text-xs text-base-content/65" title="Whoever runs the server can restart Nouride there.">
+    <span className="inline-flex items-center gap-1.5 px-2 text-xs text-base-content/65" title="Whoever runs the server can restart Dawgster there.">
       <Power size={13} aria-hidden="true" />
-      Stops when Nouride restarts
+      Stops when Dawgster restarts
     </span>
   );
 }

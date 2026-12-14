@@ -233,7 +233,7 @@ function SkillRow({
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm font-medium [overflow-wrap:anywhere]">{skill.name}</span>
             {skill.scope === "builtin" ? (
-              <span className="badge badge-ghost badge-sm shrink-0 font-mono" title="Ships with Nouride.">
+              <span className="badge badge-ghost badge-sm shrink-0 font-mono" title="Ships with Dawgster.">
                 Built in
               </span>
             ) : null}
@@ -259,7 +259,7 @@ function SkillRow({
               the agent's own chip below, where the decision about that agent is made.
             */}
             {skill.needsTools.length > 0 ? (
-              <span className={`badge badge-ghost badge-sm gap-1 font-mono ${BADGE_WRAPS}`} title="Nouride tools this skill calls">
+              <span className={`badge badge-ghost badge-sm gap-1 font-mono ${BADGE_WRAPS}`} title="Dawgster tools this skill calls">
                 <Wrench size={11} /> {skill.needsTools.join(", ")}
               </span>
             ) : null}
@@ -498,7 +498,7 @@ function SkillSource({ name, editable, text, setText }: { name: string; editable
             {saved}
           </pre>
           <p className="text-xs text-base-content/65">
-            Built-in skills ship with Nouride and cannot be edited. Switch it off for the agents
+            Built-in skills ship with Dawgster and cannot be edited. Switch it off for the agents
             that should not carry it, or copy it into the pool under another name.
           </p>
         </>

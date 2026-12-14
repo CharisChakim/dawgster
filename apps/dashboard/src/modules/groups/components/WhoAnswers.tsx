@@ -53,7 +53,7 @@ export function WhoAnswers({
         options={[
           { value: DEFAULT, label: "Default" },
           { value: REQUIRED, label: "A tag is needed" },
-          ...offered.map((agent) => ({ value: agentChoice(agent.id), label: agent.name, ...(agent.id === orchestrator ? { detail: "Orchestrator" } : {}) })),
+          ...offered.map((agent) => ({ value: agentChoice(agent.id), label: agent.name, ...(agent.id === orchestrator ? { detail: "Team lead" } : {}) })),
         ]}
         value={picked}
         onChange={(next) => {

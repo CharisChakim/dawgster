@@ -127,7 +127,7 @@ describe("opening and closing", () => {
       picker()!.click();
       await eventually(() => listed().length === 2, 2_000, "the agents");
       // The orchestrator first and marked, as every list of agents has it; each with what it is for.
-      expect(listed()).toEqual(["NouvaOrchestrator", "Nixengineer"]);
+      expect(listed()).toEqual(["NouvaTeam lead", "Nixengineer"]);
       pressKey("Escape");
       await eventually(() => listed().length === 0, 2_000, "the list put away");
       expect(staying()).toBe(true);
@@ -207,7 +207,7 @@ describe("which agent it opens on", () => {
       (card()!.querySelector('button[aria-label^="Chatting with Nouva"]') as HTMLElement).click();
       await eventually(() => card()!.querySelectorAll("li button").length === 2, 2_000, "the agents");
       // The one it is on is marked.
-      expect([...card()!.querySelectorAll('li button[aria-current="true"]')].map((row) => row.textContent)).toEqual(["NouvaOrchestrator"]);
+      expect([...card()!.querySelectorAll('li button[aria-current="true"]')].map((row) => row.textContent)).toEqual(["NouvaTeam lead"]);
       ([...card()!.querySelectorAll("li button")].find((row) => row.textContent?.startsWith("Nix")) as HTMLElement).click();
       await eventually(() => boxIn(card())?.getAttribute("placeholder") === "Message Nix…", 3_000, "Nix's conversation");
       expect(card()!.getAttribute("aria-label")).toBe("Chat with Nix");
@@ -529,7 +529,7 @@ describe("the model and effort its conversation is answered with", () => {
         expect(picker()!.hasAttribute("data-picked")).toBe(false);
         // Between the agent and New chat: the bar's other buttons are where they were.
         const bar = [...card()!.querySelectorAll("header > *")].map((one) => one.getAttribute("aria-label") ?? "");
-        expect(bar.map((label) => label.split(/[:.]| with /)[0])).toEqual(["Chatting", "Model and effort for this conversation", "Start a new conversation", "Open this conversation in Chats", "Minimize the chat"]);
+        expect(bar.map((label) => label.split(/[:.]| with /)[0])).toEqual(["Move the chat sideways", "Chatting", "Model and effort for this conversation", "Start a new conversation", "Open this conversation in Chats", "Minimize the chat"]);
 
         picker()!.click();
         await eventually(() => level("high") !== undefined, 3_000, "the panel's levels");
@@ -630,7 +630,7 @@ describe("the model and effort its conversation is answered with", () => {
       await open(host);
       await eventually(() => newChat() !== null, 3_000, "the bar");
       expect(picker()).toBeNull();
-      expect([...card()!.querySelectorAll("header > *")]).toHaveLength(4);
+      expect([...card()!.querySelectorAll("header > *")]).toHaveLength(5);
     });
   });
 

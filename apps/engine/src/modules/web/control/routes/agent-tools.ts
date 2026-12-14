@@ -16,7 +16,7 @@ import type { ControlApp, ControlDeps } from "../types.ts";
 import { jsonBody } from "../payloads.ts";
 import { NOT_CHANGED, NOT_RUNNING, NOT_SAVED, notSaved } from "../plain.ts";
 
-/** Each part of an agent's cat a save can be refused for, as its Look tab names it. */
+/** Each part of an agent's avatar a save can be refused for, as its Look tab names it. */
 const LOOK_FIELDS: Record<keyof AgentLook, string> = {
   fur: "the fur",
   pattern: "the pattern",
@@ -25,6 +25,7 @@ const LOOK_FIELDS: Record<keyof AgentLook, string> = {
   hat: "the hat",
   accessory: "the accessory",
   eyes: "the eyes",
+  ears: "the ears",
 };
 
 export function registerAgentToolRoutes(control: ControlApp, deps: ControlDeps): void {

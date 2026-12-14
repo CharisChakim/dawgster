@@ -1,12 +1,3 @@
-/**
- * Home: the greeting, three cards, and the agents. The greeting says in a line what is going on, with the box's state
- * in its corner and its warnings under it. The cards say what Work's overview says, each in a third of the page: what
- * waits for the person (who asked, and how many answers and memory facts), the first mission on the road, and the
- * day's automations as the last one, now and the next. Each keeps its place whatever it holds and opens where its
- * subject is answered or listed whole: Home answers nothing itself. Then the Office's picture with each agent as a
- * chip, and today's use at the foot.
- */
-
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "@/commons/lib/api";
@@ -17,10 +8,10 @@ import { useNow } from "@/commons/hooks/use-now";
 import { useWaitingSteps } from "@/commons/hooks/use-waiting-steps";
 import { MOVING_MISSIONS, missionsWaiting, useNeedsYou } from "@/commons/hooks/use-needs-you";
 import { dayBeats } from "@/commons/lib/automation-day";
-import { anyRunning, runningNow } from "@/commons/lib/job-words";
-import { onTheRoad } from "@/commons/lib/mission-road";
+import { roadsWithHeldUp } from "@/commons/lib/mission-road";
 import { EmptyState } from "@/commons/components/ui/ui";
-import { Hero } from "./components/Hero";
+import { PinnedPages } from "@/commons/components/artifacts/PinnedPages";
+import { Hero, Pack } from "./components/Hero";
 import { HomeLoading } from "./components/HomeLoading";
 import { WaitingForYou } from "./components/WaitingForYou";
 import { RoadCard } from "./components/RoadCard";
@@ -32,7 +23,6 @@ import { SetupNotes } from "./components/SetupNotes";
 import { summaryLine, waitsElsewhere } from "./lib/home-words";
 import { QUIET, pickMoment } from "./moments";
 
-const RUNNING_MS = 5_000;
 const SETTLED_MS = 30_000;
 
 export default function HomePage() {
@@ -41,7 +31,6 @@ export default function HomePage() {
   const approvals = useQuery({ queryKey: ["approvals"], queryFn: api.approvals, refetchInterval: 5_000, retry: false });
   const missions = useQuery({ queryKey: MOVING_MISSIONS, queryFn: () => api.missions(), refetchInterval: 15_000, retry: false });
   // Work's overview's own keys and reads: what is answered or stopped there is gone from here too.
-  const jobs = useQuery({ queryKey: ["jobs", "list", ""], queryFn: () => api.jobs(), refetchInterval: (query) => (anyRunning(query.state.data?.jobs ?? []) ? RUNNING_MS : SETTLED_MS), retry: false });
   const automations = useQuery({ queryKey: ["automations", "list", "mine"], queryFn: () => api.automations(), refetchInterval: SETTLED_MS, retry: false });
   const runs = useQuery({ queryKey: ["cron", "recent-runs"], queryFn: () => api.cronRuns(200), refetchInterval: SETTLED_MS, retry: false });
   const needs = useNeedsYou();
@@ -63,7 +52,7 @@ export default function HomePage() {
   }
 
   const all = missions.data?.missions ?? [];
-  const roads = onTheRoad(all);
+  const roads = roadsWithHeldUp(all);
   const awake = agents.filter((agent) => agent.enabled && agent.state === "running" && agent.activity?.activity !== "asleep").length;
   const name = me.data?.user?.displayName?.trim() || "";
   // What waits, by its kind: the facts Memory proposes, and everything else, which is answered on Work and its pages.
@@ -75,18 +64,19 @@ export default function HomePage() {
 
   return (
     <div className="space-y-6">
-      <Hero name={name} line={summaryLine(awake, roads.length, answers, needs.facts)} {...(agents[0] ? { agentId: agents[0].id } : {})} aside={<BoxLine health={health.data} agents={status.data?.agents ?? []} />} />
+      <Hero name={name} line={summaryLine(awake, roads.length, answers, needs.facts)} />
       <BoxWarnings health={health.data} />
-
-      {/* A grid's column is as wide as its widest word unless its cards may be narrower: a path in one card pushed the next. */}
-      <div className="grid grid-cols-1 gap-4 *:min-w-0 lg:grid-cols-3">
-        <WaitingForYou askers={askers} answers={answers} facts={needs.facts} elsewhere={waitsElsewhere(needs)} resting={resting} />
-        <RoadCard missions={roads} helpers={runningNow(jobs.data?.jobs ?? []).length} nameOf={nameOf} />
-        <DayCard beats={beats} nameOf={nameOf} />
+      <div className="grid min-w-0 grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(18rem,31%)]">
+        <Pack agents={agents} orchestrator={status.data?.orchestrator ?? null} actor={me.data?.actor ?? ""} />
+        <aside aria-label="Today" className="grid min-w-0 *:min-w-0 divide-y divide-base-content/10 rounded-3xl border border-base-content/10 bg-base-100 xl:row-span-2">
+          <WaitingForYou askers={askers} answers={answers} facts={needs.facts} elsewhere={waitsElsewhere(needs)} resting={resting} />
+          <RoadCard missions={roads} nameOf={nameOf} />
+          <DayCard beats={beats} nameOf={nameOf} />
+        </aside>
+        <OfficeTeaser agents={status.data?.agents ?? []} orchestrator={status.data?.orchestrator ?? null} />
       </div>
-
-      <OfficeTeaser agents={status.data?.agents ?? []} orchestrator={status.data?.orchestrator ?? null} />
-
+      <PinnedPages />
+      <BoxLine health={health.data} agents={status.data?.agents ?? []} />
       <UsageCard />
       <SetupNotes />
     </div>

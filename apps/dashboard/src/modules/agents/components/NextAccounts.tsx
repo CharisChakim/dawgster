@@ -59,7 +59,7 @@ export function NextAccounts({ agentId, agentName, data, admin, onSaved }: { age
           </ol>
         ) : (
           <p className="text-base-content/65 text-xs" data-no-next-account>
-            {data.noModel ? `None yet: at its limit, ${agentName} cannot answer until the limit ends.` : `None yet: at its limit, Nouride's own model for ${agentName} answers until the limit ends.`}
+            {data.noModel ? `None yet: at its limit, ${agentName} cannot answer until the limit ends.` : `None yet: at its limit, the default model for ${agentName} answers until the limit ends.`}
           </p>
         )}
         {more.length > 0 ? (

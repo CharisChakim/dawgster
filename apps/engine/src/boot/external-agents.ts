@@ -6,7 +6,7 @@
 
 import type { ProjectSkills } from "@nouride/persona";
 import type { GlobalConfig } from "@nouride/shared";
-import { dirname, join, type CommandIsolation, type MachineSpec } from "@nouride/runtime";
+import { dirname, join, readMemoryUse, type CommandIsolation, type MachineSpec } from "@nouride/runtime";
 import type { SecretStore } from "@nouride/secrets";
 import { cliAccountsState, cliLeftRunningState, cliLimitsState, cliNewestState, cliSignInChecksState, externalEffortsState, externalInstructionsState, externalModelsState, externalSessionsState, externalVersionsState } from "@/commons/daemon-state.ts";
 import type { StateRows } from "@/commons/daemon-state.store.ts";
@@ -59,6 +59,10 @@ export function startExternalAgents(params: { config: GlobalConfig; state: State
     mcpUrl: () => agentMcpUrl(params.config.dashboard.host, params.port?.()),
     // The machine as boot read it, the daemon's own cgroup limit among it: the machine's whole memory said a CLI fitted
     // in a unit capped at 96 MiB.
+    memoryPressure: () => {
+      const { usedBytes, totalBytes } = readMemoryUse();
+      return usedBytes !== null && totalBytes > 0 && usedBytes >= totalBytes * 0.9;
+    },
     room: () => params.commands.commandsMaxBytes ?? params.machine.memoryBytes,
     newest: new NewestVersions({ kept: cliNewestState(params.state) }),
     projectSkills: (agent) => params.projectSkills.forAgent(agent),

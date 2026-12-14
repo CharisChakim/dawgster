@@ -19,6 +19,7 @@ import { CopyButton } from "@/commons/components/ui/CopyButton";
 import { badgeState, editionLabel, useUpdate } from "@/commons/hooks/use-update";
 import { ago, formatBytes } from "@/commons/lib/format";
 import { isAdmin, useMe } from "@/commons/lib/session";
+import { GaugePreference } from "@/commons/components/layout/ServerGauge";
 import { Meter } from "./components/Meter";
 import { ceilingWords, commandsWords, inUseWords, shareOf, upFor } from "./lib/words";
 
@@ -46,17 +47,17 @@ function FolderSizes() {
   });
   const read = sizes.data;
   if (!read || (read.state === "measuring" && read.totalBytes === null)) {
-    return <p className="border-t border-base-content/[0.06] pt-3 text-sm text-base-content/65">Counting how much Nouride's own files take. On a large folder this is a minute or so.</p>;
+    return <p className="border-t border-base-content/[0.06] pt-3 text-sm text-base-content/65">Counting how much Dawgster's own files take. On a large folder this is a minute or so.</p>;
   }
   if (read.totalBytes === null) {
-    return <p className="border-t border-base-content/[0.06] pt-3 text-sm text-base-content/65">How much Nouride's own files take could not be counted here.</p>;
+    return <p className="border-t border-base-content/[0.06] pt-3 text-sm text-base-content/65">How much Dawgster's own files take could not be counted here.</p>;
   }
   const largest = read.entries.slice(0, 6);
   const top = largest[0]?.bytes ?? 0;
   return (
     <div className="space-y-2 border-t border-base-content/[0.06] pt-3">
       <p className="text-sm text-base-content/85">
-        <span className="font-semibold">Nouride's own files take {formatBytes(read.totalBytes)}.</span>{" "}
+        <span className="font-semibold">Dawgster's own files take {formatBytes(read.totalBytes)}.</span>{" "}
         <span className="text-base-content/65">{read.measuredAt ? `Counted ${ago(read.measuredAt)}${read.state === "measuring" ? ", and being counted again" : ""}.` : null}</span>
       </p>
       <ul className="space-y-1.5">
@@ -112,7 +113,7 @@ export default function SystemPage() {
       <div className="space-y-6">
         <PageHeader title="System" />
         <Card>
-          <EmptyState pose="searching" title="For an admin" description="What this machine is using and the files Nouride keeps are an admin's to look at." />
+          <EmptyState pose="searching" title="For an admin" description="What this machine is using and the files Dawgster keeps are an admin's to look at." />
         </Card>
       </div>
     );
@@ -125,7 +126,7 @@ export default function SystemPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader ask={PAGE_ASKS.system} title="System" description="What this machine is using right now, and what Nouride keeps on it." />
+      <PageHeader ask={PAGE_ASKS.system} title="System" description="Check the server’s resources and storage." />
       {system.error && !read ? (
         <Card>
           <ErrorNote error={system.error} />
@@ -137,12 +138,12 @@ export default function SystemPage() {
         </div>
       ) : (
         <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
-          <Card title="RAM" description="The working memory Nouride and its agents' commands share.">
+          <Card title="RAM" description="The working memory Dawgster and its agents' commands share.">
             <div className="space-y-3">
               <Meter share={shareOf(memory.usedBytes, memory.totalBytes)} label="RAM in use" words={inUseWords(memory.usedBytes, memory.totalBytes)} />
               {ceilingWords(memory) ? <p className="text-sm text-base-content/65">{ceilingWords(memory)}</p> : null}
               <div>
-                <Row icon={<MemoryStick size={14} aria-hidden="true" />} name="Nouride itself">
+                <Row icon={<MemoryStick size={14} aria-hidden="true" />} name="Dawgster">
                   {formatBytes(memory.daemonBytes)}
                 </Row>
                 <Row icon={<MemoryStick size={14} aria-hidden="true" />} name="The agents' commands">
@@ -152,7 +153,7 @@ export default function SystemPage() {
             </div>
           </Card>
 
-          <Card title="Disk" description="The disk Nouride's files are on.">
+          <Card title="Disk" description="The disk Dawgster's files are on.">
             <div className="space-y-3">
               {disk && diskUsed !== null ? (
                 <>
@@ -160,19 +161,23 @@ export default function SystemPage() {
                   <p className="text-sm text-base-content/65">{formatBytes(disk.freeBytes)} is free.</p>
                 </>
               ) : (
-                <p className="text-sm text-base-content/65">Nouride cannot tell how large the disk is here.</p>
+                <p className="text-sm text-base-content/65">Dawgster cannot tell how large the disk is here.</p>
               )}
               <FolderSizes />
             </div>
           </Card>
 
-          <Card title="Nouride here" className="lg:col-span-2">
+          <Card title="Dawgster on this server" className="lg:col-span-2">
             <Row icon={<HardDrive size={14} aria-hidden="true" />} name="Version">
               <Version version={read.version} />
             </Row>
             <Row icon={<HardDrive size={14} aria-hidden="true" />} name="Running for">
               {upFor(read.uptimeSeconds)}
             </Row>
+            <Row icon={<Cpu size={14} aria-hidden="true" />} name="Host CPU">
+              {read.hostCpuPercent == null ? "No reading yet" : read.hostCpuPercent + "%"}
+            </Row>
+            <GaugePreference />
             <Row icon={<Cpu size={14} aria-hidden="true" />} name="Processor cores it may use">
               {read.cores}
             </Row>

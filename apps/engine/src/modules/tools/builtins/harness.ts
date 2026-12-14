@@ -132,10 +132,10 @@ export function createAgentCreateTool(options: HarnessToolOptions): Tool {
           emoji: { type: "string" },
           headline: { type: "string", description: "What it is for, one line of ≤150 characters" },
           soul: { type: "string", description: "SOUL.md body: personality, tone, behaviour rules" },
-          provider: { type: "string", description: "The provider profile of Nouride's own model for it; omit for the default" },
+          provider: { type: "string", description: "Provider profile. Omit for the default." },
           model: {
             type: "string",
-            description: "Nouride's own model for it; omit for the default. For an external agent, what answers when its CLI cannot (the CLI's own model is `external.model`)",
+            description: "Built in model or fallback if the CLI fails. Omit for default. Set the CLI model in `external.model`.",
           },
           tools: {
             type: "array",
@@ -146,17 +146,17 @@ export function createAgentCreateTool(options: HarnessToolOptions): Tool {
           enable: { type: "boolean", description: "Start it immediately (default false)" },
           external: {
             type: "object",
-            description: "A coding CLI installed here answers it instead of a model. Omit for one Nouride runs.",
+            description: "Use an installed coding CLI. Omit for the built in provider.",
             properties: {
               cli: { type: "string", description: "Its id, from `nouride agents scan`" },
               profile: { type: "string", description: "The CLI account it answers with, e.g. default" },
-              model: { type: "string", description: "The CLI's own model, as the CLI names it; omit for the CLI's default" },
+              model: { type: "string", description: "CLI model name. Omit for its default." },
             },
             required: ["cli"],
           },
           look: {
             type: "object",
-            description: "Its cat in the Office, by part; a part left out comes from its id",
+            description: "Dog avatar. Omit parts for defaults.",
             properties: Object.fromEntries(Object.values(LOOK_PARTS).map((part) => [part.key, { type: "string", enum: [...part.values] }])),
           },
         },

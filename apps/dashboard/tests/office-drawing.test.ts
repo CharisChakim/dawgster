@@ -61,7 +61,9 @@ describe("headphones, a hat since 0.8.1", () => {
     for (const [id, was] of Object.entries(before)) {
       const now = lookOf(id);
       const { hat, accessory, ...rest } = was.look;
-      expect({ id, ...now, hat: undefined, accessory: undefined }).toEqual({ id, ...rest, hat: undefined, accessory: undefined } as never);
+      const { ears, ...originalParts } = now;
+      expect(ears).toBe(now.pattern === "tabby" ? "upright" : "folded");
+      expect({ id, ...originalParts, hat: undefined, accessory: undefined }).toEqual({ id, ...rest, hat: undefined, accessory: undefined } as never);
       if (accessory !== "headphones") {
         // No headphones: the same hat and accessory.
         expect([now.hat, now.accessory]).toEqual([hat, accessory] as never);
@@ -153,6 +155,19 @@ describe("a cat whose status changes", () => {
     scene.update(narrow, as("asleep"), 1_000, false);
     expect(scene.walking("nox", 1_000)).toBe(false);
     expect(scene.positionOf("nox", 1_000)).toEqual({ x: narrow.places.get("nox")!.x, y: narrow.places.get("nox")!.y });
+  });
+
+  test("a floor that shrinks while a dog walks cannot leave it on the old floor", () => {
+    const scene = new OfficeScene({ getContext: () => null } as unknown as HTMLCanvasElement);
+    const mixed = [...as("idle"), ...["miso", "luna", "chai"].map((id) => ({ ...as("idle")[0]!, id }))];
+    const first = layoutOffice(mixed, new Map(), 0, true);
+    scene.update(first, mixed, 0, false);
+    scene.update(layoutOffice([{ ...as("asleep")[0]! }, ...mixed.slice(1)], first.homes, 0, true), as("asleep"), 50, false);
+    expect(scene.walking("nox", 100)).toBe(true);
+    const smaller = layoutOffice(as("asleep"), first.homes, 0, true);
+    scene.update(smaller, as("asleep"), 200, false);
+    const { x, y } = smaller.places.get("nox")!;
+    expect(scene.positionOf("nox", 200)).toEqual({ x, y });
   });
 
   test("with reduced motion is simply there", () => {

@@ -51,7 +51,7 @@ test("a successful save disables Save and clears the badge at once, and the next
       await eventually(() => host.textContent?.includes("SOUL.md") === true, 2_000, "the file list");
       press(host, "SOUL.md");
       // It opens as it reads (0.8.23); Edit is one click away.
-      await eventually(() => host.querySelector('button[aria-pressed="true"]')?.textContent?.trim() === "Preview", 2_000, "the file opened");
+      await eventually(() => host.querySelector('main button[aria-pressed="true"]')?.textContent?.trim() === "Preview", 2_000, "the file opened");
       press(host, "Edit");
       await eventually(() => host.querySelector("textarea")?.value === "old\n", 2_000, "the file in the editor");
 
@@ -90,7 +90,7 @@ test("a file changed under an open tab is still refused with a 409, and the edit
       await eventually(() => host.textContent?.includes("SOUL.md") === true, 2_000, "the file list");
       press(host, "SOUL.md");
       // It opens as it reads (0.8.23); Edit is one click away.
-      await eventually(() => host.querySelector('button[aria-pressed="true"]')?.textContent?.trim() === "Preview", 2_000, "the file opened");
+      await eventually(() => host.querySelector('main button[aria-pressed="true"]')?.textContent?.trim() === "Preview", 2_000, "the file opened");
       press(host, "Edit");
       await eventually(() => host.querySelector("textarea")?.value === "old\n", 2_000, "the file in the editor");
 

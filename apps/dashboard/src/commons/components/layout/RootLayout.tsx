@@ -32,9 +32,11 @@ import { menuOpenKey } from "@/commons/lib/side-menu-fold";
 import { SectionTabs } from "@/commons/components/layout/SectionTabs";
 import { SettingsBack } from "@/commons/components/layout/SettingsBack";
 import { SETTINGS, SETTINGS_HOME, isCurrent } from "./nav";
+import { WorkspaceTools } from "./WorkspaceTools";
 import { MobileWorkspaceActions, WorkspaceHeader } from "./WorkspaceHeader";
 import { Mascot } from "@/commons/components/brand/Mascot";
 import { useNeedsYou } from "@/commons/hooks/use-needs-you";
+import { useMissionNotices } from "@/commons/hooks/use-mission-notices";
 import { cn } from "@/commons/lib/utils";
 
 /** The browser tab says how many things wait for you, so a tab in the background still tells you. */
@@ -83,13 +85,13 @@ function HomeAppBack({ className }: { className: string }) {
 }
 
 /** The phone's sticky header, tucked away while scrolling down or reading a whole-screen conversation. */
-function PhoneHeader({ headerRef, shown, phoneChat, admin }: { headerRef: Ref<HTMLElement>; shown: boolean; phoneChat: boolean; admin: boolean }) {
+function PhoneHeader({ launcher, headerRef, shown, phoneChat, admin }: { launcher: Ref<HTMLDivElement>; headerRef: Ref<HTMLElement>; shown: boolean; phoneChat: boolean; admin: boolean }) {
   return (
     <header
       ref={headerRef}
       inert={!shown}
       className={cn(
-        "bg-app-bar sticky top-0 z-30 flex h-[calc(3.5rem+env(safe-area-inset-top))] shrink-0 items-center gap-2 border-b border-base-content/[0.07] px-4 pt-[env(safe-area-inset-top)] transition-[translate] duration-200 ease-out lg:hidden",
+        "bg-app-bar sticky top-0 z-30 flex h-[calc(3.5rem+env(safe-area-inset-top))] shrink-0 items-center gap-1 border-b border-base-content/[0.07] px-2 sm:px-4 pt-[env(safe-area-inset-top)] transition-[translate] duration-200 ease-out lg:hidden",
         !shown && "-translate-y-full",
         phoneChat && "max-md:hidden",
       )}
@@ -97,9 +99,10 @@ function PhoneHeader({ headerRef, shown, phoneChat, admin }: { headerRef: Ref<HT
       {inHomeApp() && <HomeAppBack className="-mr-1" />}
       <Link to="/" className="flex min-h-11 shrink-0 items-center gap-2.5 rounded-xl focus-visible:ring-2 focus-visible:ring-secondary/60">
         <Mascot pose="head" decorative className="w-7" />
-        <span className="text-base font-extrabold tracking-tight">Dawgster</span>
+        <span className="text-base font-extrabold tracking-tight max-[350px]:hidden">Dawgster</span>
       </Link>
       <MobileWorkspaceActions admin={admin} />
+      <div ref={launcher} className="shrink-0 empty:hidden" />
     </header>
   );
 }
@@ -133,10 +136,13 @@ export function RootLayout() {
    * document, as every other does.
    */
   const fillsViewport = useMatches({ select: (matches) => matches.some((match) => match.staticData.fillsViewport === true) });
+  /** A page that is the whole window (`fullScreen`): signed in, with nothing of the shell around it. */
+  const fullScreen = useMatches({ select: (matches) => matches.some((match) => match.staticData.fullScreen === true) });
   const gate = useGate(pathname, search);
   const navigate = useNavigate();
   const [theme, toggleTheme] = useTheme();
   /** More, on a phone: the menu's other pages, as a sheet that slides up over the page. */
+  const [launcher, setLauncher] = useState<HTMLDivElement | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
   const laptop = useLaptop();
   /** What scrolls the page, and the header in it, read for whether the header is up as it scrolls (`useHead`). */
@@ -154,9 +160,11 @@ export function RootLayout() {
    * `CompactSidebar`). On a page where it never folds, the key is one nothing writes.
    */
   const foldsUnder = menuOpenKey(pathname);
-  const [menuOpen, setMenuOpen] = useKept(foldsUnder ?? "nouride-menu-never-folds", false, isBoolean);
+  const [menuOpen, setMenuOpen] = useKept(foldsUnder ?? "dawgster-team-open", foldsUnder === null, isBoolean);
   const { total } = useNeedsYou();
   useTitle(total);
+  // A mission that ends or needs the reader is said on any page (`use-mission-notices.ts`).
+  useMissionNotices();
   // Whether this is a paired Box decides whether My Box exists (see `NavItem.boxOnly`). Stale for a
   // minute is fine: it changes only with the binary or a flash.
   const health = useQuery({ queryKey: ["health"], queryFn: api.health, staleTime: 60_000 });
@@ -202,17 +210,7 @@ export function RootLayout() {
 
   const chromeless = chromelessPath(pathname);
 
-  if (chromeless) {
-    return (
-      <div className="bg-base-200/50 min-h-dvh text-base-content selection:bg-primary/20 *:animate-fade">
-        <ReconnectingBanner offline={gate.offline} />
-        {newBuild && <NewBuildBar />}
-        {/* No header here, and nothing held to the window: each of these pages draws its own way back to Nouride Home
-            inside its content (`HomeAppLeave`). */}
-        <Outlet />
-      </div>
-    );
-  }
+  if (chromeless || fullScreen) return <BarePage offline={gate.offline} newBuild={newBuild} whole={fullScreen} />;
 
   const where = { admin: isAdmin(gate.principal), onBox };
   const routeSearch = new URLSearchParams(search);
@@ -222,10 +220,10 @@ export function RootLayout() {
   // there; on a phone a conversation is the whole screen (`chat-place.ts`).
   const chats = onChats(pathname);
   const settingsPage = pathname === SETTINGS_HOME || SETTINGS.some(({ items }) => items.some((item) => isCurrent(item, pathname)));
-  const compact = foldsUnder !== null && !menuOpen;
+  const compact = !menuOpen;
   const phoneChat = chatOpen(pathname, search);
 
-  const phoneHeader = !laptop && <PhoneHeader headerRef={headerRef} shown={headShown} phoneChat={phoneChat} admin={where.admin} />;
+  const phoneHeader = !laptop && <PhoneHeader launcher={setLauncher} headerRef={headerRef} shown={headShown} phoneChat={phoneChat} admin={where.admin} />;
   const sidebar = (
     <Sidebar
       pathname={menuPath}
@@ -236,20 +234,21 @@ export function RootLayout() {
       signOut={signOut}
       inSheet={!laptop}
       onNavigate={() => setMoreOpen(false)}
-      {...(foldsUnder !== null && laptop ? { onFold: () => setMenuOpen(false) } : {})}
+      {...(laptop ? { onFold: () => setMenuOpen(false) } : {})}
     />
   );
 
   return (
     /* The page's edges kept clear of a phone's notch, side and top, with `viewport-fit=cover` in index.html: on a
        desktop each inset is 0. The bottom is each page's own (`PAGE_BOTTOM`), past the tab bar that floats there. */
+    <WorkspaceTools key={gate.principal?.actor} actor={gate.principal?.actor ?? "local"} where={where} historyPage={pathname === "/update"} onOpen={() => setMoreOpen(false)}>
     <div className="workspace-shell flex h-dvh flex-col overflow-hidden pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] text-base-content selection:bg-secondary/20">
       {/* Beside the menu, not in it: folded, the menu that holds Sign out on a phone is not drawn on a laptop. */}
       {signOutDialog}
       {/* The sidebar, drawn once: fixed beside the page from a laptop's width up, and below it More, a sheet as every
           sheet is (`Sheet`): its head Nouride's name and a close, a swipe down on it puts it away. */}
       {laptop ? (
-        <div className="fixed inset-y-0 left-0 z-30 flex bg-base-300">
+        <div className="pack-rail fixed inset-y-0 left-0 z-30 flex bg-base-200 text-base-content">
           {compact ? <CompactSidebar pathname={menuPath} where={where} onExpand={() => setMenuOpen(true)} theme={theme} toggleTheme={toggleTheme} signOut={signOut} /> : sidebar}
         </div>
       ) : (
@@ -259,8 +258,8 @@ export function RootLayout() {
         </Sheet>
       )}
 
-      <div className={cn("flex h-full min-h-0 flex-1 flex-col overflow-hidden", compact ? "lg:pl-[4.75rem]" : "lg:pl-60")}>
-        {laptop && !chats && <WorkspaceHeader pathname={menuPath} where={where} />}
+      <div className={cn("flex h-full min-h-0 flex-1 flex-col overflow-hidden", !ownsViewport && "max-lg:pb-[calc(4.5rem+env(safe-area-inset-bottom))]", compact ? "lg:pl-[4.75rem]" : "lg:pl-[18.75rem]")}>
+        {laptop && !chats && <WorkspaceHeader launcher={setLauncher} pathname={menuPath} where={where} />}
         <div className="workspace-surface flex min-h-0 flex-1 flex-col overflow-hidden">
           <ReconnectingBanner offline={gate.offline} />
           <RestartPendingBar />
@@ -307,7 +306,23 @@ export function RootLayout() {
 
       <TabBar pathname={pathname} more={moreOpen} onMore={() => setMoreOpen((open) => !open)} onTab={() => setMoreOpen(false)} phoneChat={phoneChat} />
       {/* A chat over every page but the one that is the chat: there the conversation is the page, and its box is at the foot. */}
-      {!chats && <FloatingChat pathname={pathname} hideLauncher={settingsPage} />}
+      {!chats && <FloatingChat launcher={launcher} pathname={pathname} hideLauncher={settingsPage} />}
+    </div>
+    </WorkspaceTools>
+  );
+}
+
+/**
+ * A page with nothing of the shell around it. The sign-in and setup pages scroll as documents; each draws its own way
+ * back to Nouride Home inside its content (`HomeAppLeave`). One that is the whole window (`whole`, an artifact full
+ * screen) is held to it, and draws its own way back to the chat it came from.
+ */
+function BarePage({ offline, newBuild, whole }: { offline: boolean; newBuild: boolean; whole: boolean }) {
+  return (
+    <div className={cn("text-base-content selection:bg-primary/20", whole ? "bg-base-100 h-dvh overflow-hidden" : "bg-base-200/50 min-h-dvh *:animate-fade")}>
+      <ReconnectingBanner offline={offline} />
+      {newBuild && !whole && <NewBuildBar />}
+      <Outlet />
     </div>
   );
 }

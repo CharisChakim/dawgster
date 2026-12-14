@@ -53,7 +53,7 @@ describe("Free in its folder, as the server it runs on makes it", () => {
     answer({ "/status": status({ ...ON_CLAUDE }), ...page(brain({ sharesUser: true } as Partial<AgentCli>)) });
     await renderPage("/agents/nouva/cli", async (host) => {
       await eventually(() => free(host) !== "", 3_000, "the presets");
-      expect(free(host)).toBe("Works without asking. On this server it is not held to its folder: it can do anything Nouride can.");
+      expect(free(host)).toBe("Works without asking. On this server it is not held to its folder: it can do anything Dawgster can.");
       // It can be picked there: nothing is switched off.
       expect([...host.querySelectorAll<HTMLInputElement>('input[name="preset"]')].map((input) => input.disabled)).toEqual([false, false, false]);
     });
@@ -93,9 +93,9 @@ describe("an agent on a coding app with no model of its own", () => {
     let out: unknown[] = [];
     answer({ "/status": status({ ...ON_CLAUDE, provider: "", model: "" }), ...page(brain(more)), "/providers": providers(list) });
     await renderPage("/agents/nouva/cli", async (host) => {
-      await eventually(() => card(host) !== null || text(host).includes("Nouride's own model for"), 3_000, "the foot of the tab");
+      await eventually(() => card(host) !== null || text(host).includes("Default model for"), 3_000, "the foot of the tab");
       const section = card(host)?.closest("section, div.card, [class*=rounded]") ?? null;
-      out = [card(host)?.dataset.noOwnModel ?? null, links(card(host)), text(host).includes("Nouride's own model for"), text(host).includes("a guess"), text(host).includes("Model Tiers"), text(section).slice(0, 400)];
+      out = [card(host)?.dataset.noOwnModel ?? null, links(card(host)), text(host).includes("Default model for"), text(host).includes("a guess"), text(host).includes("Model Tiers"), text(section).slice(0, 400)];
     });
     return out;
   };
@@ -127,7 +127,7 @@ describe("an agent on a coding app with no model of its own", () => {
   test("one that has a model keeps its settings whatever the providers are", async () => {
     answer({ "/status": status({ ...ON_CLAUDE }), ...page(brain()), "/providers": providers(nougate("off")) });
     await renderPage("/agents/nouva/cli", async (host) => {
-      await eventually(() => text(host).includes("Nouride's own model for"), 3_000, "its own model");
+      await eventually(() => text(host).includes("Default model for"), 3_000, "its own model");
       expect(card(host)).toBeNull();
     });
   });

@@ -23,24 +23,24 @@ export interface Budget {
 /** Source files over `MAX_CODE_LINES`. */
 export const BUDGET: Record<string, Budget> = {
   "packages/policy/src/hardline.ts": {
-    lines: 570,
+    lines: 576,
     why: "a security classifier: what an agent may never do without a human, the list as the host has it, and credential paths read word by word, asked of a path too. It grows by a rule; a second way: own file",
   },
   "apps/engine/src/modules/config/schema.docs.ts": {
-    lines: 495,
-    why: "one annotation per setting, the list `config explain` and the dashboard read; it grows by an entry (the weekly tidy's two, now), and splitting it would hide the list it is",
+    lines: 503,
+    why: "one annotation per setting, the list `config explain` and the dashboard read; it grows by an entry (the tiers' two efforts, now), and splitting it would hide the list it is",
   },
   "apps/engine/src/modules/web/control/routes/chat.ts": {
-    lines: 446,
-    why: "the dashboard chat's routes together: upload, send with its page and model, live, transcripts with the asked agents' answers, files, delete, each answer held to the wire's type and to whose it is",
+    lines: 448,
+    why: "the dashboard chat's routes together: upload, send with its page and model, live with a running call's line, transcripts with asked agents' answers, files, delete, each held to its type and owner",
   },
   "apps/engine/src/modules/external-agents/index.ts": {
-    lines: 710,
-    why: "the service the agents' CLIs run under: connections, sessions (a chat's, a helper's by key), sign-ins, models and one a session kept, lent tools and their key, versions, installs, use, masked words",
+    lines: 756,
+    why: "the idle sweep retains a warm worker per CLI, shortens resumable sessions under memory pressure and leaves active turns and background work alone",
   },
   "apps/engine/src/modules/external-agents/runner.ts": {
-    lines: 518,
-    why: "one turn of a CLI from its session to its answer: its key, mode and model (a kept one marked), each prompt, what a session is told first, steering, usage, calls, masking, its own web reads told on",
+    lines: 522,
+    why: "one turn of a CLI from its session to its answer: its key, mode and model, each prompt and when it runs, what a session is told first, steering, usage, calls, masking, its own web reads told on",
   },
   "apps/engine/src/modules/cron/cron.store.ts": {
     lines: 498,
@@ -51,7 +51,7 @@ export const BUDGET: Record<string, Budget> = {
     why: "the ticker: claim, catch up, run now, each kind's dispatch (+4: a mission drafted, its notice waited for), a step run's hands. Step runs are `step-runs.ts`, a job's end `ending.ts`, quiet `quiet.ts`",
   },
   "packages/persona/src/config.ts": {
-    lines: 470,
+    lines: 472,
     why: "a pack's `config.toml` mapped field by field, so each refusal names its file and field: one list, the pack's schema (a line: a CLI's pack needs no provider). Its MCP readers are the seam past a field",
   },
   "apps/engine/src/modules/jobs/jobs.store.ts": {
@@ -60,44 +60,44 @@ export const BUDGET: Record<string, Budget> = {
   },
 
   "apps/engine/src/boot/missions.ts": {
-    lines: 419,
+    lines: 421,
     why: "the missions' wiring: every port of the service bound to the daemon's parts, where to read what a mission reaches: learning, a CLI's leftovers, its model, report and brief sent, its agent's tool off",
   },
   "apps/engine/src/modules/tools/registry.ts": {
-    lines: 467,
-    why: "the built-in tools and one agent's toolset made of them: what it is offered, how each is gated and masked, what its prompt is told; what the daemon hands out itself, `secret_save` on a coding CLI too",
+    lines: 472,
+    why: "Dawgster keeps the effective command bindings for prompt and execution consistent with Vault restrictions after the 0.8.64 tool changes.",
   },
   "apps/engine/src/modules/tools/builtins/exec.ts": {
     lines: 436,
     why: "the exec tool's gate and run: each check a command passes before it starts, in order and rechecked in `execute`; a coding CLI's call waits what its minute has left after a person's answer, or is a job",
   },
   "apps/engine/src/modules/tools/builtins/files.ts": {
-    lines: 429,
-    why: "the file tools (`read`, `write`, `edit`, `multi_edit`) with what each declares to the executor, and the one `resolve` every path goes through, so the path guards are read in one place; one import",
+    lines: 456,
+    why: "the file tools (`read`, `write`, `edit`, `multi_edit`), the one `resolve` every path goes through and each read via what it opened, so the guards and a window's answers are in one place",
   },
   "apps/engine/src/modules/tools/approvals.store.ts": {
-    lines: 523,
-    why: "the approval gate: one table and the requests in flight, asked, queued per chat, answered once and kept across a restart, over one set of maps every step reads and writes",
+    lines: 535,
+    why: "the approval gate: one table and the requests in flight, asked, queued per chat, answered once, kept across a restart, and what a chat said no to, so a folder is not asked for again",
   },
   "apps/engine/src/modules/turns/turns.store.ts": {
-    lines: 515,
-    why: "the turn record and the question it asked, its causes, the clause leaving a delegate's turns out of a conversation, the queries using it, asks and answers handed on (chat, asked agent, memory), marks",
+    lines: 517,
+    why: "the turn record and the question it asked, its causes, the clause leaving a delegate's turns out of a conversation, the queries using it, asks and answers handed on, marks, a running call's line",
   },
   "apps/engine/src/modules/missions/missions.ts": {
-    lines: 609,
-    why: "the missions' one service (start, dispatcher, a turn's shape and tier, its end, the model it works on, ask, stop, pause, continue, retries, slots, jobs, what commands left); a start's brief",
+    lines: 630,
+    why: "the missions' one service (start, dispatcher and who a mission follows, a turn's shape and tier, its end, its model, ask, stop, pause, retries, slots, jobs, a brief, files given and handed back)",
   },
   "packages/gateways/src/channels/telegram/gateway.ts": {
-    lines: 408,
-    why: "one Telegram connection: the bot it starts and what it waits on, its poll and what a failed one becomes, sends in parts at Telegram's pace, files, edits, buttons, the menu; words in files beside",
+    lines: 416,
+    why: "one Telegram connection: the bot it starts and waits on, its poll and a failed one, sends in parts at Telegram's pace, files, edits, buttons and links a refusal keeps, the menu; words beside",
   },
   "packages/gateways/src/commons/resilience.ts": {
     lines: 457,
     why: "what every gateway inherits: the connect loop and its teardown, backoff, a budget handed back, slow tries once spent, one connect more outside it, health checks, the send buffer and what drops it",
   },
   "packages/gateways/src/channels/discord/gateway.ts": {
-    lines: 438,
-    why: "one Discord connection: its client's events, sends in parts at Discord's pace, edits, the one-message limit and a written id, files as a set, buttons, presence, reconnect, a login's timeout with why",
+    lines: 450,
+    why: "one Discord connection: its client's events, sends in parts at Discord's pace, edits, the one-message limit, files as a set, buttons and links a refusal keeps, presence, reconnect, a login's timeout",
   },
   "apps/engine/src/modules/pipeline/inbound.ts": {
     lines: 405,
@@ -120,16 +120,16 @@ export const BUDGET: Record<string, Budget> = {
     why: "the SQL lint: one reader of the code's SQL and three judges of it (text rules, plans, floors), and its lists of what is let through, one entry a line, which is how it grows; the plan half is the seam",
   },
   "packages/gateways/src/channels/whatsapp/gateway.ts": {
-    lines: 483,
-    why: "the WhatsApp adapter's one state machine (bridge up, number linked, sends held) every handler reads and writes, a logout waited for, one logout signal checked, a number linked again",
+    lines: 484,
+    why: "the WhatsApp adapter's one state machine (bridge up, number linked, sends held) every handler reads and writes, a logout waited for and checked, a number linked again, links as lines",
   },
 };
 
 /** Test files over `MAX_TEST_CODE_LINES`; new cases go in a file of their own. */
 export const TEST_BUDGET: Record<string, Budget> = {
   "apps/engine/tests/external-agents/runner.test.ts": {
-    lines: 1_277,
-    why: "a CLI's turns against the fake CLI, each on the one `setup` that starts it: accounts, limits, sign-in, presets, modes, efforts, earlier talk, lent tools, questions, its words before a step by itself",
+    lines: 1_323,
+    why: "one fake CLI setup exercises turns, account limits and tools, including the two agent idle sweep, independent sessions, resumption and protected commands",
   },
   "apps/engine/tests/pipeline/pipeline.test.ts": {
     lines: 3_853,

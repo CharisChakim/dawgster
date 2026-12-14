@@ -30,7 +30,7 @@ export default function TransferPage() {
 
   return (
     <div className="space-y-6 *:animate-fade">
-      <PageHeader ask={admin ? PAGE_ASKS.transfer : undefined} title="Export and import" description="Take everything this Nouride holds to another machine as one file, or bring such a file in here." />
+      <PageHeader ask={admin ? PAGE_ASKS.transfer : undefined} title="Export and import" description="Take everything this installation holds to another machine as one file, or bring such a file in here." />
       {!admin ? (
         <EmptyState icon={ShieldCheck} title="Only an admin can do this" description="A file like this holds every chat and memory, and bringing one in replaces them." />
       ) : (

@@ -54,7 +54,7 @@ const row = (mode = "", efforts?: Record<string, string[]>): CliRow => ({
   instructionFile: "AGENTS.md",
 });
 
-function setup(options: { fetch?: typeof fetch; authenticateMs?: number; row?: Partial<CliRow>; heldQuietMs?: number; tokens?: Record<string, string>; external?: Record<string, unknown>; mode?: string; efforts?: Record<string, string[]>; effort?: string; answer?: ApprovalOutcome; permissions?: "folder" | "risky" | "all"; model?: string; persona?: Record<string, string>; onText?: (delta: string) => void; onPreamble?: ExecutorDeps["onPreamble"]; stopGraceMs?: number; profileInstruction?: boolean; quietMs?: number; commandsUnder?: (pid: number) => number; kept?: Record<string, string>; left?: { load(): Record<string, OwnChat>; save(left: Record<string, OwnChat>): void }; onAsk?: () => void; orchestrator?: string; scan?: (row: CliRow) => Promise<ScannedCli> } = {}) {
+function setup(options: { memoryPressure?: () => boolean; fetch?: typeof fetch; authenticateMs?: number; row?: Partial<CliRow>; heldQuietMs?: number; tokens?: Record<string, string>; external?: Record<string, unknown>; mode?: string; efforts?: Record<string, string[]>; effort?: string; answer?: ApprovalOutcome; permissions?: "folder" | "risky" | "all"; model?: string; persona?: Record<string, string>; onText?: (delta: string) => void; onPreamble?: ExecutorDeps["onPreamble"]; stopGraceMs?: number; profileInstruction?: boolean; quietMs?: number; commandsUnder?: (pid: number) => number; kept?: Record<string, string>; left?: { load(): Record<string, OwnChat>; save(left: Record<string, OwnChat>): void }; onAsk?: () => void; orchestrator?: string; scan?: (row: CliRow) => Promise<ScannedCli> } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "external-runner-"));
   dirs.push(dir);
   // The agent's own folder, which boot makes for every agent.
@@ -76,6 +76,7 @@ function setup(options: { fetch?: typeof fetch; authenticateMs?: number; row?: P
     ...(options.heldQuietMs !== undefined ? { heldQuietMs: options.heldQuietMs } : {}),
     ...(options.commandsUnder ? { commandsUnder: options.commandsUnder } : {}),
     ...(options.left ? { leftRunning: options.left } : {}),
+    ...(options.memoryPressure ? { memoryPressure: options.memoryPressure } : {}),
     ...(options.fetch ? { fetch: options.fetch } : {}),
     ...(options.authenticateMs !== undefined ? { authenticateMs: options.authenticateMs } : {}),
     ...(options.orchestrator ? { orchestrator: () => options.orchestrator } : {}),
@@ -213,7 +214,7 @@ describe("a turn of an external agent", () => {
 
   test("the preset is the CLI's mode and the model its option, set once on the session it opened", async () => {
     // Where each agent is its own user — the only place Free in its folder runs as itself.
-    runAgentCommandsThrough({ prefix: () => ["env"], put: () => [] });
+    runAgentCommandsThrough({ prefix: () => ["env"], put: () => [], putUnder: () => [], getUnder: () => [] });
     const { service, runner, req } = setup({ permissions: "folder", model: "big" });
     await runner.run(req("one"));
     // The record names the pack's model, not the default the session opened on.
@@ -223,7 +224,7 @@ describe("a turn of an external agent", () => {
   });
 
   test("a preset whose row names several modes is set to the first of them the CLI's session offers", async () => {
-    runAgentCommandsThrough({ prefix: () => ["env"], put: () => [] });
+    runAgentCommandsThrough({ prefix: () => ["env"], put: () => [], putUnder: () => [], getUnder: () => [] });
     const said = async (offered: string) => {
       const { service, runner, req } = setup({ permissions: "folder", row: { modes: { folder: ["turbo", "yolo"], risky: "default", all: "default" }, env: { FAKE_MODE: "", FAKE_MODES: offered } } });
       await runner.run(req("one"));
@@ -241,7 +242,7 @@ describe("a turn of an external agent", () => {
    * outside it; in `accept-edits` it ran at once. Where the scan says the host refuses it, that mode is passed over.
    */
   test("where the host refuses the CLI's own sandbox, a preset passes over the mode that runs commands in it", async () => {
-    runAgentCommandsThrough({ prefix: () => ["env"], put: () => [] });
+    runAgentCommandsThrough({ prefix: () => ["env"], put: () => [], putUnder: () => [], getUnder: () => [] });
     const said = async (refused: boolean) => {
       const scan = async (scanned: CliRow): Promise<ScannedCli> => ({ id: scanned.id, name: scanned.name, command: scanned.command, install: "", login: false, installed: true, ...(refused ? { sandboxRefused: { presets: ["folder"], said: "unshare: unshare failed: Operation not permitted", needs: "namespace", by: "service" } } : {}) });
       const { service, runner, req } = setup({ permissions: "folder", scan, row: { modes: { folder: ["turbo", "yolo"], risky: "default", all: "default" }, ownSandbox: ["folder"], ownSandboxNeeds: "namespace", ownSandboxModes: ["turbo"], env: { FAKE_MODE: "", FAKE_MODES: "default,yolo,turbo" } } });
@@ -268,14 +269,14 @@ describe("a turn of an external agent", () => {
     expect(asks).toEqual([]);
     expect([service.sharesUser(), service.preset("folder"), service.preset(), service.preset("risky"), service.preset("all")]).toEqual([true, "folder", "risky", "risky", "all"]);
     // Each its own user: Free in its folder where none is named.
-    runAgentCommandsThrough({ prefix: () => ["env"], put: () => [] });
+    runAgentCommandsThrough({ prefix: () => ["env"], put: () => [], putUnder: () => [], getUnder: () => [] });
     expect([service.sharesUser(), service.preset("folder"), service.preset(), service.preset("risky")]).toEqual([false, "folder", "folder", "risky"]);
   });
 
   test("the orchestrator's CLI runs as its pack says, free in its folder by default, and what it asks is an admin's to answer", async () => {
     // An orchestrator on a coding CLI is free in its folder as any agent on one is. It asked before every risky action
     // whatever its pack said, and Free in its folder could not be picked for it.
-    runAgentCommandsThrough({ prefix: () => ["env"], put: () => [] });
+    runAgentCommandsThrough({ prefix: () => ["env"], put: () => [], putUnder: () => [], getUnder: () => [] });
     const free = setup({ permissions: "folder", orchestrator: "coder" });
     await free.runner.run(free.req("push the fix"));
     const freely = await free.service.connection({ config: { id: "coder", external: { cli: "fake" } }, dir: "" } as unknown as LoadedAgent);
@@ -301,7 +302,7 @@ describe("a turn of an external agent", () => {
     const agent = (permissions?: "folder" | "risky" | "all", external = true) => ({ config: { id: "coder", ...(external ? { external: { cli: "fake", ...(permissions ? { permissions } : {}) } } : {}) } }) as unknown as LoadedAgent;
     // The daemon's own user: free where it was picked, asking where no preset is named.
     expect([agent("folder"), agent(), agent("risky")].map((one) => service.freeToDelete(one))).toEqual([true, false, false]);
-    runAgentCommandsThrough({ prefix: () => ["env"], put: () => [] });
+    runAgentCommandsThrough({ prefix: () => ["env"], put: () => [], putUnder: () => [], getUnder: () => [] });
     expect([agent("folder"), agent(), agent("risky"), agent("all")].map((one) => service.freeToDelete(one))).toEqual([true, true, false, false]);
     // An agent its own model answers, or none at all, is held by the approvals.
     expect(service.freeToDelete(agent(undefined, false))).toBe(false);
@@ -314,7 +315,7 @@ describe("a turn of an external agent", () => {
   test("on Free in its folder, as its own user, what the CLI still asks is allowed by the preset, the person never asked", async () => {
     // Antigravity's least asking mode asks before what it cannot undo; an agent set to work unasked asked the person to
     // write a file in its own folder on the live box.
-    runAgentCommandsThrough({ prefix: () => ["env"], put: () => [] });
+    runAgentCommandsThrough({ prefix: () => ["env"], put: () => [], putUnder: () => [], getUnder: () => [] });
     const { runner, req, steps, asks } = setup({ permissions: "folder", row: { modes: {} } });
     const result = await runner.run(req("push the fix"));
     expect(asks).toEqual([]);
@@ -620,7 +621,7 @@ describe("a turn of an external agent", () => {
     await runner.run(req("two", { toolset: mission } as unknown as Partial<TurnRequest>));
     const written = readFileSync(join(folder, "AGENTS.md"), "utf8");
     expect(written).toContain("Long work, more than about an hour, that goes on with little from the person goes to a mission: long development");
-    expect(written).toContain("Shorter work is not a mission's: a few minutes is done here; longer, it goes to a helper or another agent in the background.");
+    expect(written).toContain('A person who asks for a mission ("misi"), however small, gets `mission`; `schedule` proposes an automation, never a mission.');
     expect(written).toContain('With the `mission` tool: action "start" drafts it (a goal, a brief and checks that prove it done); "edit" changes the draft until the person starts it. Who signs it off: the person in this chat following the work');
   });
 
@@ -683,7 +684,7 @@ describe("a turn of an external agent", () => {
 
   test("a preset or model changed between turns reaches the session already open (0.8.1)", async () => {
     // Set only when a session opened: a chat moved off "Free in its folder" kept running unasked.
-    runAgentCommandsThrough({ prefix: () => ["env"], put: () => [] });
+    runAgentCommandsThrough({ prefix: () => ["env"], put: () => [], putUnder: () => [], getUnder: () => [] });
     const { service, agent, runner, req } = setup({ permissions: "folder", model: "big" });
     await runner.run(req("one"));
     const external = agent.config.external as { permissions?: string; model?: string };
@@ -699,7 +700,7 @@ describe("a turn of an external agent", () => {
   test("a model chosen in the chat is its session's, over the agent's own, and the agent's own is back when the chat chooses none", async () => {
     // `/model` in a chat with an agent a coding CLI answers said the model was changed, and nothing was: the session
     // was set to what the agent's pack names, whatever its chat had chosen.
-    runAgentCommandsThrough({ prefix: () => ["env"], put: () => [] });
+    runAgentCommandsThrough({ prefix: () => ["env"], put: () => [], putUnder: () => [], getUnder: () => [] });
     const { service, agent, runner, req } = setup({ model: "big" });
     await runner.run(req("one"));
     await runner.run(req("two", { model: "small" }));
@@ -711,7 +712,7 @@ describe("a turn of an external agent", () => {
   });
 
   test("and where its pack names no model: the chat's while it chooses one, then the CLI's own default back", async () => {
-    runAgentCommandsThrough({ prefix: () => ["env"], put: () => [] });
+    runAgentCommandsThrough({ prefix: () => ["env"], put: () => [], putUnder: () => [], getUnder: () => [] });
     const { service, agent, runner, req } = setup();
     await runner.run(req("one"));
     await runner.run(req("two", { model: "big" }));
@@ -725,7 +726,7 @@ describe("a turn of an external agent", () => {
   test("a turn on a model its chat picked is recorded under that model, and so is what it spent", async () => {
     // Recorded, and its usage counted, under the agent's own: a conversation moved to another model read as if it
     // had never been.
-    runAgentCommandsThrough({ prefix: () => ["env"], put: () => [] });
+    runAgentCommandsThrough({ prefix: () => ["env"], put: () => [], putUnder: () => [], getUnder: () => [] });
     const { runner, req, usages } = setup({ mode: "usage", model: "big" });
     expect((await runner.run(req("one"))).answeredBy).toBe("Fake CLI · big");
     expect((await runner.run(req("two", { model: "small" }))).answeredBy).toBe("Fake CLI · small");
@@ -749,6 +750,39 @@ describe("a turn of an external agent", () => {
       return existsSync(join(profile, ".fake", "skills", "nouride", "SKILL.md"));
     };
     expect([await copied("coder", ["nouride"]), await copied("someone-else", ["nouride"]), await copied("someone-else", ["send_file"])]).toEqual([true, true, false]);
+  });
+
+  test("a second resumable worker frees the cold one while keeping its own agent and the older chat intact", async () => {
+    const { service, agent, runner, req } = setup();
+    await runner.run(req("first"));
+    const original = await service.connection(agent);
+    const other = { ...agent, config: { ...agent.config, id: "reviewer" } };
+    mkdirSync(privateWorkspace(agent.dir, "reviewer"), { recursive: true });
+    const warm = await service.connection(other);
+    expect(warm).not.toBe(original);
+    expect(await service.stopIdle(original.lastUsed + 119_999)).toBe(0);
+    expect(await service.stopIdle(warm.lastUsed + 120_000)).toBe(1);
+    expect(await service.connection(other)).toBe(warm);
+    expect((await runner.run(req("again"))).text).toContain("again");
+    const reopened = await service.connection(agent);
+    expect(reopened).not.toBe(original);
+    expect(reopened.stderrTail.join(" ")).toContain("loaded:s1");
+  });
+
+  test("memory pressure only releases a resumable idle connection, which can reopen its chat", async () => {
+    let pressure = false;
+    const { service, agent, runner, req } = setup({ memoryPressure: () => pressure });
+    await runner.run(req("first"));
+    const connection = await service.connection(agent);
+    expect(await service.stopIdle(connection.lastUsed + 90_000)).toBe(0);
+    pressure = true;
+    expect(await service.stopIdle(connection.lastUsed + 59_999)).toBe(0);
+    expect(await service.stopIdle(connection.lastUsed + 60_000)).toBe(1);
+    expect((await runner.run(req("again"))).text).toContain("again");
+    expect((await service.connection(agent)).stderrTail.join(" ")).toContain("loaded:s1");
+    const other = setup({ memoryPressure: () => true, row: { env: { FAKE_LOAD: "none" } } });
+    await other.runner.run(other.req("hello"));
+    expect(await other.service.stopIdle(Date.now() + 90_000)).toBe(0);
   });
 
   test("the idle sweep leaves a CLI whose turn is still opening its session (0.8.1)", async () => {
@@ -1184,6 +1218,21 @@ describe("the tokens a CLI's turn spent (0.8.7)", () => {
     const silent = setup();
     await silent.runner.run(silent.req("push the fix"));
     expect(silent.usages).toEqual([]);
+  });
+});
+
+describe("the effort a CLI's prompt went with, kept with its usage", () => {
+  test("the level its session was at, in the CLI's own word: the one Nouride set, else the CLI's own; none where it offers none", async () => {
+    const effortOf = (usages: unknown[]) => (usages as { effort?: string }[]).map((usage) => usage.effort ?? null);
+    const set = setup({ mode: "usage", efforts: { small: ["low", "high"] }, effort: "high" });
+    await set.runner.run(set.req("push the fix"));
+    expect(effortOf(set.usages)).toEqual(["high"]);
+    const own = setup({ mode: "usage", efforts: { small: ["low", "high"] } });
+    await own.runner.run(own.req("push the fix"));
+    expect(effortOf(own.usages)).toEqual(["low"]);
+    const none = setup({ mode: "usage" });
+    await none.runner.run(none.req("push the fix"));
+    expect(effortOf(none.usages)).toEqual([null]);
   });
 });
 

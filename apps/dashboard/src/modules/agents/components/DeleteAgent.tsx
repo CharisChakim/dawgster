@@ -86,7 +86,7 @@ export function DeleteAgent({ agent, orchestrator }: { agent: AgentSummary; orch
       {dialog}
       {orchestrator ? (
         <p className="text-sm leading-relaxed text-base-content/75" data-delete-refused>
-          You need at least an orchestrator. Make another agent the orchestrator first.
+          Choose another team lead before deleting this agent.
         </p>
       ) : (
         <button type="button" className="btn btn-ghost btn-sm gap-1.5 rounded-xl text-error hover:bg-error/10" disabled={remove.isPending} onClick={() => remove.mutate()}>

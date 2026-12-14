@@ -109,7 +109,7 @@ export function CliWay({
               {one.loginNote ? <span className="mt-1 block pl-7 text-xs text-base-content/65">{one.loginNote}</span> : null}
               {one.asks ? null : (
                 <span className="mt-1 block pl-7 text-xs text-base-content/65" data-cli-no-ask>
-                  Nouride cannot set {one.name} to ask before it runs a command: whether it asks is its own settings&apos; choice.
+                  Dawgster cannot set {one.name} to ask before it runs a command: whether it asks is its own settings&apos; choice.
                 </span>
               )}
             </label>

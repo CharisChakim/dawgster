@@ -40,9 +40,12 @@ export function lookOf(id: string, own: AgentLook = {}): Look {
     const values = hashedWords(part) as unknown as readonly Look[Part][];
     return (own[part] as Look[Part] | undefined) ?? values[hash(`${VERSION}:${id}:${part}`) % values.length]!;
   };
+  const pattern = pick("pattern");
+  const defaultEars = { plain: "folded", tabby: "upright", tuxedo: "floppy" } as const;
   const look = {
     fur: pick("fur"),
-    pattern: pick("pattern"),
+    pattern,
+    ears: own.ears ?? defaultEars[pattern],
     outfit: pick("outfit"),
     outfitColor: pick("outfitColor"),
     hat: pick("hat"),

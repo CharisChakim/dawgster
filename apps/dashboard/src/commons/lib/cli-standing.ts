@@ -33,6 +33,6 @@ export function standingWords(name: string, view: CliVersionView): StandingWords
     case "update":
       return { badge: "update out", tone: "info", says: out, update: true };
     case "older":
-      return { badge: "too old", tone: "warning", says: `This ${name} is older than this Nouride supports. Update it.`, update: true };
+      return { badge: "too old", tone: "warning", says: `This ${name} is older than this installation supports. Update it.`, update: true };
   }
 }

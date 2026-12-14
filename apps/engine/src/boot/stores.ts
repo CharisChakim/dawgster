@@ -63,6 +63,7 @@ import { nameHandedTools } from "./tools-by-name.ts";
 export type Stores = Awaited<ReturnType<typeof openStores>>;
 
 export async function openStores(input: {
+  modelFetch?: typeof fetch;
   config: GlobalConfig;
   /** The config file this daemon reads and writes. */
   configPath: string;
@@ -107,7 +108,7 @@ export async function openStores(input: {
   const ownSecrets = () => ({ ...secrets.knownValues(), ...ownSecretValues() });
   const knownSecrets = () => ({ ...ownSecrets(), ...heldSecrets.values() });
   // The windows each endpoint last stated, kept so the first turns after this boot are budgeted by them (`llm/catalog.ts`).
-  const providers = new ProviderRegistry(config.providers, secrets, undefined, knownSecrets, modelWindowsState(state));
+  const providers = new ProviderRegistry(config.providers, secrets, input.modelFetch ? { fetchImpl: input.modelFetch } : undefined, knownSecrets, modelWindowsState(state));
   const sessions = new SessionStore(db);
   /**
    * What each turn did — steps, timings, and the answer as it is written.

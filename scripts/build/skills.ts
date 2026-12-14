@@ -5,7 +5,7 @@
 import { cp } from "node:fs/promises";
 import { join } from "node:path";
 
-const ROOT = new URL("../..", import.meta.url).pathname;
+const ROOT = join(import.meta.dir, "../..");
 
 /**
  * Skills that ship with the daemon — the `builtin` scope.

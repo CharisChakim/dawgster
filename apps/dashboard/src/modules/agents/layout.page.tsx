@@ -147,7 +147,7 @@ export default function AgentLayoutPage({ agentId }: { agentId: string }) {
                   is offered it. */}
               {status.data?.orchestrator === agent.id ? (
                 <span className="badge badge-sm badge-primary gap-1 font-semibold font-mono">
-                  <Crown size={11} /> orchestrator
+                  <Crown size={11} /> Team lead
                 </span>
               ) : isAdmin(me.data ?? null) && agent.access !== "open" ? (
                 <button
@@ -157,7 +157,7 @@ export default function AgentLayoutPage({ agentId }: { agentId: string }) {
                   onClick={() => makeDefault.mutate()}
                   title="Answers messages that name no agent, is the front desk of rooms with several of your bots, and is listed first"
                 >
-                  <Crown size={11} /> Make orchestrator
+                  <Crown size={11} /> Make team lead
                 </button>
               ) : null}
             </div>

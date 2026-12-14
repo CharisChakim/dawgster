@@ -52,7 +52,7 @@ export function SharedTools({ agent, editable }: { agent: AgentSummary; editable
   return (
     <Card
       title="Programs every agent runs"
-      description="As the orchestrator, this agent installs and updates the programs every agent runs. Each agent installs what it needs for itself in its own folder."
+      description="The team lead manages shared programs. Each agent keeps its own tools in a separate folder."
     >
       <ToggleRow
         label="Install and update programs for every agent"

@@ -18,7 +18,7 @@ const badge = (host: HTMLElement) => host.querySelector('nav[aria-label="Menu"] 
 /** The same count on a phone's tab bar, which is drawn beside the menu and shown below a laptop's width. */
 const tabBadge = (host: HTMLElement) => host.querySelector('nav[aria-label="Tabs"] a[href="/dashboard/work"] .badge')?.textContent ?? null;
 /** How many answers Home's greeting says wait for you. */
-const needs = (host: HTMLElement) => Number(/(\d+) answers?( and \d+ facts?)? waits? for you/.exec(host.querySelector("main")?.textContent ?? "")?.[1] ?? 0);
+const needs = (host: HTMLElement) => Number(/(\d+) requests?\b/.exec(host.querySelector("main")?.textContent ?? "")?.[1] ?? 0);
 
 describe("Work's overview, among what waits", () => {
   test("lists the step: whose automation, the question, what came before it, the two answers, and the way to it", async () => {
@@ -110,7 +110,7 @@ test("Home counts it among what waits, in its first card and its greeting, says 
     seen.buttons = [...waiting.querySelectorAll("button")].map((button) => button.textContent?.trim() ?? "");
   });
   // The automation's own agent, by its name; the question and its two answers are Work's (above).
-  expect(seen.asked).toBe("Nouva asked you something");
+  expect(seen.asked).toBe("Nouva needs your input");
   expect(seen.card).toBe(false);
   expect(seen.buttons).toEqual([]);
   // Counted once in what waits: one more than the same Home with no step waiting.
@@ -121,5 +121,5 @@ test("Home counts it among what waits, in its first card and its greeting, says 
     without = needs(host);
   });
   expect(seen.needs).toBe(without + 1);
-  expect(seen.count).toBe(`${seen.needs} answers`);
+  expect(seen.count).toBe(`${seen.needs} requests`);
 });

@@ -91,7 +91,7 @@ describe("the Workspace tab beside Agents", () => {
         expect(host.querySelector('[data-workspace="all"]')).not.toBeNull();
         // The workspace is the top: named for what it is, with nothing above it to press.
         expect(where(host)).toEqual(["Workspace"]);
-        expect(text(host)).not.toContain("Nouride's files");
+        expect(text(host)).not.toContain("Dawgster's files");
         // `shots` and `notes.md` are kept beside the two, and are not this page's to show; nor is a count of them.
         expect(names(host)).toEqual(["private", "shared"]);
         expect(text(host)).not.toContain("more here");
@@ -149,14 +149,15 @@ describe("the Workspace tab beside Agents", () => {
     });
   });
 
-  test("a server that keeps the workspace apart from Nouride's files says so, and lists nothing", async () => {
+  test("a server that keeps the workspace apart from Dawgster's files says so, and lists nothing", async () => {
     answer({ ...FILES, "/system/files/workspace": { status: 200, body: { path: null } } });
     await asking(async (asked) => {
       await renderPage("/workspace", async (host) => {
         await drawn(host, "Not shown here");
         expect(host.querySelector("[data-files-browser]")).toBeNull();
       });
-      expect(asked).toEqual(["/system/files/workspace"]);
+      // The admin rail checks server load. No listing inside or outside the workspace is allowed.
+      expect(asked.sort()).toEqual(["/system", "/system/files/workspace"]);
     });
   });
 });

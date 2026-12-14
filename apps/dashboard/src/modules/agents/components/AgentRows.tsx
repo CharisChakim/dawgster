@@ -22,6 +22,7 @@ import { useEffect, useState } from "react";
 import { Sheet } from "@/commons/components/ui/Sheet";
 import type { AgentSummary } from "@nouride/wire";
 import type { Look } from "@/commons/cat/look";
+import { DogPortrait } from "@/commons/cat/DogPortrait";
 import { AgentAvatar } from "@/commons/components/agents/AgentAvatar";
 import { OpenBadge } from "@/commons/components/agents/AgentName";
 import { AgentStatusBadge } from "@/commons/components/agents/agent-status-badge";
@@ -47,7 +48,7 @@ function AgentLine({ agent, platforms, look, orchestrator }: AgentRow & { look: 
           <span className="truncate text-sm font-semibold text-base-content transition-colors group-hover:text-primary">{name}</span>
           {agent.id === orchestrator ? (
             <span className="badge badge-xs badge-primary shrink-0 gap-1 px-2 py-1 font-mono font-semibold">
-              <Crown size={10} aria-hidden="true" /> orchestrator
+              <Crown size={10} aria-hidden="true" /> Team lead
             </span>
           ) : null}
           {agent.access === "open" ? <OpenBadge /> : null}
@@ -57,8 +58,8 @@ function AgentLine({ agent, platforms, look, orchestrator }: AgentRow & { look: 
           <span className="truncate" title={agentModel(agent)}>
             {agent.external ? `${agentModel(agent)} · account ${agent.external.profile}` : agentModel(agent)}
           </span>
-          <span className="hidden shrink-0 items-center gap-1 sm:flex">
-            <Radio size={11} aria-hidden="true" /> {platforms.length === 0 ? "no connections" : platforms.join(", ")}
+          <span className="hidden min-w-0 items-center gap-1 sm:flex">
+            <Radio size={11} aria-hidden="true" /> <span className="truncate">{platforms.length === 0 ? "no connections" : platforms.join(", ")}</span>
           </span>
         </span>
         {/* Why it cannot answer (not signed in, not installed), before anyone opens it. */}
@@ -127,16 +128,16 @@ export function PickedAgent({ row, orchestrator, look, onClose }: { row: AgentRo
   const { agent, platforms } = row;
   const name = agent.displayName || agent.id;
   return (
-    <section data-agent-picked={agent.id} aria-label={`${name}, picked in the office`} className="animate-fade rounded-2xl border border-secondary/30 bg-base-100 shadow-xs">
-      <div className="flex items-center gap-1 pr-2">
-        <div className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5 sm:px-4" title={agent.headline ? `${name}: ${agent.headline}` : name}>
-          <AgentLine agent={agent} platforms={platforms} look={look} orchestrator={orchestrator} />
+    <section data-agent-picked={agent.id} aria-label={`${name}, picked in the office`} className="animate-fade flex min-w-0 items-center gap-4 rounded-3xl border border-secondary/30 bg-base-100 p-4">
+      {look && <div className="pack-scene hidden w-28 shrink-0 rounded-2xl p-1 sm:block"><DogPortrait look={look} label={name} animate /></div>}
+      <div className="min-w-0 flex-1 space-y-3">
+        <div className="flex items-center gap-2">
+          <AgentLine agent={agent} platforms={platforms} look={undefined} orchestrator={orchestrator} />
+          <button type="button" className="btn btn-ghost btn-circle shrink-0" aria-label={`Close ${name}`} onClick={onClose}>
+            <X size={16} aria-hidden="true" />
+          </button>
         </div>
-        <button type="button" className="btn btn-ghost btn-sm btn-circle shrink-0" aria-label={`Close ${name}`} onClick={onClose}>
-          <X size={16} aria-hidden="true" />
-        </button>
-      </div>
-      <div className="px-3 pb-3 sm:px-4 sm:pl-[4.25rem]">
+        {agent.headline && <p className="text-sm [overflow-wrap:anywhere]">{agent.headline}</p>}
         <AgentActions agent={agent} status={statusOf(agent)} />
       </div>
     </section>

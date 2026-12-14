@@ -8,9 +8,13 @@
 // .playwright/cli.config.json); this script borrows its Playwright and its browser, so nothing is installed here.
 // --chromium PATH uses that browser instead (a system Chromium, e.g. on Alpine).
 //
-// The page is laid out at --width (1200) and the picture is its `#picture` element, or its <body> where it has none,
-// at twice that size so it stays sharp when a chat shrinks it. Writes FILE.png (default: beside the page, its name
-// with .png) and, where something was found, FILE-check.png with each finding outlined in red and numbered.
+// The page is laid out at --width (1200; 390 for a phone's picture of a page whose layout changes there) and the
+// picture is its `#picture` element, or its <body> where it has none, at twice that size so it stays sharp when a chat
+// shrinks it. Writes FILE.png (default: $TMPDIR/<the page's folder>.png) and, where something was found,
+// FILE-check.png with each finding outlined in red and numbered. Never inside the page's folder: that folder is what a
+// Share serves, and a picture written there is a second thing in it. The one picture written there is preview.png, the
+// same as FILE.png at a width of 600 or more, for a page in artifacts/<name>/: the picture on the page's card in the
+// dashboard's chat.
 //
 // Measured:
 //   cut       text cut off by its own box (overflow hidden, an ellipsis)
@@ -24,9 +28,10 @@
 // Exit 0 when nothing was found, 4 when something was (the PNG is written either way), 1 bad arguments, 2 the page
 // cannot be loaded, 3 Playwright or a browser missing.
 
-import { existsSync, readFileSync } from "node:fs";
+import { copyFileSync, existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { basename, dirname, join, resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 
 function usage(why, code = 1) {
@@ -51,7 +56,10 @@ if (!opt.page) usage("no page given");
 if (!Number.isInteger(opt.width) || opt.width < 320 || opt.width > 2400) usage("--width is a whole number of pixels, 320 to 2400");
 const source = resolve(opt.page);
 if (!existsSync(source)) usage(`no file at ${source}`, 2);
-const out = resolve(opt.out ?? join(dirname(source), basename(source).replace(/\.html?$/i, "") + ".png"));
+const named = basename(source).replace(/\.html?$/i, "") === "index" ? basename(dirname(source)) : basename(source).replace(/\.html?$/i, "");
+const out = resolve(opt.out ?? join(process.env.TMPDIR || tmpdir(), `${named}.png`));
+const within = relative(dirname(source), out);
+if (!within.startsWith("..") && !within.startsWith("/")) usage(`--out ${opt.out ?? out} is inside the page's folder: write the PNG to a folder of your own outside it (the page's folder is what a Share serves)`);
 
 // Playwright from the browser-automation folder (or anywhere Node can find it).
 let chromium, launch = {};
@@ -176,6 +184,9 @@ const measured = await page.evaluate(() => {
 const clip = { x: Math.max(0, measured.frame.x), y: Math.max(0, measured.frame.y), width: Math.max(1, measured.frame.w), height: Math.max(1, measured.frame.h) };
 await page.setViewportSize({ width: opt.width, height: Math.ceil(clip.y + clip.height) + 1 });
 await page.screenshot({ path: out, clip, type: "png" });
+// The card's picture is the desktop's; a phone's (--width 390) is drawn for a page whose layout changes there.
+const preview = opt.width >= 600 && dirname(source).split(sep).slice(0, -1).includes("artifacts") ? join(dirname(source), "preview.png") : null;
+if (preview) copyFileSync(out, preview);
 
 const findings = [...failed.map((what) => ({ kind: "page", what, box: null })), ...measured.findings];
 if (findings.length > 0) {
@@ -197,6 +208,7 @@ if (findings.length > 0) {
 await browser.close();
 
 console.log(`${out}  ${Math.round(clip.width)}x${Math.round(clip.height)} (written at twice that), ${measured.parts} texts`);
+if (preview) console.log(`${preview}  the same picture, on the page's card in the dashboard's chat`);
 if (findings.length === 0) {
   console.log("nothing found. Now read the PNG and look: a picture that measures clean can still read badly.");
   process.exit(0);

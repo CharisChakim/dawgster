@@ -8,6 +8,7 @@
  * produces lands where the parent will look for it.
  */
 
+import { effortOfTier } from "./tier-effort.ts";
 import { statedBy } from "@/modules/llm/catalog.ts";
 import { readOnlyToolset } from "@/modules/tools/read-only.ts";
 import { sharedToolsKeeper } from "@/modules/toolchain/shared-tools.ts";
@@ -98,7 +99,7 @@ export function startSubagent(ctx: TurnContext, request: SubagentRequest, option
   // Whether it is at work, for its lead's look-in once it has moved to the background (`DelegateSteps`).
   const baseMs = nudgeBaseMs(ctx.deps.config.agents.nudgeAfterMinutes);
   const made = new DelegateSteps(baseMs);
-  const steps = stepsInto(ctx.deps.turns, request.ctx.turnId, { via: "delegate", by: parent.config.id });
+  const steps = stepsInto(ctx.deps.turns, request.ctx.turnId, { via: "delegate", by: parent.config.id, onPage: (page) => ctx.pagesOwed.carried(request.ctx.sessionId, page) });
   // And what each of its requests carried, beside them (0.7.26).
   const lines = contextInto(ctx.deps.turns, request.ctx.turnId, { via: "delegate", by: parent.config.id });
   const executor = helperExecutor(ctx, parent, request, {
@@ -217,7 +218,7 @@ export function startSubagent(ctx: TurnContext, request: SubagentRequest, option
         chatId: request.ctx.chatId,
         senderId: request.ctx.senderId,
         prompt: renderBrief(request.brief),
-      });
+      }, ctx.pagesOwed);
       record?.step("note", `moved to the background as ${to.id}${request.ctx.turnId ? ` (its steps before this are turn ${request.ctx.turnId}'s)` : ""}`);
       return true;
     },
@@ -446,6 +447,8 @@ export function helperTurn(
     // its coding CLI, a model of that CLI, set on the helper's own session: named only where it is not the one the
     // agent runs on, which the CLI is on already.
     ...(model && model !== tiersOf(blank.config).model ? { model } : {}),
+    // And at that tier's effort: the reviewer, a helper on `high`, thinks as the mission's own turns do.
+    ...effortOfTier(blank, ctx.deps.config.llm.defaults, request.tier ?? "default"),
     // Resolved as a turn that holds no background work: a helper starts no helper, and its `ask_agent` waits for the
     // answer however long it takes (0.7.19) — one in the background that moved an ask behind itself would leave a turn
     // nobody watches waiting on nothing, with the answer bound for a conversation it is not in (`waitingForm`).

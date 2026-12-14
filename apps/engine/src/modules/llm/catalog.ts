@@ -54,6 +54,7 @@ export class ModelCatalog {
   private readonly asking = new Map<string, Promise<Map<string, ListedModel> | null>>();
 
   /** What was kept, as it was loaded and since written: read where no listing of this boot answers. */
+  private readonly rememberedIndex = new Map<string, Map<string, number | null>>();
   private readonly kept: RememberedWindows;
 
   constructor(private readonly deps: CatalogDeps) {
@@ -79,12 +80,17 @@ export class ModelCatalog {
     const entry = this.entries.get(profile);
     if (!entry || this.now() - entry.at >= ttlOf(entry)) void this.ask(profile);
     const models = entry?.models;
-    if (models) return windowIn(new Map([...models].map(([name, listed]) => [name, listed.contextWindow ?? null])), model);
+    if (models) return limitIn(models, model, "contextWindow");
     // Nothing read yet this boot, or a listing that cannot be read now: what the endpoint said before, where it is still
     // the same endpoint. A profile moved to another address is forgotten (`forget`); this also checks the address.
     const kept = this.kept[profile];
     if (!kept || kept.address !== this.addressOf(profile)) return null;
-    return windowIn(new Map(Object.entries(kept.windows)), model);
+    let index = this.rememberedIndex.get(profile);
+    if (!index) {
+      index = new Map(Object.entries(kept.windows));
+      this.rememberedIndex.set(profile, index);
+    }
+    return limitIn(index, model, "contextWindow");
   }
 
   /**
@@ -94,12 +100,14 @@ export class ModelCatalog {
    */
   outputNow(profile: string, model: string): number | null {
     const models = this.entries.get(profile)?.models;
-    return models ? windowIn(new Map([...models].map(([name, listed]) => [name, listed.maxOutput ?? null])), model) : null;
+    return models ? limitIn(models, model, "maxOutput") : null;
   }
 
   /** Drop what a profile's endpoint said: its URL or credential changed, and the old answer is not about the new one. */
   forget(profile: string): void {
     this.entries.delete(profile);
+    this.asking.delete(profile);
+    this.rememberedIndex.delete(profile);
     if (this.kept[profile]) {
       delete this.kept[profile];
       this.deps.remembered?.save(this.kept);
@@ -118,11 +126,12 @@ export class ModelCatalog {
     const request = this.fetch(profile)
       .catch(() => null)
       .then((models) => {
+        if (this.asking.get(profile) !== request) return null;
         this.entries.set(profile, { at: this.now(), models });
         if (models) this.keep(profile, models);
         return models;
       })
-      .finally(() => this.asking.delete(profile));
+      .finally(() => { if (this.asking.get(profile) === request) this.asking.delete(profile); });
     this.asking.set(profile, request);
     return request;
   }
@@ -169,6 +178,7 @@ export class ModelCatalog {
     const windows = Object.fromEntries([...models].map(([name, listed]) => [name, listed.contextWindow ?? null]));
     const before = this.kept[profile];
     if (before && before.address === address && sameWindows(before.windows, windows)) return;
+    this.rememberedIndex.delete(profile);
     this.kept[profile] = { address, windows };
     this.deps.remembered.save(this.kept);
   }
@@ -188,12 +198,36 @@ export function statedBy(catalog: ModelCatalog | undefined, profile: string): { 
  * gateway's choice per request. So it is the smallest window among them, and only when every one of them states one:
  * a route that says nothing could be the 32k one.
  */
-function windowIn(windows: Map<string, number | null>, model: string): number | null {
-  const exact = windows.get(model);
-  if (exact !== undefined || model.includes(":")) return exact ?? null;
-  const routes = [...windows.entries()].filter(([id]) => id.endsWith(`:${model}`)).map(([, window]) => window);
-  if (routes.length === 0 || routes.some((window) => window === null)) return null;
-  return Math.min(...(routes as number[]));
+type Limit = "contextWindow" | "maxOutput";
+type Source = Map<string, ListedModel> | Map<string, number | null>;
+const bareLimits = new WeakMap<Source, Record<Limit, Map<string, number | null>>>();
+
+/** A gateway can advertise thousands of routes. Resolve exact ids directly and scan once per bare id and listing. */
+function limitIn(models: Source, model: string, field: Limit): number | null {
+  const limit = (entry: ListedModel | number | null) => typeof entry === "object" ? entry?.[field] ?? null : entry;
+  const exact = models.get(model);
+  if (exact !== undefined) return limit(exact);
+  if (model.includes(":")) return null;
+  let cache = bareLimits.get(models);
+  if (!cache) {
+    cache = { contextWindow: new Map(), maxOutput: new Map() };
+    bareLimits.set(models, cache);
+  }
+  const found = cache[field].get(model);
+  if (found !== undefined) return found;
+  let value: number | null = null;
+  const suffix = ":" + model;
+  for (const [id, entry] of models) {
+    if (!id.endsWith(suffix)) continue;
+    const next = limit(entry);
+    if (next === null) {
+      value = null;
+      break;
+    }
+    value = value === null ? next : Math.min(value, next);
+  }
+  if (cache[field].size < 512) cache[field].set(model, value);
+  return value;
 }
 
 function sameWindows(a: Record<string, number | null>, b: Record<string, number | null>): boolean {

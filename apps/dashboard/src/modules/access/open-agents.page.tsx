@@ -185,7 +185,7 @@ export default function OpenAgentsPage({ search, onSearch }: { search: OpenAgent
         <ListLoading />
       ) : status.error && !status.data ? (
         <NotKnown title="Which agents are open is not known">
-          Nouride did not say which of your agents are open to everyone, so this page cannot show them. Reload the page to try again.
+          Dawgster did not say which of your agents are open to everyone, so this page cannot show them. Reload the page to try again.
         </NotKnown>
       ) : !picked ? (
         <Card>
@@ -247,8 +247,8 @@ export default function OpenAgentsPage({ search, onSearch }: { search: OpenAgent
               ) : whose === "failed" ? (
                 <NotKnown title="Who is let in and kept out cannot be told now">
                   {access.error instanceof Error
-                    ? `Nouride did not answer for who may write to your agents: ${access.error.message}. Reload the page to try again.`
-                    : "Nouride did not say which connections are whose, so this agent's people cannot be told from another's. Reload the page to try again."}
+                    ? `Dawgster did not answer for who may write to your agents: ${access.error.message}. Reload the page to try again.`
+                    : "Dawgster did not say which connections are whose, so this agent's people cannot be told from another's. Reload the page to try again."}
                 </NotKnown>
               ) : whose === "waiting" ? (
                 <ListLoading />

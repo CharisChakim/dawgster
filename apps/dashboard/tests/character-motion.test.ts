@@ -1,7 +1,9 @@
 import { expect, test } from "bun:test";
 import { DAWGSTER_LOOK, eyeFrameAt, type Pose } from "@/commons/cat/character";
 import { paintDog, paintEyes } from "@/commons/cat/dog-art";
-import type { Look } from "@/commons/cat/look";
+import { lookOf, type Look } from "@/commons/cat/look";
+import { drawEars } from "@/commons/cat/dog-ears";
+import { COATS } from "@/commons/cat/dog-paint";
 import { LOOK_PARTS } from "@/commons/lib/api.look";
 import { layoutOffice } from "@/commons/office/lib/layout";
 import { OfficeScene } from "@/commons/office/lib/scene";
@@ -19,6 +21,29 @@ function drawing(draw: (ctx: CanvasRenderingContext2D) => void): unknown[] {
   draw(context);
   return calls;
 }
+
+test("both ears mirror the same shape unless the agent explicitly wears a mixed pair", () => {
+  function pair(look: Look) {
+    const calls = drawing((ctx) => drawEars(ctx, look, COATS[look.fur]));
+    const middle = calls.findIndex((call, i) => i > 0 && (call as unknown[])[0] === "save");
+    expect(calls[2]).toEqual(["scale", 1, 1]);
+    expect(calls[middle + 2]).toEqual(["scale", -1, 1]);
+    return [calls.slice(3, middle), calls.slice(middle + 3)];
+  }
+  for (const pattern of LOOK_PARTS.pattern.values) {
+    const [left, right] = pair(lookOf("scout", { pattern }));
+    expect(left).toEqual(right);
+    for (const ears of ["folded", "floppy", "upright"] as const) {
+      const [first, second] = pair(lookOf("scout", { ears, pattern }));
+      expect(first).toEqual(second);
+      expect(first).toEqual(pair(lookOf("scout", { ears, pattern: "plain" }))[0]);
+    }
+  }
+  const [left, right] = pair(lookOf("scout", { ears: "mixed" }));
+  expect(left).toEqual(pair(lookOf("scout", { ears: "folded" }))[0]);
+  expect(right).toEqual(pair(lookOf("scout", { ears: "floppy" }))[1]);
+  expect(left).not.toEqual(right);
+});
 
 test("all saved Look options alter the shared artwork", () => {
   const look = { ...DAWGSTER_LOOK, accessory: "none" } satisfies Look;

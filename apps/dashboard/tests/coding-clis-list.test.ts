@@ -21,6 +21,7 @@ const borrow = useBorrowedGlobals();
 beforeAll(() => {
   dom = new Window({ url: "http://localhost/dashboard/" });
   borrow(dom, GLOBALS);
+  borrow({ scrollTo: dom.scrollTo.bind(dom) });
   realFetch = globalThis.fetch;
 });
 

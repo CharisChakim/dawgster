@@ -21,8 +21,8 @@ export function fullnessOf(share: number): Fullness {
 /** `2.1 GB of 5.9 GB in use`, or what is known when part of it is not. */
 export function inUseWords(used: number | null, total: number | null): string {
   if (used !== null && total !== null) return `${formatBytes(used)} of ${formatBytes(total)} in use`;
-  if (total !== null) return `${formatBytes(total)} in all. How much of it is in use is not something Nouride can tell here.`;
-  return "Nouride cannot tell how much RAM there is here.";
+  if (total !== null) return `${formatBytes(total)} in all. How much of it is in use is not something Dawgster can tell here.`;
+  return "Dawgster cannot tell how much RAM there is here.";
 }
 
 /** Where the ceiling comes from: the machine itself, or a limit set for Nouride below it (a container's, a service's). */
@@ -30,8 +30,8 @@ export function ceilingWords(memory: SystemOverview["memory"]): string | null {
   if (memory.totalBytes === null) return null;
   if (!memory.limited) return "That is this machine's own RAM.";
   return memory.machineBytes !== null && memory.machineBytes > memory.totalBytes
-    ? `The ceiling is a limit set for Nouride here. The machine it runs on has ${formatBytes(memory.machineBytes)}.`
-    : "The ceiling is a limit set for Nouride here.";
+    ? `The ceiling is a limit set for Dawgster here. The machine it runs on has ${formatBytes(memory.machineBytes)}.`
+    : "The ceiling is a limit set for Dawgster here.";
 }
 
 /**
@@ -39,7 +39,7 @@ export function ceilingWords(memory: SystemOverview["memory"]): string | null {
  * said they were counted with Nouride, whose own figure is its one process, so they were counted nowhere.
  */
 export function commandsWords(commands: SystemOverview["memory"]["commands"]): string {
-  if (!commands) return "How much they hold is not something Nouride can tell here.";
+  if (!commands) return "How much they hold is not something Dawgster can tell here.";
   return commands.maxBytes === null ? formatBytes(commands.usedBytes) : `${formatBytes(commands.usedBytes)}, and may hold up to ${formatBytes(commands.maxBytes)}`;
 }
 

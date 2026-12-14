@@ -18,7 +18,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { answer, dom, recordPosts, renderPage, type, useMountHarness } from "./mount-harness.ts";
+import { answer, dom, recordPosts, renderPage, type, useMountHarness, WIRE } from "./mount-harness.ts";
 import { AT_REST, boxIn, card, floatButton, LAST_AGENT_KEY, sendIn } from "./floating-chat-harness.ts";
 import { eventually } from "./wait.ts";
 
@@ -210,6 +210,79 @@ describe("the conversation in the floating chat", () => {
 });
 
 describe("the conversation on the Chats page", () => {
+  test("each chat remembers where its reader stopped, even after reloading history, until they return to the end", async () => {
+    const list = WIRE["/chat-list"] as { agents: Record<string, unknown>[] };
+    const first = WIRE["/sessions/ses_1/turns"] as { session: Record<string, unknown>; turns: Record<string, unknown>[] };
+    const second = { ...first, turns: [{ ...first.turns[0], id: "turn_2", agentId: "nix" }], session: { ...first.session, id: "ses_2", agentId: "nix" } };
+    const agents = [...list.agents, { ...list.agents[0], agentId: "nix", sessionId: "ses_2" }];
+    answer({
+      ...AT_REST,
+      "/chat-list": { status: 200, body: { ...list, agents } },
+      "/sessions/ses_2/turns": { status: 200, body: second },
+      "/sessions/ses_2/notes": { status: 200, body: WIRE["/sessions/ses_1/notes"] },
+      "/sessions/ses_2/live": { status: 200, body: { turn: null, jobs: [] } },
+    });
+    await renderPage("/chat/ses_1", async (host, app) => {
+      async function open(id: string) {
+        const path = `/chat/${id}`;
+        if (app.location() !== path) host.querySelector<HTMLAnchorElement>(`aside[aria-label="Chats"] a[href="/dashboard${path}"]`)!.click();
+        const who = id === "ses_1" ? "nouva" : "nix";
+        await eventually(() => app.location() === path && boxOf(host)?.querySelector("[data-agent]")?.getAttribute("data-agent") === who && watching(contentOf(boxOf(host))), 3_000, id);
+        const box = boxOf(host)!;
+        laidOut(box, { height: 3_000, seen: 600, top: box.scrollTop });
+        WatchedGrowth.grow(contentOf(box)!);
+        return box;
+      }
+
+      reads(await open("ses_1"), { height: 3_000, seen: 600, top: 415 });
+      await eventually(() => toNewest(host) !== null, 2_000, "reading the first chat");
+      const secondBox = await open("ses_2");
+      expect(secondBox.scrollTop).toBe(3_000);
+      reads(secondBox, { height: 3_000, seen: 600, top: 0 });
+      await eventually(() => toNewest(host) !== null, 2_000, "reading the second chat from its top");
+
+      app.queryClient.removeQueries({ queryKey: ["transcript", "ses_1"] });
+      const restored = await open("ses_1");
+      expect(restored.scrollTop).toBe(415);
+      laidOut(restored, { height: 3_800, seen: 600, top: 415 });
+      WatchedGrowth.grow(contentOf(restored)!);
+      expect(restored.scrollTop).toBe(415);
+      await eventually(() => toNewest(host) !== null, 2_000, "the way back after switching");
+      toNewest(host)!.click();
+      await eventually(() => toNewest(host) === null, 2_000, "following the first chat again");
+      expect((await open("ses_2")).scrollTop).toBe(0);
+      expect((await open("ses_1")).scrollTop).toBe(3_000);
+    });
+  });
+
+  test("returning to a turn holds the same offset after reflow, until the reader scrolls again", async () => {
+    answer(AT_REST);
+    await renderPage("/chat/ses_1", async (host, app) => {
+      const layOutTurn = async (startsAt: number) => {
+        await eventually(() => watching(contentOf(boxOf(host))), 3_000, "the transcript");
+        const box = boxOf(host)!;
+        const turn = box.querySelector<HTMLElement>("[data-reading-turn]")!;
+        Object.defineProperty(turn, "getBoundingClientRect", {
+          value: () => ({ top: startsAt - box.scrollTop, bottom: startsAt + 800 - box.scrollTop }),
+        });
+        laidOut(box, { height: 3_000, seen: 600, top: box.scrollTop });
+        WatchedGrowth.grow(contentOf(box)!);
+        return box;
+      };
+      const first = await layOutTurn(200);
+      reads(first, { height: 3_000, seen: 600, top: 265 });
+      await eventually(() => toNewest(host) !== null, 2_000, "reading a turn");
+      host.querySelector<HTMLAnchorElement>('a[href="/dashboard/agents"]')!.click();
+      await eventually(() => app.location() === "/agents" && !watching(first), 3_000, "left the chat");
+      app.back();
+      const returned = await layOutTurn(420);
+      expect(returned.scrollTop).toBe(485);
+      reads(returned, { height: 3_000, seen: 600, top: 900 });
+      WatchedGrowth.grow(contentOf(returned)!);
+      expect(returned.scrollTop).toBe(900);
+    });
+  });
+
   test("offers a small way back to the newest message once its reader has left the end, and pressed, goes there", async () => {
     answer(AT_REST);
     await renderPage("/chat/ses_1", async (host) => {

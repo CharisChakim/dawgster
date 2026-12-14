@@ -19,7 +19,7 @@ describe("Set it up", () => {
     expect(byInstaller("nouride agents update codex")).toBe(false);
   });
 
-  test("the orchestrator is asked for the CLI with what Nouride needs of it", () => {
-    expect(setUpMessage("Mine")).toBe("Please install Mine on this server, with what Nouride needs to use it as an agent (its ACP adapter), and tell me when it is ready to sign in.");
+  test("the orchestrator is asked for the CLI with what Dawgster needs of it", () => {
+    expect(setUpMessage("Mine")).toBe("Please install Mine on this server, with what Dawgster needs to use it as an agent (its ACP adapter), and tell me when it is ready to sign in.");
   });
 });

@@ -35,7 +35,7 @@ export async function service(args: string[]): Promise<void> {
     SYSTEMD_UNIT_NAME,
     LAUNCHD_LABEL,
   } = await import("@/service/unit.ts");
-  const { compareInstalledUnit, INSTALLED_UNIT, staleSizes, systemdVersion, versionOf } = await import("@/service/drift.ts");
+  const { compareInstalledUnit, helperAnswers, INSTALLED_UNIT, staleSizes, systemdVersion, versionOf } = await import("@/service/drift.ts");
 
   if (action === "diff") {
     /**
@@ -44,7 +44,7 @@ export async function service(args: string[]): Promise<void> {
      * one `KillMode` check said so, for one directive.
      */
     const installed = await readTextFileIfExists(INSTALLED_UNIT).catch(() => null);
-    const compared = compareInstalledUnit(installed, (await systemdVersion()) ?? undefined, statFile(SYSTEM_KEY_FILE) ? SYSTEM_KEY_FILE : undefined);
+    const compared = compareInstalledUnit(installed, { ...versionOf(await systemdVersion()), ...(statFile(SYSTEM_KEY_FILE) ? { keyFile: SYSTEM_KEY_FILE } : {}), helper: await helperAnswers() });
     // The sizes measured when it was written, against this machine now: a resized container keeps its old ceiling.
     const sizes = installed === null ? [] : staleSizes(installed, { memoryHighBytes: softMemoryCeiling(), tmpSizeBytes: tmpfsCeiling() });
     emit({ unit: INSTALLED_UNIT, ours: compared !== null, added: compared?.added ?? [], removed: compared?.removed ?? [], privileged: compared?.privileged ?? false, staleSizes: sizes });
@@ -143,6 +143,7 @@ export async function service(args: string[]): Promise<void> {
       workingDir,
       user,
       ...(privileged ? { privileged } : {}),
+      ...(isSystemd && !privileged && hasFlag(args, "--agent-users") ? await agentUsersOf(user) : {}),
       ...((await fileExists(envFile)) ? { envFile } : {}),
       // Root's file of the secret store's key, when install.sh made it (0.8.19): only systemd reads it, as root.
       ...(isSystemd && statFile(SYSTEM_KEY_FILE) ? { keyFile: SYSTEM_KEY_FILE } : {}),
@@ -252,4 +253,14 @@ function tmpfsCeiling(): number | undefined {
   const total = totalMemoryBytes();
   if (total <= 0) return undefined;
   return Math.min(Math.max(Math.floor(total / 8), 64 * 1024 * 1024), 1024 * 1024 * 1024);
+}
+
+/**
+ * Said by install.sh once the root helper is in: each agent its own user, so people's homes are written to, and the
+ * service user's own home, as the user database has it, kept read-only.
+ */
+async function agentUsersOf(user: string): Promise<{ agentUsers: true; serviceHome?: string }> {
+  const passwd = await readTextFileIfExists("/etc/passwd").catch(() => null);
+  const home = passwd?.split("\n").map((line) => line.split(":")).find((one) => one[0] === user)?.[5];
+  return { agentUsers: true, ...(home ? { serviceHome: home } : {}) };
 }

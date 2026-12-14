@@ -7,7 +7,7 @@
 import { MemoryStick } from "lucide-react";
 
 const CLI_MEMORY_HINT =
-  "A coding app runs as a program of its own on this server and needs memory of its own, on top of Nouride's. Not recommended where the server has little to spare, for example a box with 512 MB of RAM.";
+  "A coding app runs as a program of its own on this server and needs memory of its own, on top of Dawgster’s. Not recommended where the server has little to spare, for example a box with 512 MB of RAM.";
 
 export function CliMemoryHint() {
   return (

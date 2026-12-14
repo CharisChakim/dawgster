@@ -32,17 +32,17 @@ describe("how full", () => {
 describe("the words beside the RAM bar", () => {
   test("what is in use of what there is, or what is known when part of it is not", () => {
     expect(inUseWords(2.1 * GiB, 6 * GiB)).toBe("2.1 GB of 6.0 GB in use");
-    expect(inUseWords(null, 6 * GiB)).toBe("6.0 GB in all. How much of it is in use is not something Nouride can tell here.");
-    expect(inUseWords(null, null)).toBe("Nouride cannot tell how much RAM there is here.");
+    expect(inUseWords(null, 6 * GiB)).toBe("6.0 GB in all. How much of it is in use is not something Dawgster can tell here.");
+    expect(inUseWords(null, null)).toBe("Dawgster cannot tell how much RAM there is here.");
   });
 
-  test("where the ceiling comes from: the machine, or a limit set for Nouride below it", () => {
+  test("where the ceiling comes from: the machine, or a limit set for Dawgster below it", () => {
     expect(ceilingWords(memory())).toBe("That is this machine's own RAM.");
-    expect(ceilingWords(memory({ limited: true, totalBytes: 6 * GiB }))).toBe("The ceiling is a limit set for Nouride here. The machine it runs on has 8.0 GB.");
+    expect(ceilingWords(memory({ limited: true, totalBytes: 6 * GiB }))).toBe("The ceiling is a limit set for Dawgster here. The machine it runs on has 8.0 GB.");
     // A limit with no machine figure beside it: said without one, never with a made-up one.
-    expect(ceilingWords(memory({ limited: true, totalBytes: 6 * GiB, machineBytes: null }))).toBe("The ceiling is a limit set for Nouride here.");
+    expect(ceilingWords(memory({ limited: true, totalBytes: 6 * GiB, machineBytes: null }))).toBe("The ceiling is a limit set for Dawgster here.");
     // A machine figure no larger than the limit says nothing a person needs: the limit alone is said.
-    expect(ceilingWords(memory({ limited: true, totalBytes: 8 * GiB, machineBytes: 8 * GiB }))).toBe("The ceiling is a limit set for Nouride here.");
+    expect(ceilingWords(memory({ limited: true, totalBytes: 8 * GiB, machineBytes: 8 * GiB }))).toBe("The ceiling is a limit set for Dawgster here.");
     expect(ceilingWords(memory({ totalBytes: null }))).toBeNull();
   });
 
@@ -50,7 +50,7 @@ describe("the words beside the RAM bar", () => {
     expect(commandsWords({ usedBytes: 1228 * MiB, maxBytes: 4608 * MiB })).toBe("1.2 GB, and may hold up to 4.5 GB");
     expect(commandsWords({ usedBytes: 300 * MiB, maxBytes: null })).toBe("300.0 MB");
     // Never as counted somewhere else: Nouride's own figure is its one process.
-    expect(commandsWords(null)).toBe("How much they hold is not something Nouride can tell here.");
+    expect(commandsWords(null)).toBe("How much they hold is not something Dawgster can tell here.");
   });
 });
 

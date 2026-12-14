@@ -15,7 +15,7 @@ export function usePanelRoom(panel: RefObject<HTMLElement | null>): void {
     const measure = () => {
       const box = element.getBoundingClientRect();
       const chat = document.querySelector("[data-floating-chat-button]")?.getBoundingClientRect();
-      const room = panelRoom({ rowTop: row.getBoundingClientRect().top, viewHeight: window.innerHeight, panel: box, chat: chat && chat.width > 0 ? chat : null });
+      const room = panelRoom({ rowTop: row.getBoundingClientRect().top, viewHeight: window.innerHeight, panel: box, chat: chat && chat.width > 0 && chat.top > box.top ? chat : null });
       element.style.setProperty("--panel-room", `${room}px`);
     };
     measure();

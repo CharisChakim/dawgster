@@ -163,24 +163,52 @@ export async function scanCli(row: CliRow, run: typeof runCommand = runCommand, 
  */
 export class KeptScan {
   /** The read on its way or done: when it began, its answer, and `found`, the last answer read, this one's or the one before's. */
-  private reading: { at: number; clis: Promise<ScannedCli[]>; found?: ScannedCli[] } | null = null;
+  private reading: { at: number; pending: boolean; clis: Promise<ScannedCli[]>; found?: ScannedCli[] } | null = null;
 
   constructor(private readonly deps: { rows: () => readonly CliRow[]; scan: (row: CliRow) => Promise<ScannedCli>; standsMs: number; now: () => number }) {}
 
+  // Checking a version can start a full JS runtime. Keep just one probe in flight, even
+  // across an install: wait for the old probe and skip the remaining obsolete rows.
+  private generation = 0;
+  private tail: Promise<void> | undefined;
+
+  private async ordered(generation: number): Promise<ScannedCli[]> {
+    if (this.tail) await this.tail;
+    const results: ScannedCli[] = [];
+    for (const row of this.deps.rows()) {
+      if (generation !== this.generation) break;
+      results.push(await this.deps.scan(row));
+    }
+    return results;
+  }
+
   async read(fresh = false): Promise<ScannedCli[]> {
     const now = this.deps.now();
-    if (fresh || !this.reading || now - this.reading.at > this.deps.standsMs) {
+    if (!this.reading || (!this.reading.pending && (fresh || now - this.reading.at > this.deps.standsMs))) {
       const before = this.reading?.found;
-      const reading: NonNullable<typeof this.reading> = { at: now, clis: Promise.all(this.deps.rows().map(this.deps.scan)), ...(before ? { found: before } : {}) };
-      // Kept on the read's own record: one forgotten meanwhile is dropped with what it found.
-      void reading.clis.then((clis) => void (reading.found = clis), () => undefined);
+      const reading: NonNullable<typeof this.reading> = {
+        at: now, pending: true, clis: this.ordered(this.generation), ...(before ? { found: before } : {}),
+      };
       this.reading = reading;
+      const done = () => {
+        reading.pending = false;
+        reading.at = this.deps.now();
+        if (this.reading === reading) this.tail = undefined;
+      };
+      this.tail = reading.clis.then((clis) => { reading.found = clis; done(); }, () => {
+        done();
+        if (!before && this.reading === reading) this.reading = null;
+      });
     }
-    return fresh ? await this.reading.clis : (this.reading.found ?? (await this.reading.clis));
+    const current = this.reading;
+    if (!fresh && current.found) return current.found;
+    const result = await current.clis;
+    return current === this.reading ? result : this.read();
   }
 
   /** What was read is no longer true: a CLI installed, updated or taken off. The next look waits for a new read. */
   forget(): void {
+    this.generation++;
     this.reading = null;
   }
 }

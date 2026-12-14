@@ -5,7 +5,7 @@ import { eventually } from "./wait.ts";
 useMountHarness();
 
 const UPDATE = RESPONSES["/update"] as { check: object } & Record<string, unknown>;
-const card = (host: HTMLElement) => [...host.querySelectorAll<HTMLAnchorElement>("a")].find((link) => link.textContent?.startsWith("Runtime"));
+const card = (host: HTMLElement) => [...host.querySelectorAll<HTMLAnchorElement>("a")].find((link) => link.textContent?.startsWith("Dawgster server"));
 const updates = (host: HTMLElement) => host.querySelector<HTMLAnchorElement>('header[aria-label="Workspace toolbar"] a[href="/dashboard/update"]');
 const current = { ...UPDATE, check: { ...UPDATE.check, latest: "0.7.9", newer: false } };
 
@@ -23,7 +23,7 @@ describe("runtime and updates shortcuts", () => {
   test("a current version leaves a permanent shortcut to the changelog", async () => {
     answer({ "/update": { status: 200, body: current } });
     await renderPage("/", async (host) => {
-      await eventually(() => card(host)?.textContent?.includes("Running well") === true, 3_000, "the runtime card");
+      await eventually(() => card(host)?.textContent?.includes("Online") === true, 3_000, "the runtime card");
       expect(updates(host)?.textContent).toBe("What's new");
       expect(card(host)?.getAttribute("href")).toBe("/dashboard/system");
     });
@@ -41,7 +41,7 @@ describe("runtime and updates shortcuts", () => {
     const health = RESPONSES["/health"] as Record<string, unknown>;
     answer({ "/update": { status: 200, body: current }, "/health": { status: 200, body: { ...health, issues: ["whatsapp:shop: dead"] } } });
     await renderPage("/update", async (host, app) => {
-      await eventually(() => card(host)?.textContent?.includes("1 to look at") === true, 3_000, "the runtime warning");
+      await eventually(() => card(host)?.textContent?.includes("1 to review") === true, 3_000, "the runtime warning");
       expect(card(host)?.getAttribute("href")).toBe("/dashboard/");
       card(host)!.click();
       await eventually(() => app.location() === "/", 3_000, "Home");

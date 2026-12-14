@@ -3,6 +3,7 @@
 
 use crate::account::{self, groups_of, lookup_user};
 use crate::drop::Becoming;
+use crate::folders;
 use crate::frame::{self, read_frame, write_frame};
 use crate::landlock::{self, Gives, Mode, Plan};
 use crate::request::{Op, Request};
@@ -148,6 +149,14 @@ pub fn serve(settings: &Settings) -> i32 {
             let _ = send(&out, frame::EXIT, b"code 0");
             0
         }
+        Some(Op::Made) => match crate::removing::made(&request.agent) {
+            Ok(()) => {
+                let _ = send(&out, frame::STDOUT, b"made\n");
+                let _ = send(&out, frame::EXIT, b"code 0");
+                0
+            }
+            Err(reason) => refuse(reason),
+        },
         Some(Op::Groups) => match account::set_groups(&request.agent, &request.groups) {
             Ok(()) => {
                 let _ = send(&out, frame::EXIT, b"code 0");
@@ -155,6 +164,16 @@ pub fn serve(settings: &Settings) -> i32 {
             }
             Err(reason) => refuse(reason),
         },
+        Some(Op::Grant) | Some(Op::Revoke) | Some(Op::Look) | Some(Op::List) => {
+            match folder_op(settings, Some(cred.pid), &request) {
+                Ok(said) => {
+                    let _ = send(&out, frame::STDOUT, said.as_bytes());
+                    let _ = send(&out, frame::EXIT, b"code 0");
+                    0
+                }
+                Err(reason) => refuse(reason),
+            }
+        }
         Some(Op::Remove) => match account::remove_user(
             &request.agent,
             &account::Removal {
@@ -163,6 +182,7 @@ pub fn serve(settings: &Settings) -> i32 {
                 service_uid: service.uid,
                 service_gid: service.gid,
                 daemon_cgroup: cgroup_of(&cred.pid.to_string()),
+                folders: Some(&|| forget_folders(settings, Some(cred.pid), &request.agent)),
             },
         ) {
             Ok(removed) => {
@@ -176,11 +196,47 @@ pub fn serve(settings: &Settings) -> i32 {
             }
             Err(reason) => refuse(reason),
         },
-        Some(Op::Run) | None => match prepare(settings, &service, cred.pid, &request) {
-            Ok(becoming) => run(becoming, input, &out),
+        // Nothing starts as an agent being removed: held shared until its command has started.
+        Some(Op::Run) | None => match crate::removing::starting(&request.agent)
+            .and_then(|held| Ok((held, prepare(settings, &service, cred.pid, &request)?)))
+        {
+            Ok((held, becoming)) => run(becoming, input, &out, held),
             Err(reason) => refuse(reason),
         },
     }
+}
+
+/// A folder given, taken back or looked for (`folders.rs`): what to print, or why not. `daemon_pid` is the client's,
+/// whose view of the files is the daemon's; None where the daemon is this process, root.
+pub fn folder_op(settings: &Settings, daemon_pid: Option<libc::pid_t>, request: &Request) -> Result<String, String> {
+    let place = folders::Place::open(&settings.workspace, &settings.service_user, daemon_pid)?;
+    let path = Path::new(std::ffi::OsStr::from_bytes(
+        request.argv.first().map_or(&b"/"[..], Vec::as_slice),
+    ));
+    match request.op {
+        Some(Op::Grant) => {
+            let access = crate::folder_record::Access::parse(&request.argv[1])
+                .ok_or("a folder is given to read (r) or to read and write (rw)")?;
+            folders::grant(&place, &request.agent, path, access)
+        }
+        Some(Op::Revoke) => {
+            let now = match (request.argv.get(1).map(Vec::as_slice), request.argv.get(2)) {
+                (Some(b"at"), Some(at)) => folders::Now::At(PathBuf::from(std::ffi::OsStr::from_bytes(at))),
+                (Some(b"gone"), _) => folders::Now::Gone,
+                (Some(b"drive-gone"), _) => folders::Now::DriveGone,
+                _ => folders::Now::Found,
+            };
+            folders::revoke(&place, &request.agent, path, &now)
+        }
+        Some(Op::List) => folders::list(&place, &request.agent),
+        _ => folders::look(&place, &request.agent, path),
+    }
+}
+
+/// Every folder a deleted agent was given, taken back before its user goes (`folders::forget`).
+pub fn forget_folders(settings: &Settings, daemon_pid: Option<libc::pid_t>, agent: &str) -> Result<(), String> {
+    let place = folders::Place::open(&settings.workspace, &settings.service_user, daemon_pid)?;
+    folders::forget(&place, agent).map(|_| ())
 }
 
 /// The agent's user and folder, made where they are not, and everything the child needs — or why not.
@@ -278,7 +334,7 @@ fn mount_namespace_of(pid: libc::pid_t) -> Result<Option<OwnedFd>, String> {
         .map_err(|err| format!("the daemon's view of the files: {err}"))
 }
 
-fn run(becoming: Becoming, mut input: File, out: &Out) -> i32 {
+fn run(becoming: Becoming, mut input: File, out: &Out, held: crate::removing::Held) -> i32 {
     let mut command = Command::new(Path::new("/nonexistent/nouride-run-child"));
     command
         .env_clear()
@@ -289,7 +345,10 @@ fn run(becoming: Becoming, mut input: File, out: &Out) -> i32 {
     unsafe {
         command.pre_exec(move || Err(becoming.become_and_exec()));
     }
-    let mut child = match command.spawn() {
+    // Started, or not: either way a removal of the agent may begin, and ends this one with the rest.
+    let spawned = command.spawn();
+    drop(held);
+    let mut child = match spawned {
         Ok(child) => child,
         Err(err) => {
             let reason = match err.raw_os_error() {

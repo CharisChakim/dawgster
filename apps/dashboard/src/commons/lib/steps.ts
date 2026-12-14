@@ -81,12 +81,15 @@ export function formatDuration(ms: number | undefined): string {
 
 /**
  * A running clock: `0s`, `4s`, `1m 5s`. Floored, so it ticks once a second instead of rounding up
- * early and appearing to skip.
+ * early and appearing to skip. Keep the two largest units to fit compact chat panels.
  */
 export function formatElapsed(ms: number): string {
   const total = Math.max(0, Math.floor(ms / 1000));
   if (total < 60) return `${total}s`;
   const minutes = Math.floor(total / 60);
+  const hours = Math.floor(minutes / 60);
+  if (hours >= 24) return Math.floor(hours / 24) + "d" + (hours % 24 ? " " + (hours % 24) + "h" : "");
+  if (hours) return hours + "h" + (minutes % 60 ? " " + (minutes % 60) + "m" : "");
   const seconds = total % 60;
   return seconds === 0 ? `${minutes}m` : `${minutes}m ${seconds}s`;
 }
@@ -320,4 +323,28 @@ export function statusMark(status: TurnStatus): { mark: string; tone: string; la
     default:
       return { mark: "…", tone: "text-primary" };
   }
+}
+
+/** What a turn at work is doing, in a line: its newest call, or that it is thinking before its first. */
+export function newestStep(steps: TurnStep[]): string {
+  const latest = stepRows(steps).at(-1);
+  if (latest) return latest.text;
+  return workSteps(steps).at(-1)?.kind === "reasoning" ? "Thinking it through" : "Thinking…";
+}
+
+/**
+ * The newest call where it has not ended and nothing came after it but the model's thoughts: its line, its id where the
+ * step has one, and how long it has run by the turn's clock (`elapsedMs`, since the turn began; each step's `ms` is
+ * since the one before). Null where the newest call ended, waits on a person, or none began.
+ */
+export function openCall(steps: TurnStep[], elapsedMs: number): { text: string; forMs: number; callId?: string } | null {
+  const ended = new Set(steps.flatMap((step) => (step.kind === "tool_done" && step.callId ? [step.callId] : [])));
+  let at = 0;
+  let open: { text: string; at: number; callId?: string } | null = null;
+  for (const step of steps) {
+    at += step.ms;
+    if (step.kind === "tool") open = step.callId && ended.has(step.callId) ? null : { text: step.text, at, ...(step.callId ? { callId: step.callId } : {}) };
+    else if (step.kind !== "reasoning") open = null;
+  }
+  return open ? { text: open.text, forMs: Math.max(0, elapsedMs - open.at), ...(open.callId ? { callId: open.callId } : {}) } : null;
 }

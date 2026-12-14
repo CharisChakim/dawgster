@@ -5,6 +5,7 @@
 import { canvasOf, setPixel } from "@/commons/cat/sprite";
 import { paintOfficePiece, type OfficePiece } from "../art/soft-furniture";
 import type { Theme } from "./rooms";
+import { SOFA_WIDTH } from "./layout";
 
 const cache = new Map<string, HTMLCanvasElement>();
 const detailed = new Map<string, HTMLCanvasElement>();
@@ -14,8 +15,8 @@ const FURNITURE_SIZE: Record<OfficePiece, [number, number]> = {
   laptop: [16, 11],
   "bed-back": [34, 10],
   "bed-front": [34, 12],
-  "sofa-back": [76, 6],
-  "sofa-front": [76, 10],
+  "sofa-back": [SOFA_WIDTH, 6],
+  "sofa-front": [SOFA_WIDTH, 10],
 };
 
 /** A pixel map of symbols, in a palette. */

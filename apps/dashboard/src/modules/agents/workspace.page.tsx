@@ -14,6 +14,7 @@ import { FILL_PAGE } from "@/commons/components/ui/ScrollCard";
 import { ListLoading } from "@/commons/components/ui/Spinner";
 import { isAdmin, useMe } from "@/commons/lib/session";
 import { agentFolder, WORKSPACE_FOLDERS } from "./lib/workspace";
+import { FoldersCard } from "./components/FoldersCard";
 
 interface Props {
   path: string;
@@ -30,7 +31,7 @@ function WorkspaceFiles({ path, onOpen, agentId }: Props) {
   if (!admin) return <EmptyState pose="searching" title="For an admin" description="What agents keep in their folders is an admin's to look at." />;
   if (where.error) return <ErrorNote error={where.error} />;
   if (!where.data) return <ListLoading />;
-  if (where.data.path === null) return <EmptyState pose="searching" title="Not shown here" description="On this server the workspace is kept apart from the rest of Nouride's files, so it cannot be looked through here." />;
+  if (where.data.path === null) return <EmptyState pose="searching" title="Not shown here" description="On this server the workspace is kept apart from the rest of Dawgster's files, so it cannot be looked through here." />;
   const name = agentId === undefined ? "Workspace" : `${status.data?.agents.find((agent) => agent.id === agentId)?.displayName || agentId}'s folder`;
   const root = { path: agentId === undefined ? where.data.path : agentFolder(where.data.path, agentId), name };
   return <FilesBrowser path={path} onOpen={onOpen} root={root} {...(agentId === undefined ? { only: WORKSPACE_FOLDERS } : {})} />;
@@ -38,13 +39,18 @@ function WorkspaceFiles({ path, onOpen, agentId }: Props) {
 
 /** An agent's Workspace tab: that agent's own folder. */
 export default function AgentWorkspacePage({ agentId, path, onOpen }: Required<Props>) {
+  const status = useQuery({ queryKey: ["status"], queryFn: api.status });
+  const name = status.data?.agents.find((agent) => agent.id === agentId)?.displayName;
   return (
-    <Card title="Workspace" description="This agent's own folder: what it made and keeps while it works. Other agents do not read it.">
-      {/* Held to most of the window from a laptop up, so the list scrolls inside the card under the path that stays. */}
-      <div className="flex min-h-[22rem] flex-col lg:h-[calc(100dvh-22rem)]" data-workspace="agent">
-        <WorkspaceFiles agentId={agentId} path={path} onOpen={onOpen} />
-      </div>
-    </Card>
+    <div className="space-y-4">
+      <FoldersCard agentId={agentId} {...(name ? { name } : {})} />
+      <Card title="Workspace" description="This agent's own folder: what it made and keeps while it works. Other agents do not read it.">
+        {/* Held to most of the window from a laptop up, so the list scrolls inside the card under the path that stays. */}
+        <div className="flex min-h-[22rem] flex-col lg:h-[calc(100dvh-22rem)]" data-workspace="agent">
+          <WorkspaceFiles agentId={agentId} path={path} onOpen={onOpen} />
+        </div>
+      </Card>
+    </div>
   );
 }
 

@@ -29,7 +29,15 @@ const ROWS: RunningJob[] = [
   { id: "job_1", kind: "command", command: "bun run build", startedAt: AT },
 ];
 
-const rows = (host: HTMLElement) => [...host.querySelectorAll<HTMLElement>("[data-waiting]")];
+/** A person's press on the strip's line where it is folded: the strip starts folded, and its rows are read once opened. */
+function unfold(host: HTMLElement): void {
+  const fold = host.querySelector<HTMLButtonElement>("[data-waiting-strip] > button");
+  if (fold?.getAttribute("aria-expanded") === "false") fold.click();
+}
+function rows(host: HTMLElement): HTMLElement[] {
+  unfold(host);
+  return [...host.querySelectorAll<HTMLElement>("[data-waiting]")];
+}
 const stopOf = (row: HTMLElement) => row.querySelector<HTMLButtonElement>("button[aria-label^='Stop']");
 /** The strip's own question, and a yes to it. */
 const question = (host: HTMLElement) => host.querySelector<HTMLDialogElement>("[data-waiting-strip] dialog");
@@ -53,13 +61,14 @@ describe("what the conversation waits on", () => {
     expect(seen.line).toBe("Waiting for 2 answers, 1 background job running· 1 needs you");
     const byId = Object.fromEntries(seen.rows.map((row) => [row.id, row]));
     expect(byId.wait_1).toMatchObject({ state: "working", face: true, stop: "Stop Nox" });
-    expect(byId.wait_1!.text).toStartWith("NoxworkingWhich step failed?");
+    // An agent asked: what it was asked under its line, after its clock, folded to its first line (`AskBrief`).
+    expect(byId.wait_1!.text).toMatch(/^Noxworking\d+sAsked: Which step failed\?$/);
     expect(byId.wait_2).toMatchObject({ state: "needs you", face: true, stop: "Stop Nera" });
-    expect(byId.wait_2!.text).toStartWith("Neraneeds youDid the tests pass?");
+    expect(byId.wait_2!.text).toMatch(/^Neraneeds you\d+sAsked: Did the tests pass\?$/);
     expect(byId.wait_3).toMatchObject({ state: "done", face: false, stop: null });
     expect(byId.wait_3!.text).toStartWith("HelperdoneRead the build log");
     expect(byId.wait_4).toMatchObject({ state: "failed", stop: null });
-    expect(byId.wait_4!.text).toStartWith("NoxfailedAnd the deploy?");
+    expect(byId.wait_4!.text).toMatch(/^Noxfailed\d+sAsked: And the deploy\?$/);
     expect(byId.job_1).toMatchObject({ face: false, stop: "Stop this job" });
     expect(byId.job_1!.text).toStartWith("bun run build");
   });

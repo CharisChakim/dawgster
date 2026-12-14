@@ -67,7 +67,7 @@ export default function LogsPage() {
           title="Logs"
           description={
             admin
-              ? "For whoever runs the server: what Nouride has been doing, who did what, what ran on a schedule and what still runs in the background, to find out why something went wrong."
+              ? "For whoever runs the server: what Dawgster has been doing, who did what, what ran on a schedule and what still runs in the background, to find out why something went wrong."
               : "What ran on a schedule and what still runs in the background, to find out why something went wrong."
           }
         />

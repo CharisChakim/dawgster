@@ -51,7 +51,7 @@ export function SessionRetentionControl() {
       announce(
         result,
         days === 0 ? "Conversations are now kept forever" : `Conversations kept for ${days} days`,
-        "Applied at the next clean-up: when Nouride starts, and once a day.",
+        "Applied at the next clean-up: when Dawgster starts, and once a day.",
       );
     },
     onError: (error: unknown) => toast.error("Could not save the retention window", error),

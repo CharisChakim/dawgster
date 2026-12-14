@@ -23,6 +23,7 @@ const borrow = useBorrowedGlobals();
 beforeAll(() => {
   dom = new Window({ url: "http://localhost/dashboard/" });
   borrow(dom, GLOBALS);
+  borrow({ scrollTo: dom.scrollTo.bind(dom) });
   realFetch = globalThis.fetch;
 });
 
@@ -103,12 +104,12 @@ describe("an external agent's tabs", () => {
     // Each tab's words, as its page passes them.
     const page = (name: string) => readFileSync(join(import.meta.dir, "../src/modules/agents", name), "utf8");
     expect(page("skills.page.tsx")).toContain("`${cli} gets the skills switched on here. A change reaches a conversation as it starts. In a chat already going, send /new or /reset.`");
-    expect(page("skills.page.tsx")).toContain("`Nouride's skills do not reach ${cli} yet: it uses its own. What you switch here applies when ${name} goes back to its model.`");
-    expect(page("skills.page.tsx")).toContain("`Nouride's skills do not reach ${cli} for ${name} yet. Sign ${cli} in as an account on the Models page, and they do.`");
+    expect(page("skills.page.tsx")).toContain("`Dawgster's skills do not reach ${cli} yet: it uses its own. What you switch here applies when ${name} goes back to its model.`");
+    expect(page("skills.page.tsx")).toContain("`Dawgster's skills do not reach ${cli} for ${name} yet. Sign ${cli} in as an account on the Models page, and they do.`");
     expect(page("agent-settings.page.tsx")).toContain("`${cli} runs its own tool loop, so the tool budget does not apply to it.`");
     // Nouride's terminal among them: the tool was switched on here for an agent on a coding CLI, and was lent to nobody.
     expect(page("agent-tools.page.tsx")).toContain(
-      "`${cli} has its own tools for everyday work. The ones picked here are Nouride's, lent to it beside its own: memory, asking another agent, missions, schedules, and Nouride's terminal, the one that gives a command a secret saved for it. Nouride may ask you before one of them runs.`",
+      "`${cli} has its own tools for everyday work. The ones picked here are Dawgster's, lent to it beside its own: memory, asking another agent, missions, schedules, and Dawgster's terminal, the one that gives a command a secret saved for it. Dawgster may ask you before one of them runs.`",
     );
   });
 

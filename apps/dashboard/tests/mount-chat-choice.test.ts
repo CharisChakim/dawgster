@@ -196,6 +196,56 @@ describe("searching the model catalog", () => {
     });
   });
 
+  test("refresh keeps a failed list, compares the next success and never changes the selected model", async () => {
+    answer({ "/chat/choices": ok(OWN), "/chat/models": LISTED });
+    await renderPage(NEW_CHAT, async (host) => {
+      await opened(host);
+      await eventually(() => rows().includes("claude-sonnet-5-5"), 3_000, "initial catalog");
+      expect(panel()!.textContent).not.toContain("New");
+      const refresh = panel()!.querySelector<HTMLButtonElement>('[aria-label="Refresh models"]');
+      expect(refresh).not.toBeNull();
+      answer({ "/chat/choices": ok(OWN), "/chat/models": ok({ models: [], unavailable: true }) });
+      refresh!.click();
+      await eventually(() => panel()!.textContent!.includes("Showing the last list"), 3_000, "failed provider check");
+      expect(rows()).toContain("claude-sonnet-5-5");
+      answer({ "/chat/choices": ok(OWN), "/chat/models": ok({ models: ["claude-sonnet-5-5", "small-chat", "small-chat", "embed-v2"] }) });
+      refresh!.click();
+      await eventually(() => row("small-chat")?.textContent?.includes("New") === true, 3_000, "new model marked");
+      expect(row("claude-sonnet-5-5")!.textContent).not.toContain("New");
+      expect(rows()).toEqual(["gemini-3.8-flash", "small-chat", "claude-sonnet-5-5"]);
+      expect(says(host)).toBe("gemini-3.8-flash · low");
+    });
+  });
+
+  test("Enter picks an exact ID before a longer match and reset restores both defaults", async () => {
+    answer({ "/chat/choices": ok(OWN), "/chat/models": ok({ models: ["compact-pro", "compact"] }) });
+    await renderPage(NEW_CHAT, async (host) => {
+      await opened(host);
+      await eventually(() => rows().includes("compact"), 3_000, "models");
+      type(field()!, "compact");
+      await eventually(() => rows().length === 2, 2_000, "matching models");
+      key(field()!, "Enter");
+      await eventually(() => says(host) === "compact · low", 2_000, "exact name");
+      changeLevel("high");
+      await eventually(() => says(host) === "compact · high", 2_000, "chosen effort");
+      panel()!.querySelector<HTMLButtonElement>('[aria-label="Restore agent defaults"]')!.click();
+      await eventually(() => !picked(host), 2_000, "default selections");
+      expect(says(host)).toBe("gemini-3.8-flash · low");
+    });
+  });
+
+  test("a search prefix selects the listed model, never the unfinished custom ID", async () => {
+    answer({ "/chat/choices": ok(OWN), "/chat/models": LISTED });
+    await renderPage(NEW_CHAT, async (host) => {
+      await opened(host);
+      await eventually(() => rows().includes("claude-sonnet-5-5"), 3_000, "models");
+      type(field()!, "claude-son");
+      await eventually(() => rows().includes("Use claude-son"), 2_000, "the unfinished ID");
+      key(field()!, "Enter");
+      await eventually(() => says(host) === "claude-sonnet-5-5 · low", 2_000, "the suggested model");
+    });
+  });
+
   test("failed catalog reads leave the current choice, offer retry, and still allow a model ID", async () => {
     answer({ "/chat/choices": ok(OWN), "/chat/models": { status: 502, body: { error: "unavailable" } } });
     await renderPage(NEW_CHAT, async (host) => {
@@ -329,6 +379,23 @@ describe("an agent a coding CLI answers", () => {
     }
   });
 
+  test("reloads the CLI session list without consulting the agent’s other provider", async () => {
+    answer({ "/chat/choices": ok(CLI) });
+    const seen = watch("/chat/models", "/chat/choices");
+    try {
+      await renderPage(NEW_CHAT, async (host) => {
+        await opened(host);
+        expect(panel()!.textContent).toContain("Last session");
+        answer({ "/chat/choices": ok({ ...CLI, cli: { ...CLI.cli, models: [...CLI.cli!.models, { value: "new-cli" }] } }) });
+        panel()!.querySelector<HTMLButtonElement>('[aria-label="Reload session models"]')!.click();
+        await eventually(() => row("new-cli")?.textContent?.includes("New") === true, 3_000, "new CLI listing");
+        expect(seen.asked).toEqual(["GET /chat/choices?agent=nouva", "GET /chat/choices?agent=nouva"]);
+      });
+    } finally {
+      seen.restore();
+    }
+  });
+
   test("before its CLI has listed any model, says so and where its model is set: the agent's own page", async () => {
     answer({ "/chat/choices?session=ses_1": ok({ ...CLI, model: { own: "" }, cli: { id: "claude", name: "Claude Code", models: [] } }) });
     await renderPage("/chat/ses_1", async (host) => {
@@ -336,7 +403,7 @@ describe("an agent a coding CLI answers", () => {
       expect(says(host)).toBe("Claude Code's own");
       button(host)!.click();
       await eventually(() => panel() !== null, 3_000, "the panel");
-      expect(panel()!.textContent).toContain("Claude Code reports its models after its first answer.");
+      expect(panel()!.textContent).toContain("Claude Code hasn’t listed any models yet.");
       const link = panel()!.querySelector('a[href$="/agents/nouva/cli"]') as HTMLAnchorElement;
       expect(link.textContent).toBe("Set up Claude Code");
       expect(link.getAttribute("href")).toEndWith("/agents/nouva/cli");

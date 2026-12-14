@@ -51,10 +51,10 @@ describe("an agent's look", () => {
     const { registry, setup } = await service();
     // A preset with no look of its own (a Nourider starts dressed as the mascot: agent-presets.test.ts).
     await setup.createAgent({ id: "nouva", displayName: "Nouva", systemPrompt: "", model: "gpt-4o", actor: "t", preset: "assistant" });
-    expect(await setup.setLook({ agentId: "nouva", look: { fur: "ginger", outfitColor: "lime", hat: "beanie" }, actor: "t" })).toEqual({ ok: true });
-    expect(registry.get("nouva")?.config.look).toEqual({ fur: "ginger", outfitColor: "lime", hat: "beanie" });
+    expect(await setup.setLook({ agentId: "nouva", look: { fur: "ginger", outfitColor: "lime", hat: "beanie", ears: "mixed" }, actor: "t" })).toEqual({ ok: true });
+    expect(registry.get("nouva")?.config.look).toEqual({ fur: "ginger", outfitColor: "lime", hat: "beanie", ears: "mixed" });
     expect(await readTextFileIfExists(join(root, "agents", "nouva", "config.toml"))).toContain('outfit_color = "lime"');
-    expect(await setup.setLook({ agentId: "nouva", look: { hat: "", fur: "grey" }, actor: "t" })).toEqual({ ok: true });
+    expect(await setup.setLook({ agentId: "nouva", look: { hat: "", fur: "grey", ears: "" }, actor: "t" })).toEqual({ ok: true });
     expect(registry.get("nouva")?.config.look).toEqual({ fur: "grey", outfitColor: "lime" });
   });
 

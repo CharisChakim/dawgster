@@ -6,13 +6,14 @@
  * reduced motion, or a hidden tab, nothing moves: a cat is where it is now, still.
  */
 
+import { line, oval, rounded } from "@/commons/cat/dog-paint";
 import type { Look } from "@/commons/cat/look";
 import { dogSprite } from "@/commons/cat/sprite";
 import { eyeFrameAt, type Gaze, type Pose } from "@/commons/cat/character";
 import { FEET, type OfficeLayout, type Point, type Spot, type Status } from "./layout";
 import { along, lengthOf, route, straightened } from "./route";
 import { isDaytime, paintRooms, wallOf, type Theme } from "./rooms";
-import { drawFurniture, mapSprite } from "./sprites";
+import { drawFurniture } from "./sprites";
 
 export interface SceneAgent {
   id: string;
@@ -20,14 +21,6 @@ export interface SceneAgent {
   unavailable: boolean;
   look: Look;
 }
-
-const BUBBLE = (fill: string, glyph: string[]) => [".ooooooo.", ...glyph.map((row) => `o${row.replaceAll(".", fill)}o`), ".oooo.oo.", "....oo..."];
-const QUESTION = BUBBLE("W", [".......", "..kkk..", ".k...k.", "....k..", "...k...", ".......", "...k...", "......."]);
-const ALERT = BUBBLE("R", [".......", "...W...", "...W...", "...W...", "...W...", ".......", "...W...", "......."]);
-/** At work: one, two, three dots, over and over. */
-const TYPING = [1, 2, 3].map((dots) => BUBBLE("W", [".......", ".......", ["k.....", "k.k...", "k.k.k."][dots - 1]!.padStart(7, ".").slice(0, 7), ".......", "......."]));
-const ZED = ["kkkk", "..k.", ".k..", "kkkk"];
-const BUBBLE_PALETTE = { o: "#1e1b24", W: "#ffffff", k: "#1e1b24", R: "#e5484d" };
 
 /** A cat walks this many pixels a millisecond — about a room a second and a half — and changes foot every few pixels. */
 const WALK_SPEED = 0.06;
@@ -49,8 +42,8 @@ interface Walk {
  * one still at work, or waiting, while it cannot.
  */
 export function bubbleFor(agent: Pick<SceneAgent, "status" | "unavailable">, walking: boolean): "alert" | "question" | "typing" | "zed" | null {
-  if (agent.unavailable && agent.status !== "asleep") return "alert";
   if (walking) return null;
+  if (agent.unavailable && agent.status !== "asleep") return "alert";
   if (agent.status === "waiting") return "question";
   if (agent.status === "working") return "typing";
   return agent.status === "asleep" ? "zed" : null;
@@ -71,8 +64,11 @@ export class OfficeScene {
    * mid-walk turns round where it stands, along the way it was going. Nothing walks with reduced motion.
    */
   update(layout: OfficeLayout, agents: SceneAgent[], now: number, still: boolean): void {
-    // The rooms turned (a page made narrow or wide): every cat is where it is in the new office, not walking there.
-    const before = this.layout && this.layout.stacked === layout.stacked ? this.layout : null;
+    // A resize or roster change can move an entire room. Old routes no longer meet its doors.
+    const previous = this.layout;
+    const before = previous && previous.stacked === layout.stacked && previous.height === layout.height
+      && previous.beds.length === layout.beds.length && !!previous.lead === !!layout.lead ? previous : null;
+    for (const id of this.walks.keys()) if (!layout.places.has(id)) this.walks.delete(id);
     for (const agent of agents) {
       const to = layout.places.get(agent.id);
       const from = before?.places.get(agent.id);
@@ -152,8 +148,8 @@ export class OfficeScene {
     // Everything in front of the floor, back to front by where it stands, so a lower thing is drawn over a higher one.
     const items: { y: number; draw: () => void }[] = [];
     for (const desk of layout.desks) {
-      items.push({ y: desk.y + 38, draw: () => drawFurniture(context, "laptop", desk.x + 12, desk.y + 17, theme) });
-      items.push({ y: desk.y + 38, draw: () => drawFurniture(context, desk === layout.lead ? "lead-desk" : "desk", desk.x, desk.y + 27, theme) });
+      items.push({ y: desk.y + 43, draw: () => drawFurniture(context, "laptop", desk.x + 12, desk.y + 22, theme) });
+      items.push({ y: desk.y + 43, draw: () => drawFurniture(context, desk === layout.lead ? "lead-desk" : "desk", desk.x, desk.y + 32, theme) });
     }
     for (const bed of layout.beds) items.push({ y: bed.y + 21, draw: () => drawFurniture(context, "bed-front", bed.x, bed.y + 10, theme) });
     for (const sofa of layout.sofas) items.push({ y: sofa.y + 15, draw: () => drawFurniture(context, "sofa-front", sofa.x, sofa.y + 6, theme) });
@@ -167,14 +163,13 @@ export class OfficeScene {
         items.push({ y: where.at.y + FEET, draw: () => this.walker(context, agent, pose, where.at, where.facing === "left") });
       } else {
         // At a desk or on a sofa, its feet are behind the front; in bed, its head is on the pillow, the blanket over it.
-        const depth = spot.furniture === "bed" ? 14 : spot.furniture === "sofa" ? 22 : FEET;
-        items.push({ y: spot.y + depth, draw: () => this.seated(context, agent, spot, now, animate) });
+        items.push({ y: spot.y + FEET, draw: () => this.seated(context, agent, spot, now, animate) });
       }
     }
     for (const item of items.sort((a, b) => a.y - b.y)) item.draw();
     for (const agent of this.agents) {
       const at = this.positionOf(agent.id, now);
-      if (at) this.bubble(context, agent, at, this.walking(agent.id, now), now, animate);
+      if (at) this.bubble(context, agent, at, this.walking(agent.id, now), now, animate, theme);
     }
     return true;
   }
@@ -206,20 +201,43 @@ export class OfficeScene {
     context.imageSmoothingEnabled = false;
   }
 
-  private bubble(context: CanvasRenderingContext2D, agent: SceneAgent, at: Point, walking: boolean, now: number, animate: boolean): void {
-    const bob = animate && Math.floor(now / 500) % 2 === 0 ? 1 : 0;
+  private bubble(context: CanvasRenderingContext2D, agent: SceneAgent, at: Point, walking: boolean, now: number, animate: boolean, theme: Theme): void {
     const shown = bubbleFor(agent, walking);
-    if (shown === "alert") {
-      context.drawImage(mapSprite("alert", ALERT, BUBBLE_PALETTE), at.x + 20, at.y - 9 + bob);
-    } else if (shown === "question") {
-      context.drawImage(mapSprite("question", QUESTION, BUBBLE_PALETTE), at.x + 20, at.y - 9 + bob);
+    if (!shown) return;
+    const bob = animate && Math.floor(now / 500) % 2 === 0 ? 1 : 0;
+    context.save();
+    context.translate(at.x + 35, at.y + 5);
+    context.lineCap = "round";
+    context.lineJoin = "round";
+    if (shown === "zed") {
+      const rise = animate ? Math.floor(now / 400) % 6 : 0;
+      line(context, theme === "dark" ? "#bddbff" : "#426996", 1.6, () => {
+        context.moveTo(-5, -rise);
+        context.lineTo(-1, -rise);
+        context.lineTo(-5, 5 - rise);
+        context.lineTo(-1, 5 - rise);
+      });
     } else if (shown === "typing") {
       const dots = animate ? Math.floor(now / 400) % 3 : 2;
-      context.drawImage(mapSprite(`typing-${dots}`, TYPING[dots]!, BUBBLE_PALETTE), at.x + 20, at.y - 5);
-    } else if (shown === "zed") {
-      const drift = animate ? Math.floor(now / 400) % 6 : 0;
-      context.drawImage(mapSprite("zed", ZED, { k: "#79b6ff" }), at.x + 24, at.y + 2 - drift);
+      rounded(context, -5, -3, 12, 7, 3.5, "#31594e");
+      for (let i = 0; i < 3; i++) oval(context, -2 + i * 3, 0.5, 0.95, 0.95, i <= dots ? "#fffaed" : "#76a38f");
+    } else {
+      const warning = shown === "alert";
+      const ink = warning ? "#fff3df" : "#733817";
+      oval(context, 0, 1 + bob, 6, 6, warning ? "#bd3439" : "#ffbb44");
+      line(context, ink, 1.45, () => {
+        if (warning) {
+          context.moveTo(0, bob - 2);
+          context.lineTo(0, bob + 1);
+        } else {
+          context.moveTo(-1.8, bob - 1);
+          context.bezierCurveTo(-1, bob - 4, 4, bob - 2, 1, bob + 0.4);
+          context.lineTo(0, bob + 1.3);
+        }
+      });
+      oval(context, 0, bob + 3.6, 0.84, 0.84, ink);
     }
+    context.restore();
   }
 
   /** The lobby clock's hands, at the time it is where the page is looked at. */
@@ -238,7 +256,7 @@ export class OfficeScene {
   }
 
   private backgroundOf(layout: OfficeLayout, theme: Theme, daytime: boolean): HTMLCanvasElement {
-    const key = `${theme}:${daytime}:${layout.width}x${layout.height}:${layout.lead ? "lead" : ""}:${layout.away}`;
+    const key = `${theme}:${daytime}:${layout.width}x${layout.height}:${layout.beds.length}:${layout.lead ? "lead" : ""}:${layout.away}`;
     if (this.background && this.backgroundKey === key) return this.background;
     const canvas = document.createElement("canvas");
     canvas.width = layout.width * RENDER_SCALE;

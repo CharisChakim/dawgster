@@ -59,7 +59,7 @@ export function NavHighlight({ nav }: { nav: RefObject<HTMLElement | null> }) {
       aria-hidden="true"
       data-current-mark=""
       className={cn(
-        "pointer-events-none absolute top-0 left-0 -z-10 rounded-xl border border-secondary/15 bg-secondary/10",
+        "pointer-events-none absolute top-0 left-0 -z-10 rounded-xl border border-primary/15 bg-[color-mix(in_srgb,var(--fill-primary)_34%,var(--color-base-100))] shadow-xs",
         moves && "transition-[translate] duration-200 ease-[cubic-bezier(0.2,0.8,0.2,1)]",
         !place && "invisible",
       )}

@@ -219,6 +219,13 @@ export interface ToolContext {
    * on what was approved checks against — the persona tool, whether the file is still the one the diff was made from.
    */
   approved?: { id: string; preview?: ApprovalPreview };
+  /**
+   * What a running call prints, a piece at a time as it arrives, for whoever watches the turn: handed by the tool caller,
+   * fed by a tool whose output arrives while it runs (`exec`), after its own masker. Masked again as a stream, then cut
+   * into the line the call is at, said under its step while it runs long and kept with no step. `stream`: which of the
+   * command's streams it came from, each masked and cut on its own (stdout where none is said).
+   */
+  outputPiece?: (piece: string, stream?: "stdout" | "stderr") => void;
   signal: AbortSignal;
 }
 
@@ -343,6 +350,13 @@ export interface Tool {
    */
   fixedList?(args: Record<string, unknown>, ctx: ToolContext): { class: HardlineClass; reason: string } | null;
   /**
+   * What the gate needs that takes a while to find out, found before it, without holding the daemon up: the gate
+   * answers at once (`gate`, `fixedList`), and a lookup in it held every other conversation while it ran. The folder a
+   * file tool's path outside the agent's own is in, asked of the root helper (`tools/folder-ask.ts`). Awaited by the
+   * tool caller right before the gate.
+   */
+  beforeGate?(args: Record<string, unknown>, ctx: ToolContext): Promise<void>;
+  /**
    * What the person deciding is shown, where the arguments' shape says too little (`buildApprovalPreview` reads `path`,
    * `content`, `old_string`, `command`): the `persona` tool's diff against the file as it stands (0.8.8). Null: the
    * shape's preview.
@@ -436,6 +450,12 @@ export type HardlineClass =
    * from its skill roots (0.8.24, `skill_root`): the skills it brings are instructions in the agent's prompt too.
    */
   | "persona"
+  /**
+   * A folder on this machine outside the agent's own given to it, to read and write or to read (`folder`, `nouride agent
+   * folder add|rm`): its user is let into it by the root helper. Asked at every level, `trusted` too, and answered in a
+   * chat by an admin only: an agent asking for one widens its own reach through root.
+   */
+  | "folder"
   /**
    * Who People says a person is changed through this daemon's own CLI (0.8.9): `nouride people set|remove`, and
    * `nouride access approve <code> --as <key>|--me`, which links the sender to that person. An admin is a person in

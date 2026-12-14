@@ -11,6 +11,7 @@ import { useState } from "react";
 import { AlertTriangle, KeyRound, ListPlus, Pencil, Trash2 } from "lucide-react";
 import type { FieldChange, SecretEntry } from "@nouride/wire";
 import { changeFrom, FieldsEditor, type Row, rowsOf } from "./FieldsEditor";
+import { GivenTo, usesBesideAgents } from "./GivenTo";
 import { BADGE_WRAPS } from "@/commons/components/ui/Tag";
 
 /** Where the value comes from, in everyday words. */
@@ -32,7 +33,7 @@ export function plainUse(use: string): string {
 export function notHandedNote(agents: readonly string[]): string {
   const who = agents.length === 1 ? agents[0]! : `${agents.slice(0, -1).join(", ")} and ${agents[agents.length - 1]!}`;
   const its = agents.length === 1 ? "its" : "their";
-  return `${who} cannot use this yet. It is saved for some commands only, and Nouride's terminal, the tool that gives a command its secret, is turned off for ${agents.length === 1 ? "this agent" : "these agents"}. Turn on "exec" under Terminal in ${its} Tools.`;
+  return `${who} cannot use this yet. It is saved for some commands only, and Dawgster's terminal, the tool that gives a command its secret, is turned off for ${agents.length === 1 ? "this agent" : "these agents"}. Turn on "exec" under Terminal in ${its} Tools.`;
 }
 
 /** When and by whom it was added, in a few words; nothing when the daemon does not say. */
@@ -50,6 +51,10 @@ export function SecretRow({
   onReplace,
   onDelete,
   onSaveFields,
+  agents,
+  allowEvery = false,
+  onGive,
+  onTake,
 }: {
   entry: SecretEntry;
   admin: boolean;
@@ -57,6 +62,11 @@ export function SecretRow({
   onReplace: () => void;
   onDelete: () => void;
   onSaveFields: (change: FieldChange) => Promise<boolean>;
+  /** Every agent, the orchestrator first: who it can be given to. */
+  agents: readonly string[];
+  allowEvery?: boolean;
+  onGive: (agent: string, commands: string[]) => Promise<string | null>;
+  onTake: (agent: string) => void;
 }) {
   const origin = ORIGIN[entry.origin];
   // Only a stored value can be removed. An environment variable is the deployment's, and a delete
@@ -66,6 +76,8 @@ export function SecretRow({
   const [editing, setEditing] = useState<Row[] | null>(null);
   const [saving, setSaving] = useState(false);
   const added = addedLine(entry);
+  // The agents it is given to are said with their commands below, so "Needed by" says the rest.
+  const uses = usesBesideAgents(entry);
 
   return (
     <div className="rounded-xl border border-base-300/60 bg-base-200/30 p-3">
@@ -146,9 +158,9 @@ export function SecretRow({
         </div>
       ) : null}
 
-      {entry.usedBy.length > 0 ? (
-        <p className="mt-2 ps-7 text-xs text-base-content/65">Needed by {entry.usedBy.map(plainUse).join(" · ")}</p>
-      ) : (
+      {uses.length > 0 ? (
+        <p className="mt-2 ps-7 text-xs text-base-content/65">Needed by {uses.map(plainUse).join(" · ")}</p>
+      ) : entry.givenTo?.length ? null : (
         /**
          * Worth saying. A stored credential nothing references is either a leftover from something
          * that was removed, or a name that does not match the one in the config — and the second is a
@@ -156,6 +168,7 @@ export function SecretRow({
          */
         <p className="mt-2 ps-7 text-xs text-base-content/65">Nothing in your settings uses this name.</p>
       )}
+      <GivenTo allowEvery={allowEvery} entry={entry} agents={agents} admin={admin} busy={busy} onGive={onGive} onTake={onTake} />
       {added ? <p className="mt-1 ps-7 text-xs text-base-content/65">{added}</p> : null}
 
       {entry.notHandedTo?.length ? (

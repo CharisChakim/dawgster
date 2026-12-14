@@ -90,7 +90,7 @@ function Tokens() {
 
   return (
     <div className="space-y-4">
-      <Card title="Access for other apps" description="Other apps reach Nouride at this address, with a key you make below.">
+      <Card title="Access for other apps" description="Other apps reach Dawgster at this address, with a key you make below.">
         <div className="space-y-4">
           <ToggleRow
             label="Let other apps connect"
@@ -108,7 +108,7 @@ function Tokens() {
           {toggle.error ? <ErrorNote error={toggle.error} /> : null}
           {/* How other apps reach it, for whoever sets one up by hand (0.8.19). */}
           <Details>
-            <p>Nouride serves MCP over streamable HTTP at this address; each request carries a key as a bearer token.</p>
+            <p>Dawgster serves MCP over streamable HTTP at this address; each request carries a key as a bearer token.</p>
           </Details>
         </div>
       </Card>
@@ -223,7 +223,7 @@ function Tokens() {
       <Card title="Connect an app" description="Copy the set-up for your app.">
         <McpClients url={url} token={made?.value ?? null} name={made?.label || "nouride"} />
       </Card>
-      <Card title="Make it a habit" description="Apps use Nouride only when their AI decides to. A line in the app's instructions makes looking things up and saving what was done a habit.">
+      <Card title="Make it a habit" description="Apps use Dawgster only when their AI decides to. A line in the app's instructions makes looking things up and saving what was done a habit.">
         <RecallTip />
       </Card>
       {confirm.dialog}

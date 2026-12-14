@@ -79,18 +79,18 @@ export default function AgentListPage({ asked }: { /** The agent its address nam
       <PageHeader
         ask={PAGE_ASKS.agents}
         title="Agents"
-        description="Each agent has its own personality, AI model, chat connections and tools."
+        description="Choose a dog to chat, see its work or change its look."
         actions={
           <div className="flex items-center gap-2">
             <Link
               to="/agents/settings"
-              className="btn btn-ghost btn-sm gap-2 shadow-xs active:scale-95 transition-all"
+              className="btn btn-ghost btn-sm min-h-11 gap-2 shadow-xs active:scale-95 transition-all"
             >
               <Settings size={16} /> Settings
             </Link>
             <button
               type="button"
-              className="btn btn-primary btn-sm gap-2 shadow-xs active:scale-95 transition-all"
+              className="btn btn-primary btn-sm min-h-11 gap-2 shadow-xs active:scale-95 transition-all"
               disabled={!admin}
               onClick={() => setCreating(true)}
             >

@@ -18,6 +18,9 @@ describe("the clock", () => {
     expect(formatElapsed(999)).toBe("0s");
     expect(formatElapsed(65_900)).toBe("1m 5s");
     expect(formatElapsed(120_000)).toBe("2m");
+    expect(formatElapsed(3_660_000)).toBe("1h 1m");
+    expect(formatElapsed(86_400_000)).toBe("1d");
+    expect(formatElapsed(90_000_000)).toBe("1d 1h");
     expect(formatDuration(12_800)).toBe("13s");
     expect(formatDuration(480)).toBe("480ms");
     expect(formatDuration(224_000)).toBe("3m 44s");

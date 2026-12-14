@@ -97,6 +97,8 @@ export interface EmbeddedGateway {
    * from, at this port — or nothing, because from their machine there is nothing there.
    */
   reachableFromNetwork: boolean;
+  /** Same key authentication as the network listener, without a dashboard session. */
+  modelRequest?: (request: Request) => Response | Promise<Response>;
   /**
    * Answer a request the daemon built, as the person it has already signed in.
    *
@@ -183,10 +185,11 @@ export async function startEmbeddedNougate(
   const embeddable = typeof gatewayModule.dashboardEmbeddable === "function" && gatewayModule.dashboardEmbeddable();
   const standaloneLogin = keepsStandaloneLogin({ hostedDashboard: options?.hostedDashboard === true, embeddable });
   log.info(standaloneLogin ? "the gateway's own port keeps its sign-in: its dashboard is not shown in this one" : "the gateway's own port takes keys only: its dashboard is signed in through this one", { port });
+  const modelRequest = standaloneLogin ? fetch : withoutStandaloneLogin(fetch);
   const server = serveHttp({
     port,
     hostname,
-    fetch: standaloneLogin ? fetch : withoutStandaloneLogin(fetch),
+    fetch: modelRequest,
     // A streamed completion can outlive any sane idle window, so the ceiling is the largest the
     // adapter allows rather than the 60s default a control API is happy with.
     idleTimeoutSeconds: 255,
@@ -199,6 +202,7 @@ export async function startEmbeddedNougate(
     url,
     port,
     reachableFromNetwork: !LOOPBACK.has(hostname),
+    modelRequest,
     serveAs: async (request, as) => {
       vouched.set(request, as);
       return await fetch(request);

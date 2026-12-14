@@ -34,10 +34,13 @@
  * stale: the wizard now derives its list from the live registry, and `exec` is in it.)
  */
 
-import type { Tool, ToolContext } from "@nouride/shared";
+import { adminOnly, type ApprovalRequest, type Tool, type ToolContext } from "@nouride/shared";
+import { askedAtEveryLevel } from "@nouride/policy";
 import { notAnInstall } from "@/modules/toolchain/installers.ts";
 import { dispatchedArgv } from "@nouride/cli-kit";
 import { rulesWith } from "./nouride-rules.ts";
+import { secretGiveAsked, secretGiven } from "./secret-give-asked.ts";
+import { noteGiven } from "@/modules/tools/given-once.ts";
 
 export interface NourideCliOptions {
   /** The real `exec` tool. Its gate and sandbox are used verbatim. */
@@ -70,6 +73,13 @@ export interface NourideCliOptions {
    * it, and what would stop that CLI under the turn that asked is held to the turn's end. Absent: no agent is on one.
    */
   ownCli?: (agentId: string) => string | undefined;
+  /** The agents whose commands are handed a saved secret now: named in what `secret give` asks the person. */
+  secretHolders?: (name: string) => readonly string[];
+  /**
+   * An approval as kept: a person's yes to a give is read from it (`givenByYes`), and whose an answer is (`answersFor`).
+   * Absent: no give is noted, and no answer is given from here.
+   */
+  approval?: (id: string) => Pick<ApprovalRequest, "agentId" | "status" | "tool" | "reason" | "resolvedBy" | "hardlineClass"> | null;
 }
 
 /** Why `nouride tools` is not this agent's — said before anything is asked, so nobody approves a call that is refused. Its last sentence takes the gate's full stop. */
@@ -130,6 +140,39 @@ function installsCli(argv: readonly string[]): boolean {
   return argv[0] === "agents" && (argv[1] === "install" || argv[1] === "uninstall");
 }
 
+/**
+ * `secret import`: a person's, refused to an agent before anyone is asked. An agent names a file in a workspace, and an
+ * approval of a path cannot tell a person whose secrets are in it: an agent could move another agent's or a project's
+ * credentials into the store, under names any agent bound to `*` is then handed.
+ */
+const IMPORT_IS_A_PERSONS = "Importing secrets is a person's: the Secrets page, or `nouride secret import` in a terminal.";
+
+function importsSecrets(argv: readonly string[]): boolean {
+  return (argv[0] === "secret" || argv[0] === "secrets") && argv[1] === "import";
+}
+
+/** `approvals <allow-once|allow-always|always|deny> [id]`: an answer to a question put to a person. */
+const ANSWERS = new Set(["allow-once", "allow-always", "always", "deny"]);
+
+/**
+ * Why an agent may not give this answer, before anyone is asked: its own question, one only an admin answers (a folder,
+ * a persona, People, a program every agent runs), or one not named or not found. The CLI said the same from the
+ * environment, a second line; at `trusted` an answer is never put to a person, so here is where it holds. Read from the
+ * code: an agent could answer its own folder question with `approvals allow-once`, and take the folder on its next call.
+ */
+function answersFor(argv: readonly string[], ctx: ToolContext, approval: NourideCliOptions["approval"]): string | null {
+  if (argv[0] !== "approvals" || !ANSWERS.has(argv[1] ?? "")) return null;
+  const id = argv[2] && !argv[2].startsWith("--") ? argv[2] : null;
+  const request = id && approval ? approval(id) : null;
+  if (!request) return "An agent answers only an approval it names, and this one is not there to answer. Answering a question is a person's: in the chat, on the dashboard, or in a terminal";
+  if (request.agentId === ctx.agentId) return "That question is your own, and it was put to a person: they answer it in the chat (/approve) or on the dashboard";
+  if (adminOnly(request)) return "Only an admin answers that question, in its chat or on the dashboard: never an agent";
+  // Asked at every level because a person must see it (what the second look held in work nobody watches): at `trusted`
+  // another agent's `allow-once` asked nobody, and answered it for them.
+  if (askedAtEveryLevel(request.hardlineClass)) return "That question is put to a person at every level, so a person answers it: in its chat or on the dashboard";
+  return null;
+}
+
 /** `cron add|update|enable` and `webhook add|rotate` — what would make or widen scheduled work without a card. */
 function schedulesDirectly(argv: readonly string[]): boolean {
   const [verb, action] = argv;
@@ -143,6 +186,9 @@ export function createNourideCliTool(options: NourideCliOptions): Tool {
     const argv = cliArgv(args);
     if (!argv) return null;
     if (schedulesDirectly(argv)) return PROPOSE_INSTEAD;
+    if (importsSecrets(argv)) return IMPORT_IS_A_PERSONS;
+    const answer = answersFor(argv, ctx, options.approval);
+    if (answer) return answer;
     if (options.ownCli?.(ctx.agentId) !== undefined && (argv[0] === "restart" || argv[0] === "update") && argv.includes("--now")) return NOT_UNDER_YOUR_TURN;
     if (installsCli(argv)) return options.changesSharedTools?.(ctx.agentId) === true ? null : NOT_THE_ORCHESTRATOR;
     if (argv[0] !== "tools") return null;
@@ -298,7 +344,11 @@ export function createNourideCliTool(options: NourideCliOptions): Tool {
       ? {
           gate: (args: Record<string, unknown>, ctx: ToolContext) => {
             const reason = refused(args, ctx);
-            return reason ? { action: "refuse" as const, reason } : options.exec.gate!(asExecArgs(args, ctx), withInstallRoot(ctx));
+            if (reason) return { action: "refuse" as const, reason };
+            const decision = options.exec.gate!(asExecArgs(args, ctx), withInstallRoot(ctx));
+            // Giving a saved secret is asked in a sentence of the call's own: whose commands get which, and where.
+            const said = decision.action === "ask" ? secretGiveAsked(cliArgv(args) ?? [], ctx.agentId, { cli: (agent) => options.ownCli?.(agent), holders: (name) => options.secretHolders?.(name) ?? [] }) : null;
+            return said ? { ...decision, reason: said } : decision;
           },
         }
       : {}),
@@ -311,6 +361,9 @@ export function createNourideCliTool(options: NourideCliOptions): Tool {
       const reason = refused(args, ctx);
       if (reason) return { content: `${reason}.`, isError: true };
       const result = await options.exec.execute(asExecArgs(args, ctx), withInstallRoot(ctx));
+      // A person's yes to giving a secret to this agent's own commands covers its first run (`given-once.ts`).
+      const gave = result.isError ? null : givenByYes(cliArgv(args) ?? [], ctx, options);
+      if (gave) noteGiven(ctx, gave);
       const said = withoutColour(result.content);
       // The tool's own rules, with the first answer of a turn they apply to (`nouride-rules.ts`).
       const rules = rulesWith(cliArgv(args) ?? [], ctx);
@@ -329,3 +382,22 @@ function withoutColour(text: string): string {
   // eslint-disable-next-line no-control-regex
   return text.replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, "");
 }
+
+/**
+ * The secret a give gave this agent's own commands, where a person's yes to that very question let it run: the approval
+ * this call carries, approved for this agent, of the `nouride` tool, with the question as it reads now, answered by a
+ * person (never by a level, a time-out or the daemon); and the secret is now handed to the agent's commands. Null
+ * otherwise, and then nothing is noted.
+ */
+function givenByYes(argv: readonly string[], ctx: ToolContext, options: NourideCliOptions): string | null {
+  const gave = secretGiven(argv);
+  if (!gave || gave.to !== ctx.agentId || !ctx.approved) return null;
+  const answered = options.approval?.(ctx.approved.id);
+  const asked = secretGiveAsked(argv, ctx.agentId, { cli: (agent) => options.ownCli?.(agent), holders: (name) => (options.secretHolders?.(name) ?? []).filter((agent) => agent !== ctx.agentId) });
+  const byPerson = answered?.resolvedBy !== undefined && !NOT_A_PERSON.has(answered.resolvedBy);
+  const theirs = answered?.status === "approved" && answered.agentId === ctx.agentId && answered.tool === "nouride" && answered.reason === asked && byPerson;
+  return theirs && (options.secretHolders?.(gave.name) ?? []).includes(ctx.agentId) ? gave.name : null;
+}
+
+/** Who resolves an approval that no person answered. */
+const NOT_A_PERSON = new Set(["system", "timeout", "level", "auto"]);

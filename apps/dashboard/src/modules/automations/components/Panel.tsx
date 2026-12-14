@@ -39,7 +39,7 @@ export function Whose({ automation, onHanded, onDone }: { automation: Automation
       <section aria-label="Who may change it" className="space-y-1.5">
         <h2 className="text-lg text-base-content">Who may change it</h2>
         <p className="text-sm text-base-content/85">You change the steps here. An agent can suggest a change, and it waits for your yes.</p>
-        <p className="text-xs text-base-content/65">Nouride runs the steps in this order every time. An agent only does the step it is given, with what the step before it said.</p>
+        <p className="text-xs text-base-content/65">Dawgster runs the steps in this order every time. An agent only does the step it is given, with what the step before it said.</p>
       </section>
     </FieldsFrame>
   );

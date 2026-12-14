@@ -69,7 +69,7 @@ import {
   type RawSourceMap,
 } from "./source-map.ts";
 
-const ROOT = new URL("../..", import.meta.url).pathname;
+const ROOT = join(import.meta.dir, "../..");
 const DIST = join(ROOT, "dist");
 const DASHBOARD_DIST = join(ROOT, "apps/dashboard/dist");
 const NOUGATE_FRONTEND_DIST = join(ROOT, "internals/nougate/apps/frontend/dist");

@@ -7,7 +7,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
-const ROOT = new URL("../..", import.meta.url).pathname;
+const ROOT = join(import.meta.dir, "../..");
 
 /** Whether a release target is a Mac's, and carries the library. */
 export function carriesSqlite(target: string): boolean {

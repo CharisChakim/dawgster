@@ -30,7 +30,7 @@ describe("a turn the daemon started", () => {
   });
 
   test("and one that gives no reason — from before 0.7.8, or a reason this page does not know — claims none", () => {
-    expect(systemHeading(undefined)).toBe("Nouride started this turn");
-    expect(systemHeading({ via: "something newer" })).toBe("Nouride started this turn");
+    expect(systemHeading(undefined)).toBe("Dawgster started this turn");
+    expect(systemHeading({ via: "something newer" })).toBe("Dawgster started this turn");
   });
 });

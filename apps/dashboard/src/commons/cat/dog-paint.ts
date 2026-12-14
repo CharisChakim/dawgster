@@ -63,3 +63,15 @@ export function oval(ctx: CanvasRenderingContext2D, x: number, y: number, rx: nu
 export function rounded(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number, fill: string, edge?: string): void {
   shape(ctx, fill, () => ctx.roundRect(x, y, w, h, r), edge);
 }
+
+/** The same embroidered paw on the dogs' outfits and the studio fittings. */
+export function paw(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, fill: string): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(size / 10, size / 10);
+  oval(ctx, 0, 1.9, 3.6, 2.5, fill);
+  oval(ctx, -3.55, -1.25, 1.2, 1.65, fill, -0.46);
+  oval(ctx, 0, -3.05, 1.35, 1.8, fill);
+  oval(ctx, 3.55, -1.25, 1.2, 1.65, fill, 0.46);
+  ctx.restore();
+}

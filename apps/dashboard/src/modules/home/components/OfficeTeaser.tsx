@@ -1,10 +1,3 @@
-/**
- * Your agents on Home: the Office, small (in place of a grid of agent cards
- * that filled the page), with each agent beside it as a chip, its cat, its name and a dot for what it is doing. Who is
- * working, waiting for you, idle or asleep, at a glance, and the whole office a click away. Drawn still, once per
- * status: the Office page is where the cats walk.
- */
-
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRight, Bot } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef, useState, useEffect } from "react";
@@ -16,8 +9,6 @@ import { OfficeScene } from "@/commons/office/lib/scene";
 import { roster } from "@/commons/office/lib/roster";
 import { statusOf } from "@/commons/office/lib/status";
 import { useOfficeTheme } from "@/commons/office/lib/hooks";
-import { orchestratorFirst } from "@/commons/lib/agents";
-import { AgentChips } from "./YourAgents";
 
 const ORDER: [Status, string][] = [
   ["working", "working"],
@@ -79,10 +70,10 @@ export function OfficeTeaser({ agents: everyone, orchestrator }: { agents: Agent
   const counts = officeCounts(everyone.map(statusOf));
   return (
     <Card
-      title="Your agents"
+      title="Office"
       description={counts || "Your agents at work."}
       actions={
-        <Link to="/agents" className="btn btn-ghost btn-xs gap-1 font-medium text-secondary hover:bg-secondary/10">
+        <Link to="/agents" className="btn btn-ghost btn-sm min-h-11 gap-1 font-medium text-secondary hover:bg-secondary/10">
           Open the Office <ArrowUpRight size={13} />
         </Link>
       }
@@ -91,20 +82,19 @@ export function OfficeTeaser({ agents: everyone, orchestrator }: { agents: Agent
         <EmptyState icon={Bot} title="No agents yet" />
       ) : (
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
-          <div ref={setBox} className="min-w-0 lg:w-1/2 lg:shrink-0">
-            <Link to="/agents" aria-label={`Open the Office: ${counts}`} className="block w-fit">
+          <div ref={setBox} className="min-w-0 w-full">
+            <Link to="/agents" aria-label={`Open the Office: ${counts}`} className="mx-auto block w-fit max-w-full">
               <canvas
                 ref={canvas}
                 width={layout.width}
                 height={layout.height}
-                className="block rounded-2xl border border-base-content/10"
-                style={{ width: layout.width * scale, height: layout.height * scale, imageRendering: "pixelated" }}
+                className="block max-w-full rounded-2xl border border-base-content/10"
+                style={{ width: layout.width * scale, height: "auto" }}
                 aria-hidden="true"
                 data-office-teaser
               />
             </Link>
           </div>
-          <AgentChips agents={orchestratorFirst(everyone, orchestrator)} orchestrator={orchestrator} looks={looks} />
         </div>
       )}
     </Card>

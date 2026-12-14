@@ -76,7 +76,7 @@ export function GatewayList({ agentId }: { agentId: string }) {
       </div>
 
       {/* A connection is opened at boot: one added or changed since is saved, and not connected until a restart. */}
-      {pendingRestart && <RestartNeeded>a connection added or changed since Nouride started connects then</RestartNeeded>}
+      {pendingRestart && <RestartNeeded>a connection added or changed since Dawgster started connects then</RestartNeeded>}
 
       {adding && (
         <GatewayForm
@@ -199,7 +199,7 @@ function GatewayCard({
           <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 text-sm">
             <div className="p-3 rounded-xl bg-base-200/40 border border-base-content/[0.05]">
               <dt className="text-[11px] font-bold uppercase tracking-wider text-base-content/65 mb-1 font-mono">
-                Connects When Nouride Starts
+                Connects When Dawgster Starts
               </dt>
               <dd className="font-semibold text-base-content">{gateway.enabled ? "Yes" : "No"}</dd>
             </div>
@@ -378,8 +378,8 @@ function GatewayForm({
 
       <div className="p-3 rounded-xl bg-base-200/50 border border-base-content/[0.06] flex items-center justify-between">
         <div>
-          <span className="text-xs font-semibold text-base-content block">Connect When Nouride Starts</span>
-          <span className="text-base-content/65 text-xs">This connection starts whenever Nouride does.</span>
+          <span className="text-xs font-semibold text-base-content block">Connect When Dawgster Starts</span>
+          <span className="text-base-content/65 text-xs">This connection starts whenever Dawgster does.</span>
         </div>
         <input
           type="checkbox"

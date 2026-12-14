@@ -96,7 +96,7 @@ export function MarkdownPreview({ name, source, url, onClose }: { name: string; 
     void (async () => {
       try {
         const response = await fetch(url, { credentials: "same-origin" });
-        if (!response.ok) throw new Error(`Nouride could not open it (error ${response.status})`);
+        if (!response.ok) throw new Error(`Dawgster could not open it (error ${response.status})`);
         const body = await response.text();
         if (!gone) setRead(previewOf(body));
       } catch (err) {

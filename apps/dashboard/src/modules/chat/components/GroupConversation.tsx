@@ -6,7 +6,7 @@
  * A group can be pinned to Chats, in this browser, to keep it with the conversations.
  */
 
-import { Fragment, useRef } from "react";
+import { Fragment } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ChevronLeft, Pin, PinOff } from "lucide-react";
@@ -14,7 +14,7 @@ import type { ChatListGroup, ChatTurn, LiveTurn } from "@nouride/wire";
 import { GroupAvatar } from "@/commons/components/chat/Avatars";
 import { PlatformTag } from "@/commons/components/chat/PlatformBadge";
 import { ReadOnlyNote } from "@/commons/components/chat/ReadOnlyNote";
-import { PersonMessage } from "@/commons/components/chat/PersonMessage";
+import { RoomLine } from "@/commons/components/chat/PersonMessage";
 import { ListLoading } from "@/commons/components/ui/Spinner";
 import { EmptyState } from "@/commons/components/ui/ui";
 import { useStickyScroll } from "@/commons/hooks/use-sticky-scroll";
@@ -55,8 +55,6 @@ export function GroupConversation({ platform, chatId, data, lastSeen }: { platfo
 }
 
 function GroupView({ group, data, lastSeen }: { group: ChatListGroup; data: ChatListData; lastSeen: number | undefined }) {
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const streamRef = useRef<HTMLDivElement>(null);
   const [pinned, togglePin] = usePinnedGroups();
   const key = groupKey(group);
   const isPinned = pinned.includes(key);
@@ -89,7 +87,7 @@ function GroupView({ group, data, lastSeen }: { group: ChatListGroup; data: Chat
   const { days, unread } = streamMarks(stream.map((entry) => ({ at: entry.at, fromAgent: entry.kind === "turn", saidAt: entry.kind === "turn" ? (entry.turn.endedAt ?? entry.at) : entry.at })), lastSeen);
   const loading = transcripts.some((query) => query.isPending);
 
-  useStickyScroll({ container: scrollRef, content: streamRef, resetKey: key });
+  const scroll = useStickyScroll("group", key, loading);
 
   const agentsHere = group.agents.map(data.nameOf).join(", ");
   const people = group.people === 1 ? "1 person" : `${group.people} people`;
@@ -121,13 +119,13 @@ function GroupView({ group, data, lastSeen }: { group: ChatListGroup; data: Chat
         </button>
       </header>
 
-      <div ref={scrollRef} className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 sm:px-6">
+      <div ref={scroll.container} className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 sm:px-6">
         {/*
           One element from the first paint, loading or not: the sticky scroll watches it from mount. Drawn only once the
           transcript came, it was never watched, and a group with more than a screen of history opened at its oldest
           line (live on the box: a Discord channel at 09:20 when its last word was at 10:11).
         */}
-        <div ref={streamRef} data-stream="" className={cn("mx-auto w-full max-w-3xl py-6", !loading && stream.length === 0 ? "my-auto" : "space-y-5")}>
+        <div ref={scroll.content} data-stream="" className={cn("mx-auto w-full max-w-3xl py-6", !loading && stream.length === 0 ? "my-auto" : "space-y-5")}>
           {loading ? (
             <ListLoading count={3} />
           ) : stream.length === 0 ? (
@@ -140,7 +138,7 @@ function GroupView({ group, data, lastSeen }: { group: ChatListGroup; data: Chat
               <Fragment key={entry.key}>
                 <EntryMarks day={days[index]} unread={unread?.index === index ? unread.count : undefined} />
                 {entry.kind === "message" ? (
-                  <PersonMessage name={entry.message.senderName} text={entry.message.text} />
+                  <RoomLine message={entry.message} />
                 ) : entry.live ? (
                   <LiveTurnView turn={entry.turn as LiveTurn} sessionId={entry.turn.sessionId ?? ""} showPrompt={entry.showPrompt} asker={entry.turn.senderName ?? ""} />
                 ) : (

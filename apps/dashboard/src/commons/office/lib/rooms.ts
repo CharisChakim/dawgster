@@ -5,31 +5,26 @@
  * clock's hands are drawn each frame, by the scene.
  */
 
-import { rounded } from "@/commons/cat/dog-paint";
+import { studioDecor, studioFloor } from "../art/studio";
+import { oval, paw, rounded } from "@/commons/cat/dog-paint";
 import { CHAIR, COFFEE, FURNITURE_PALETTE, PLANT, SHELF } from "../art/furniture";
 import { sign } from "../art/lettering";
-import { WALL, type OfficeLayout } from "./layout";
+import { SOFA_WIDTH, WALL, type OfficeLayout } from "./layout";
 import { drawFurniture, mapSprite } from "./sprites";
 
 export type Theme = "light" | "dark";
 
 const COLORS = {
-  light: { wall: "#f1e4ca", wallShade: "#e4d2ad", base: "#b99b6e", floors: ["#dac5a0", "#d1dbca", "#e5d5c4"], line: "#a081642d", hall: ["#ecdfc4", "#e6d8be"], rug: ["#ecbf88", "#d6a772"], lead: ["#adc0ad", "#8fada0"], propInk: "#6b5548" },
-  dark: { wall: "#3a312b", wallShade: "#2e2622", base: "#201b1a", floors: ["#503c2e", "#385047", "#493d37"], line: "#18141452", hall: ["#382e28", "#342a25"], rug: ["#765536", "#63432a"], lead: ["#3c6659", "#345049"], propInk: "#22201f" },
-} as const;
-const SKY = {
-  day: { glass: "#bfe3ff", light: "#ffffff", frame: "#ffffff" },
-  night: { glass: "#13203f", light: "#fff4b0", frame: "#3e4252" },
+  light: { wall: "#f1e4ca", wallShade: "#e4d2ad", base: "#b99b6e", hall: ["#e9bc7e", "#efd099"], rug: ["#ecbf88", "#d6a772"], lead: ["#adc0ad", "#8fada0"], propInk: "#6b5548" },
+  dark: { wall: "#3a312b", wallShade: "#2e2622", base: "#201b1a", hall: ["#513a31", "#5a4034"], rug: ["#765536", "#63432a"], lead: ["#3c6659", "#345049"], propInk: "#22201f" },
 } as const;
 const SIGN_PALETTE = { o: "#32251d", B: "#523925", T: "#ffdc8d" };
 export const SIGN = sign("Dawgster Office");
-const CLOCK_FACE = [".ooooooo.", "oWWWWWWWo", "oWWWWWWWo", "oWWWWWWWo", "oWWWWWWWo", "oWWWWWWWo", "oWWWWWWWo", "oWWWWWWWo", ".ooooooo."];
-
 /** Where the lobby's sign and clock hang, from the layout: what the scene draws the clock's hands on. */
 export function wallOf(layout: Pick<OfficeLayout, "rooms">): { sign: { x: number; y: number }; clock: { x: number; y: number } } {
   const lobby = layout.rooms[1]!;
-  const x = lobby.x + Math.floor((lobby.width - SIGN[0]!.length) / 2) + 6;
-  return { sign: { x, y: lobby.y + 8 }, clock: { x: x + SIGN[0]!.length + 4, y: lobby.y + 10 } };
+  const x = lobby.x + Math.floor((lobby.width - SIGN[0]!.length) / 2) + 2;
+  return { sign: { x, y: lobby.y + 8 }, clock: { x: x + SIGN[0]!.length + 5, y: lobby.y + 10 } };
 }
 
 /** Day from six in the morning to six in the evening, by the clock of the person looking. */
@@ -39,23 +34,12 @@ export function isDaytime(hour: number): boolean {
 
 export function paintRooms(context: CanvasRenderingContext2D, layout: OfficeLayout, theme: Theme, daytime: boolean): void {
   const colors = COLORS[theme];
-  const sky = SKY[daytime ? "day" : "night"];
   const props = { ...FURNITURE_PALETTE, o: colors.propInk };
   const hall = layout.hall;
   context.imageSmoothingEnabled = false;
 
-  layout.rooms.forEach((room, i) => {
-    context.fillStyle = colors.wall;
-    context.fillRect(room.x, room.y, room.width, WALL);
-    context.fillStyle = colors.wallShade;
-    context.fillRect(room.x, room.y + WALL - 4, room.width, 4);
-    context.fillStyle = colors.floors[i]!;
-    context.fillRect(room.x, room.y + WALL, room.width, room.height - WALL);
-    context.fillStyle = colors.line;
-    for (let y = room.y + WALL + 8; y < room.y + room.height; y += 12) context.fillRect(room.x, y, room.width, 1);
-    context.fillStyle = colors.base;
-    context.fillRect(room.x, room.y + WALL, room.width, 1);
-  });
+  layout.rooms.forEach((room, i) => studioFloor(context, room, i, theme === "dark"));
+  studioDecor(context, layout, daytime, theme === "dark");
 
   // The hall: tiles from end to end.
   for (let y = hall.y; y < hall.y + hall.height; y += 7) {
@@ -64,33 +48,48 @@ export function paintRooms(context: CanvasRenderingContext2D, layout: OfficeLayo
       context.fillRect(x, y, 7, 7);
     }
   }
+  // Paw tiles mark the route between rooms.
+  const limit = (layout.stacked ? hall.height : hall.width) - 44;
+  for (let d = 36; d < limit; d += 35) {
+    const lane = d % 2 ? 14 : 20;
+    paw(context, hall.x + (layout.stacked ? lane : d), hall.y + (layout.stacked ? d : lane), 6, "#a061324d");
+  }
   if (layout.stacked) paintLeftWalls(context, layout, colors);
   else paintBottomWalls(context, layout, colors);
 
-  // Windows: two in the workroom, one in the bedroom — the sky as it is outside now.
   const workroom = layout.rooms[0]!;
-  const bedroom = layout.rooms[2]!;
-  for (const x of [workroom.x + 56, workroom.x + 108]) paintWindow(context, x, workroom.y + 6, sky, daytime);
-  paintWindow(context, bedroom.x + Math.floor(bedroom.width / 2) - 9, bedroom.y + 6, sky, daytime);
-
+  const lobby = layout.rooms[1]!;
   const wall = wallOf(layout);
+  rounded(context, wall.sign.x - 2, wall.sign.y - 2, SIGN[0]!.length + 4, 17, 2, "#db9946", "#704932");
   context.drawImage(mapSprite("sign", SIGN, SIGN_PALETTE), wall.sign.x, wall.sign.y);
-  context.drawImage(mapSprite("clock", CLOCK_FACE, { o: "#1e1b24", W: "#ffffff" }), wall.clock.x, wall.clock.y);
+  oval(context, wall.clock.x + 4.5, wall.clock.y + 4.5, 5.7, 5.7, "#704932");
+  oval(context, wall.clock.x + 4.5, wall.clock.y + 4.5, 4.4, 4.4, "#fff3cc");
 
-  // A rug under each sofa; the furniture behind whoever is at it.
-  for (const sofa of layout.sofas) rounded(context, sofa.x - 4, sofa.y + 4, 84, 18, 4, colors.rug[0], colors.rug[1]);
-  // The orchestrator's desk, at the front: a rug of its own under it.
+  for (const sofa of layout.sofas) {
+    rounded(context, sofa.x - 5, sofa.y - 6, SOFA_WIDTH + 10, 31, 8, colors.rug[0], colors.rug[1]);
+    rounded(context, sofa.x - 2, sofa.y - 3, SOFA_WIDTH + 4, 25, 6, "#ffffff00", "#ffefbc66");
+    oval(context, sofa.x + SOFA_WIDTH / 2, sofa.y + 15, SOFA_WIDTH / 2, 4, "#55332232");
+  }
   if (layout.lead) {
-    rounded(context, layout.lead.x - 8, layout.lead.y + 8, 56, 32, 5, colors.lead[0], colors.lead[1]);
+    const { x, y } = layout.lead;
+    rounded(context, x - 15, y + 6, 70, 41, 10, colors.lead[0], colors.lead[1]);
+    rounded(context, x - 12, y + 9, 64, 35, 8, "#ffffff00", "#ffefbc66");
+    paw(context, x - 6, y + 26, 7, "#ffefbc99");
+    paw(context, x + 46, y + 26, 7, "#ffefbc99");
   }
   for (const sofa of layout.sofas) drawFurniture(context, "sofa-back", sofa.x, sofa.y, theme);
-  for (const desk of layout.desks) context.drawImage(mapSprite("chair", CHAIR, props), desk.x + 11, desk.y + 13);
-  for (const bed of layout.beds) drawFurniture(context, "bed-back", bed.x, bed.y, theme);
-  const lobby = layout.rooms[1]!;
+  for (const desk of layout.desks) {
+    oval(context, desk.x + 20, desk.y + 42, 21, 4.4, "#52261333");
+    context.drawImage(mapSprite("chair", CHAIR, props), desk.x + 11, desk.y + 18);
+  }
+  for (const bed of layout.beds) {
+    oval(context, bed.x + 17, bed.y + 21, 18.5, 4, "#52261333");
+    drawFurniture(context, "bed-back", bed.x, bed.y, theme);
+  }
   if (layout.away > 0) paintOtherOffice(context, layout, colors.base);
-  context.drawImage(mapSprite("shelf", SHELF, props), workroom.x + 26, workroom.y + 6);
-  context.drawImage(mapSprite("coffee", COFFEE, props), lobby.x + lobby.width - 32, lobby.y + WALL - 6);
-  context.drawImage(mapSprite("plant", PLANT, props), lobby.x + lobby.width - 17, lobby.y + WALL - 4);
+  context.drawImage(mapSprite("shelf", SHELF, props), workroom.x + 29, workroom.y + 10);
+  context.drawImage(mapSprite("coffee", COFFEE, props), lobby.x + lobby.width - 34, lobby.y + WALL - 9, 10, 14);
+  context.drawImage(mapSprite("plant", PLANT, props), lobby.x + lobby.width - 19, lobby.y + WALL - 11, 10, 16);
 }
 
 type Colors = (typeof COLORS)[Theme];
@@ -166,17 +165,4 @@ function paintOtherOffice(context: CanvasRenderingContext2D, layout: OfficeLayou
   context.fillRect(x + 3, floor.top + 2 + board.length, 2, 4);
   context.fillRect(x + board[0]!.length - 5, floor.top + 2 + board.length, 2, 4);
   context.drawImage(mapSprite(`away-${layout.away}`, board, SIGN_PALETTE), x, floor.top + 2);
-}
-
-function paintWindow(context: CanvasRenderingContext2D, x: number, y: number, sky: (typeof SKY)[keyof typeof SKY], daytime: boolean): void {
-  rounded(context, x, y, 26, 18, 3, sky.frame, "#745749");
-  for (const [dx, dy] of [[2, 2], [14, 2], [2, 10], [14, 10]] as const) rounded(context, x + dx, y + dy, 10, 6, 1, sky.glass);
-  context.fillStyle = sky.light;
-  if (daytime) {
-    context.fillRect(x + 4, y + 4, 5, 2);
-    context.fillRect(x + 16, y + 12, 4, 1);
-  } else {
-    for (const [dx, dy] of [[4, 3], [9, 6], [17, 4], [21, 12], [6, 13]] as const) context.fillRect(x + dx, y + dy, 1, 1);
-    context.fillRect(x + 18, y + 11, 3, 3);
-  }
 }

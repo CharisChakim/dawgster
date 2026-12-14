@@ -14,6 +14,7 @@ import type { Parked } from "./page.ts";
 import type { MissionsInForce } from "./slots.ts";
 import type { AnswerReach } from "./asking.ts";
 import type { SteerOutcome } from "./tell.ts";
+import type { KeptInput } from "./inputs.ts";
 import type { Mission, Told } from "./types.ts";
 
 /** A running job of an agent, as a mission reads it. */
@@ -31,8 +32,11 @@ export interface MissionsDeps {
   store: MissionsPort;
   /** `[missions]`, read when it matters — a change from the dashboard reaches the next decision — the slots resolved. */
   settings: () => MissionsInForce;
-  /** The agents: whether one exists, whether it is asleep, its own folder, and (`missionOff`) its name where its own list leaves `mission` out, so it is given none (`start.ts`). */
-  agents: { exists(agentId: string): boolean; asleep(agentId: string): boolean; privateDir(agentId: string): string; missionOff?(agentId: string): string | null };
+  /**
+   * The agents: whether one exists, whether it is asleep, its own folder, its name as people know it (`nameOf`), and
+   * (`missionOff`) its name where its own list leaves `mission` out, so it is given none (`start.ts`).
+   */
+  agents: { exists(agentId: string): boolean; asleep(agentId: string): boolean; privateDir(agentId: string): string; nameOf?(agentId: string): string; missionOff?(agentId: string): string | null };
   /** The conversations' work notes: a mission's checklist, and the chat task it was started from (`carry.ts`). */
   notes?: NotesPort;
   /**
@@ -103,6 +107,8 @@ export interface MissionsDeps {
   check: (mission: Mission) => Promise<CheckResult>;
   /** Why a check would not run unattended, as the gate answers for its agent — or null. Asked at the start (`start.ts`). */
   checkRefusal?: (request: { agentId: string; workdir?: string }, command: string) => string | null;
+  /** Why a check is a sentence, not a command, its first word looked for on its agent's PATH — or null (`checks.ts` `proseCheck`). */
+  checkProse?: (request: { agentId: string }, command: string) => string | null;
   /** A brief file's text as the daemon reads it, for the English check at start (0.8.8); null where it cannot. */
   readBrief?: (path: string) => string | null;
   /** A mission changed status — the event stream's row (`mission`). */
@@ -179,7 +185,17 @@ export interface MissionsDeps {
    * The result files of a mission that is done, sent to its chat as files; the names of those that could not be. What
    * git tracks in its worktree stays on its branch (0.8.11).
    */
-  deliver?: (mission: Mission) => Promise<string[]>;
+  deliver?: (mission: Mission, files: readonly { path: string; caption: string }[]) => Promise<string[]>;
+  /** A file given with a draft, written into its own folder's `inputs/` as its agent (`missions/inputs.ts`). */
+  keepInput?: (mission: Mission, name: string, bytes: Uint8Array) => Promise<void>;
+  /** One taken away again; false where it was given none of that name. */
+  dropInput?: (mission: Mission, name: string) => Promise<boolean>;
+  /** What it was given, as kept in `inputs/`, by name. */
+  inputsOf?: (mission: Mission) => KeptInput[];
+  /** A given picture's bytes, for its first turn; null where it is gone. */
+  inputBytes?: (path: string) => Uint8Array | null;
+  /** A file it handed back whose name says it may hold credentials (the files listing's `leftOut`): named, never sent. */
+  heldBack?: (mission: Mission, path: string) => boolean;
   /**
    * A draft's folder made as its agent, and its brief written there as `BRIEF.md` when one is given (0.8.11,
    * `drafts.ts`): whether the brief is there now. Its worktree waits for the start, as before.

@@ -57,14 +57,14 @@ describe("what is loading", () => {
     expect(html.split("rounded-[22px] border border-base-content/[0.06] p-5").length - 1).toBe(3);
   });
 
-  test("Home is its shape while it asks whether Nouride answers: the greeting's card, three cards, the agents'", async () => {
+  test("Home loads the greeting, team, daily activity and Office in their own places", async () => {
     answer({ "/health": { status: 200, body: {}, hold: true } });
     const html = await renderPage("/", async (host) => {
       await eventually(() => host.querySelector('main [aria-busy="true"]') !== null, 4_000, "the shape");
     });
     expect(html).toContain("animate-pulse");
     expect(html).not.toContain("Connecting to Nouride");
-    expect(html).toContain("lg:grid-cols-3");
+    expect(html).toContain("grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_31%]");
   });
 
   test("Secrets and Automations draw their shape, not their empty list, until the answer says there is nothing", async () => {

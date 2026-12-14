@@ -8,7 +8,7 @@ import { crumbsUnder, type FilesRoot } from "@/commons/lib/files/paths";
 
 export function Crumbs({ path, onOpen, root }: { path: string; onOpen: (path: string) => void; root?: FilesRoot | undefined }) {
   const crumbs = crumbsUnder(path, root);
-  const top = root?.name ?? "Nouride's files";
+  const top = root?.name ?? "Dawgster's files";
   const step = "inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary/50 sm:min-h-8";
   return (
     <nav aria-label="Where you are" className="flex flex-wrap items-center gap-x-0.5 gap-y-1">

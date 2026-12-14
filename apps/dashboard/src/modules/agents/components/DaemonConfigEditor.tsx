@@ -72,7 +72,7 @@ export function DaemonConfigEditor() {
       title: "Save the settings file?",
       body: (
         <>
-          It is checked first, so a file Nouride could not start with is refused rather than saved,
+          It is checked first, so a file Dawgster could not start with is refused rather than saved,
           and one changed since you opened it is not overwritten. It takes effect after a restart.
           The five versions before it are kept.
         </>
@@ -123,12 +123,12 @@ export function DaemonConfigEditor() {
 
               {missing && (
                 <p className="text-warning/80 text-xs">
-                  There is no settings file yet, so Nouride runs on its defaults. Saving makes one.
+                  There is no settings file yet, so Dawgster runs on its defaults. Saving makes one.
                 </p>
               )}
               {!writable && (
                 <p className="text-base-content/65 text-xs">
-                  Admins only: this file decides who may reach Nouride and what every agent may run.
+                  Admins only: this file decides who may reach Dawgster and what every agent may run.
                 </p>
               )}
 
@@ -159,7 +159,7 @@ export function DaemonConfigEditor() {
             </Details>
           )}
 
-          {waiting && <RestartNeeded>the settings file is read when Nouride starts</RestartNeeded>}
+          {waiting && <RestartNeeded>the settings file is read when Dawgster starts</RestartNeeded>}
 
           {/* The read as well as the write: a failed read used to draw an empty box. */}
           <ErrorNote error={file.error ?? save.error} />

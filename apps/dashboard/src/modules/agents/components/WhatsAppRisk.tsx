@@ -12,7 +12,7 @@ export function WhatsAppRisk({ open }: { open: boolean }) {
       <ul className="mt-1 list-disc space-y-1 pl-4">
         {open ? <li>This agent answers anyone. That is the riskiest way to use a WhatsApp number, so start with low daily limits.</li> : null}
         {/* plain-words-ok: Baileys, named so a person who looks it up learns what the link is */}
-        <li>Nouride connects to WhatsApp unofficially, the way WhatsApp Web does (through Baileys), not through WhatsApp's official Business API.</li>
+        <li>Dawgster connects to WhatsApp unofficially, the way WhatsApp Web does (through Baileys), not through WhatsApp's official Business API.</li>
         <li>
           WhatsApp may restrict or ban a number it sees acting like a bot: answering many people it doesn't know, sending a lot, or replying to a broadcast. A ban can't be undone from here, and the
           number's chats may be lost.

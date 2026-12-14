@@ -1,3 +1,4 @@
+import { FindButton } from "./WorkspaceTools";
 /**
  * The side menu folded to its icons, from a laptop's width up, on the pages that need the width the names took
  * (`side-menu-fold.ts`): Chats, for its list beside the conversation, and an automation's canvas. Each page keeps its icon
@@ -43,6 +44,7 @@ export function CompactSidebar({
       <Link to="/" aria-label="Dawgster home" className="mt-4 mb-1 grid size-11 shrink-0 place-items-center rounded-xl bg-primary/10 outline-none focus-visible:ring-2 focus-visible:ring-secondary/60">
         <Mascot pose="head" decorative className="w-9" />
       </Link>
+      <FindButton compact />
       <SidebarNav pathname={pathname} where={where} compact />
       <div className="flex w-full shrink-0 flex-col items-center gap-0.5 pb-3">
         {where.admin && <ProviderShortcuts vertical />}

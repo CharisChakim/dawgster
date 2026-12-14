@@ -300,12 +300,12 @@ describe("a request on an open agent's connection", () => {
     answer(house(NOUVA, NORA));
     let said = "";
     await renderPage("/", async (host) => {
-      await eventually(() => /ask(s)? to talk to your agents/.test(text(host)), 3_000, "the request on Home");
+      await eventually(() => /access requests?/.test(text(host)), 3_000, "the request on Home");
       said = text(host);
     });
     // Sam's alone; Nina asked Nora before she was opened, and Nora answers her now with no code.
-    expect(said).toContain("1 person asks to talk to your agents");
-    expect(said).not.toContain("2 people ask to talk to your agents");
+    expect(said).toContain("1 access request");
+    expect(said).not.toContain("2 access requests");
   });
 });
 
@@ -357,7 +357,7 @@ describe("the Access page before it knows which agents are open", () => {
       await eventually(() => host.querySelector("[data-open-unknown]") !== null, 3_000, "the note");
       failed = text(host);
     });
-    expect(failed).toContain("Nouride did not say which of your agents are open to everyone");
+    expect(failed).toContain("Dawgster did not say which of your agents are open to everyone");
     for (const name of ["Sam Waiting", "Nina Asked Before", "Rudi Before"]) expect(failed).not.toContain(name);
   });
 });

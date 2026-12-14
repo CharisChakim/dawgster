@@ -7,7 +7,7 @@
  */
 
 import type { SystemFolderSizes, SystemOverview } from "@nouride/wire";
-import { commandsMemory, diskSpace, processHeldBytes, readMachine, readMemoryUse } from "@nouride/runtime";
+import { commandsMemory, diskSpace, hostCpuSampler, processHeldBytes, readMachine, readMemoryUse } from "@nouride/runtime";
 import { VERSION } from "@/commons/version.ts";
 import { atLeast } from "@/modules/users/auth.ts";
 import type { ControlApp, ControlDeps } from "../types.ts";
@@ -23,6 +23,7 @@ export function registerSystemRoutes(control: ControlApp, deps: ControlDeps): vo
   let folder: { root: string; sizes: FolderSizes } | null = null;
   const at = () => (folder ??= ((root) => ({ root, sizes: new FolderSizes(root) }))(filesRoot(deps.ctx.configSource, deps.ctx.config.daemon.dataDir)));
 
+  const sample = hostCpuSampler();
   control.get("/system", (c) => {
     if (!atLeast(c.get("principal"), "admin")) return c.json(ADMINS_ONLY, 403);
     const memory = readMemoryUse();
@@ -30,6 +31,7 @@ export function registerSystemRoutes(control: ControlApp, deps: ControlDeps): vo
     return c.json({
       version: VERSION,
       uptimeSeconds: Math.round((Date.now() - deps.ctx.startedAt) / 1000),
+      hostCpuPercent: sample(),
       cores: (deps.ctx.machine ?? readMachine()).cores,
       memory: {
         // Counted as what is in use is counted, without the file pages a kernel drops and reads again.

@@ -234,15 +234,16 @@ describe("agent_create, an external agent or a look (0.8.1)", () => {
     expect([refused.isError, String(refused.content)]).toEqual([true, 'look\'s pattern is one of plain, tabby, tuxedo, not "solid".']);
     expect(existsSync(join(agentsDir, "helper"))).toBe(false);
     const look = (make().definition.parameters as { properties: { look: { properties: Record<string, { enum: string[] }> } } }).properties.look;
+    expect(look.properties.ears!.enum).toEqual(["folded", "floppy", "upright", "mixed"]);
     expect(look.properties.eyes!.enum).toEqual(["round", "sleepy", "sparkly"]);
   });
 
   test("a look is its [look] by the pack's keys; a part it does not know is refused, and nothing written", async () => {
-    const refused = await make().execute({ ...args, look: { fur: "white", ears: "big" } }, ctx);
-    expect([refused.isError, String(refused.content).includes('"ears" is not a part of a look')]).toEqual([true, true]);
+    const refused = await make().execute({ ...args, look: { fur: "white", tail: "big" } }, ctx);
+    expect([refused.isError, String(refused.content).includes('"tail" is not a part of a look')]).toEqual([true, true]);
     expect(existsSync(join(agentsDir, "helper"))).toBe(false);
-    expect((await make().execute({ ...args, look: { fur: "white", outfit_color: "lime", hat: "headphones" } }, ctx)).isError).toBe(false);
-    expect(config().look).toEqual({ fur: "white", outfit_color: "lime", hat: "headphones" });
+    expect((await make().execute({ ...args, look: { fur: "white", outfit_color: "lime", hat: "headphones", ears: "upright" } }, ctx)).isError).toBe(false);
+    expect(config().look).toEqual({ fur: "white", outfit_color: "lime", hat: "headphones", ears: "upright" });
   });
 });
 

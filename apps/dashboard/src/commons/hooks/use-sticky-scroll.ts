@@ -3,9 +3,8 @@
  *
  * Four behaviours, and they are separate on purpose:
  *
- * 1. **Open at the bottom.** A conversation is read newest-first, so arriving at the top of a
- *    three-month transcript is arriving in the wrong place. `resetKey` — the conversation's id — snaps
- *    to the end without asking, because a fresh view has no reading position to preserve.
+ * 1. **Resume reading.** A fresh chat opens at the end. A reader who scrolled up and switched chats comes
+ *    back to the same line, even when there is more below it.
  * 2. **Follow while it grows.** Steps arrive, an answer is revealed a few characters at a time, an
  *    image finishes loading and pushes everything down. A `useEffect` on some length cannot see most
  *    of that; a `ResizeObserver` on the content sees all of it. The box is watched too: a strip that
@@ -23,27 +22,60 @@
  * nothing the page does moves the view up but content getting shorter, which leaves it at the end.
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useMe } from "@/commons/lib/session";
 
 /** How close to the end still counts as "watching". Roughly a line and a half of text. */
 const NEAR_BOTTOM_PX = 140;
 
+/** The visible turn can shift when an unread line disappears or a chat opens at a different width.
+ * Earlier messages without a turn id still have a pixel position. Keep neither messages nor DOM nodes. */
+interface ReadingPlace {
+  top: number;
+  anchor?: { turn: string; offset: number };
+}
+
+// Scoped to the signed-in tab. A new session gets its own principal object, even on a shared device.
+const places = new WeakMap<object, Map<string, ReadingPlace>>();
+const KEEP = 100;
+
+function remember(box: HTMLElement, top: number): ReadingPlace {
+  const edge = box.getBoundingClientRect().top;
+  for (const row of box.querySelectorAll<HTMLElement>("[data-reading-turn]")) {
+    const rect = row.getBoundingClientRect();
+    if (rect.bottom <= edge) continue;
+    if (row.dataset.readingTurn && rect.top <= edge) return { top, anchor: { turn: row.dataset.readingTurn, offset: edge - rect.top } };
+    break;
+  }
+  return { top };
+}
+
+function position(box: HTMLElement, place: ReadingPlace): number {
+  const { anchor } = place;
+  if (!anchor) return place.top;
+  for (const row of box.querySelectorAll<HTMLElement>("[data-reading-turn]")) {
+    if (row.dataset.readingTurn === anchor.turn) {
+      return box.scrollTop + row.getBoundingClientRect().top - box.getBoundingClientRect().top + anchor.offset;
+    }
+  }
+  return place.top;
+}
+
 export interface StickyScroll {
+  container: React.RefObject<HTMLDivElement | null>;
+  content: React.RefObject<HTMLDivElement | null>;
   /** The reader has left the end, and what is newer is below what they see. */
   away: boolean;
   /** To the end now, and following again: `smooth` for a press the reader watches, at once for what they sent. */
   toEnd: (how?: "smooth") => void;
 }
 
-export function useStickyScroll<T extends HTMLElement>(options: {
-  /** The scrolling element. */
-  container: React.RefObject<T | null>;
-  /** The element whose height changes — usually the inner list. */
-  content: React.RefObject<HTMLElement | null>;
-  /** Changing this snaps to the bottom unconditionally. The conversation id. */
-  resetKey?: string | undefined;
-}): StickyScroll {
-  const { container, content, resetKey } = options;
+/** A new conversation has no id. Wait until the transcript replaces its loading shape before restoring a place. */
+export function useStickyScroll(scope: "chat" | "panel" | "room" | "group", id: string | undefined, loading: boolean): StickyScroll {
+  const resetKey = id && `${scope}:${id}`;
+  const container = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  const viewer = useMe().data;
   /** Whether the reader is at the end. Starts true: a new view opens at the bottom. */
   const following = useRef(true);
   const [away, setAway] = useState(false);
@@ -53,40 +85,61 @@ export function useStickyScroll<T extends HTMLElement>(options: {
   /** Where the view last was, by a scroll or by this hook's own hand: a reader leaves the end by moving up from there. */
   const last = useRef(0);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const box = container.current;
-    if (!box) return undefined;
+    if (!box || loading) {
+      following.current = true;
+      setAway(false);
+      return;
+    }
 
-    const atBottom = () =>
-      box.scrollHeight - box.scrollTop - box.clientHeight <= NEAR_BOTTOM_PX;
-    last.current = box.scrollTop;
+    const history = viewer && places.get(viewer);
+    let restore = resetKey ? history?.get(resetKey) : undefined;
+    following.current = !restore;
+    const atBottom = () => box.scrollHeight - box.scrollTop - box.clientHeight <= NEAR_BOTTOM_PX;
+    const land = () => {
+      if (following.current) box.scrollTop = box.scrollHeight;
+      else if (restore) {
+        box.scrollTop = position(box, restore);
+        if (box.clientHeight && atBottom()) following.current = true;
+      } else return;
+      last.current = box.scrollTop;
+      setAway(!following.current);
+    };
 
     const onScroll = () => {
+      if (box.scrollTop === last.current) return;
+      restore = undefined;
       const up = box.scrollTop < last.current - 1;
       last.current = box.scrollTop;
       if (atBottom()) following.current = true;
       else if (up) following.current = false;
-      // Away is the reader's leaving, not the view's distance: on its way to the end it is short of it, and not away.
       setAway(!following.current);
     };
     box.addEventListener("scroll", onScroll, { passive: true });
-
+    land();
+    const settle = requestAnimationFrame(land);
     if (typeof ResizeObserver !== "undefined") {
-      growth.current = new ResizeObserver(() => {
-        if (!following.current) return;
-        box.scrollTop = box.scrollHeight;
-        last.current = box.scrollTop;
-      });
+      growth.current = new ResizeObserver(land);
       growth.current.observe(box);
     }
 
     return () => {
+      cancelAnimationFrame(settle);
       box.removeEventListener("scroll", onScroll);
       growth.current?.disconnect();
       growth.current = null;
       watched.current = null;
+      if (!viewer || !resetKey) return;
+      const saved = places.get(viewer) ?? new Map<string, ReadingPlace>();
+      saved.delete(resetKey);
+      if (!following.current) {
+        saved.set(resetKey, restore ?? remember(box, last.current));
+        if (saved.size > KEEP) saved.delete(saved.keys().next().value!);
+        places.set(viewer, saved);
+      }
     };
-  }, [container]);
+  }, [container, resetKey, loading, viewer]);
 
   /**
    * The content is watched from the draw it first appears in, looked for after every draw.
@@ -99,32 +152,11 @@ export function useStickyScroll<T extends HTMLElement>(options: {
    */
   useEffect(() => {
     const now = content.current;
-    if (now === watched.current) return;
+    if (!growth.current || now === watched.current) return;
     if (watched.current) growth.current?.unobserve(watched.current);
     watched.current = now;
     if (now) growth.current?.observe(now);
   });
-
-  /**
-   * A different conversation opens at its newest message.
-   *
-   * Twice, a frame apart: the first lands before markdown, code blocks and images have laid out, and
-   * the height they add afterwards would leave the view short of the end. The observer above catches
-   * growth only while `following` is true, and this is what guarantees it starts that way.
-   */
-  useEffect(() => {
-    const box = container.current;
-    if (!box) return undefined;
-    following.current = true;
-    setAway(false);
-    const land = () => {
-      box.scrollTop = box.scrollHeight;
-      last.current = box.scrollTop;
-    };
-    land();
-    const settle = requestAnimationFrame(land);
-    return () => cancelAnimationFrame(settle);
-  }, [container, resetKey]);
 
   const toEnd = useCallback(
     (how?: "smooth") => {
@@ -143,5 +175,5 @@ export function useStickyScroll<T extends HTMLElement>(options: {
     [container],
   );
 
-  return { away, toEnd };
+  return { away, toEnd, container, content };
 }

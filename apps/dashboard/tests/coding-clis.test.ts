@@ -21,6 +21,7 @@ const borrow = useBorrowedGlobals();
 beforeAll(() => {
   dom = new Window({ url: "http://localhost/dashboard/" });
   borrow(dom, GLOBALS);
+  borrow({ scrollTo: dom.scrollTo.bind(dom) });
   realFetch = globalThis.fetch;
 });
 
@@ -149,7 +150,7 @@ describe("Coding CLIs on the Models page", () => {
     try {
       // In plain words (0.8.19): what it means for the person, and that their login stays theirs.
       expect(plainText(host)).toContain("Some agents work inside Claude Code or Codex, signed in with your own account.");
-      expect(plainText(host)).toContain("Nouride uses your subscription the way its maker allows: it never pretends to be the app or shares your login with another program.");
+      expect(plainText(host)).toContain("Sign in once, then assign the account to an agent. This connection uses the coding app directly.");
       // "Gemini CLI" is a product's own name; "coding CLI" is the page's word for them, under Details. The one place it
       // is said outside is the Ask button, which names the tab the person is on.
       expect([...host.querySelectorAll("button")].filter((button) => /coding CLI/i.test(button.textContent ?? "")).map((button) => button.textContent?.trim())).toEqual(["Ask Nouva about coding CLIs"]);
@@ -197,7 +198,7 @@ describe("Coding CLIs on the Models page", () => {
       expect(await floatingChatAsked()).toEqual({
         open: true,
         agent: "nouva",
-        draft: "Please install Gemini CLI on this server, with what Nouride needs to use it as an agent (its ACP adapter), and tell me when it is ready to sign in.",
+        draft: "Please install Gemini CLI on this server, with what Dawgster needs to use it as an agent (its ACP adapter), and tell me when it is ready to sign in.",
       });
       const command = [...host.querySelectorAll("details")].find((entry) => entry.textContent?.includes("npm i -g gemini-acp"))!;
       expect(command.querySelector("summary")?.textContent).toBe("Details");
@@ -266,7 +267,7 @@ describe("Coding CLIs on the Models page", () => {
       }
     };
     const without = `This server does not let Antigravity start its own sandbox. An agent on Antigravity set to "Free in its folder" runs its commands in a mode without that sandbox, and its preset still decides each one.`;
-    expect(await shown("service")).toBe(`${without} The limit is Nouride's own service (RestrictNamespaces=true), not the server: nothing needs changing.`);
+    expect(await shown("service")).toBe(`${without} The limit is Dawgster’s own service (RestrictNamespaces=true), not the server: nothing needs changing.`);
     expect(await shown()).toBe(`${without} For its sandbox, ask whoever runs the server to allow user namespaces (on Proxmox or LXD: nesting).`);
   });
 });

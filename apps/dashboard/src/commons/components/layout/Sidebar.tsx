@@ -1,3 +1,5 @@
+import { PackLinks } from "./PackLinks";
+import { FindButton } from "./WorkspaceTools";
 /**
  * The whole menu with its names: beside every page from a laptop's width up, and More's sheet on a phone. Its head is
  * Nouride's name and version, its foot the box, who is signed in, the look and signing out. Where it can fold to its
@@ -67,10 +69,19 @@ export function Sidebar({
 }) {
   const label = principal?.user?.displayName?.trim() ?? "";
   return (
-    <div className="flex h-full w-full flex-col lg:w-60">
+    <div data-team-layout="" className="flex h-full w-full lg:w-[18.75rem]">
+      {!inSheet && (
+        <div role="group" aria-label="Shortcuts" className="flex h-full w-16 shrink-0 flex-col items-center border-r border-base-content/[0.08] bg-base-300 py-2">
+          <FindButton compact />
+          <SidebarNav pathname={pathname} where={where} compact />
+          {where.admin && <ProviderShortcuts vertical />}
+          {onChats(pathname) && <UpdatesLink iconOnly />}
+        </div>
+      )}
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col lg:bg-[color-mix(in_srgb,var(--color-base-200)_60%,var(--color-base-300))]">
       {/* In More's sheet, the sheet's own head carries the name and the close (`Sheet`). */}
       {inSheet ? null : (
-        <div className="flex h-16 shrink-0 items-center justify-between gap-2 border-b border-base-content/[0.07] px-4">
+        <div className="flex h-16 shrink-0 items-center justify-between gap-1 px-3">
           <SidebarBrand />
           {onFold ? (
             <button type="button" className="btn btn-ghost btn-square size-10 text-base-content/70 hover:text-base-content" onClick={onFold} aria-label="Fold the menu to icons" title="Icons only">
@@ -79,11 +90,11 @@ export function Sidebar({
           ) : null}
         </div>
       )}
-      <SidebarNav pathname={pathname} where={where} />
+      {inSheet ? <><FindButton /><SidebarNav pathname={pathname} where={where} /></> : <PackLinks />}
 
-      <div className="shrink-0 space-y-2 border-t border-base-content/[0.07] p-3">
-        {inSheet ? <MobileWorkspaceActions admin={where.admin} expanded onNavigate={onNavigate} /> : where.admin && <ProviderShortcuts />}
-        {!inSheet && onChats(pathname) && <UpdatesLink />}
+      <div className="shrink-0 space-y-2 [@media(max-height:30rem)]:max-h-[45dvh] [@media(max-height:30rem)]:overflow-y-auto border-t border-base-content/[0.07] p-3">
+        {inSheet ? <MobileWorkspaceActions admin={where.admin} expanded onNavigate={onNavigate} /> : null}
+
         <BoxCard admin={where.admin} />
         <div className="flex items-center gap-2 px-1">
           <span className="grid size-8 shrink-0 place-items-center rounded-full bg-secondary/10 text-xs font-bold text-secondary">
@@ -115,6 +126,7 @@ export function Sidebar({
             Back to Nouride Home
           </a>
         )}
+      </div>
       </div>
     </div>
   );

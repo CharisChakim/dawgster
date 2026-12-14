@@ -132,8 +132,8 @@ export async function request<T>(path: string, init?: CustomRequestInit): Promis
   } catch (err) {
     const slow = err instanceof DOMException && err.name === "TimeoutError";
     if (path !== "/api/health") onUnreachable?.(slow ? "slow" : "silent");
-    if (slow) throw new ApiError(0, `Nouride did not answer within ${timeout / 1000} seconds`);
-    throw new ApiError(0, "cannot reach Nouride");
+    if (slow) throw new ApiError(0, `Dawgster did not answer within ${timeout / 1000} seconds`);
+    throw new ApiError(0, "cannot reach Dawgster");
   }
   if (notAnswering(res.status) && path !== "/api/health") onUnreachable?.("silent");
   if (endsSession(path, res.status)) onSignedOut?.();

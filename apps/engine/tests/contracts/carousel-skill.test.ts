@@ -18,7 +18,7 @@
 
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { whichBinary } from "@nouride/runtime";
@@ -62,11 +62,12 @@ describe("what the skill tells an agent", () => {
     expect(flat).toContain("- **One stylesheet for all of them**");
   });
 
-  test("the form is asked once: where it is posted, as four shapes, and what it is made from", () => {
-    expect(flat).toContain("in **one** message, in the person's language, as a list they can answer with a number");
-    for (const shape of ["**4:5** (1080 by 1350)", "**1:1** (1080 by 1080)", "**3:4** (1080 by 1440)", "**9:16** (1080 by 1920)"]) expect(flat).toContain(shape);
+  test("the form is taken, not asked: where it is posted, as four shapes, and what it is made from", () => {
+    expect(flat).toContain("Ask nothing before the outline. What the request and the conversation leave open you choose, and the outline's first line says what you chose");
+    expect(skill).not.toContain("ask_choice");
+    for (const shape of ["**4:5** (1080 by 1350) unless they named another", "**1:1** (1080 by 1080)", "**3:4** (1080 by 1440)", "**9:16** (1080 by 1920)"]) expect(flat).toContain(shape);
     expect(flat).toContain("You write from what they give you or what you can open, not from memory.");
-    expect(flat).toContain("With nothing said and nobody to ask, it is 4:5, and the caption comes with it.");
+    expect(flat).toContain("**The caption**, with hashtags, comes with it unless they said not.");
     // And each shape is one the script knows by that name.
     expect(Object.keys(SIZES)).toEqual(["4:5", "1:1", "3:4", "9:16"]);
   });
@@ -90,7 +91,9 @@ describe("what the skill tells an agent", () => {
   });
 
   test("one command a round; the sheet is what is read, and four rounds at most", () => {
-    expect(skill).toContain("node CR/scripts/slides.mjs <work>/carousel/slides.html --browser-dir <private>/browser --size 4:5");
+    expect(skill).toContain("node CR/scripts/slides.mjs artifacts/<name>/index.html --out <work>/carousel/out --browser-dir <private>/browser --size 4:5");
+    // In the foreground: as a background job, the round's pictures went to a turn that only reported the job.
+    expect(skill.replace(/\s+/g, " ")).toContain("It takes seconds: run it in the foreground and wait for it (with `exec`, `background: false`), never as a background job");
     expect(flat).toContain("One command a round. This is all of it: there is nothing to look up in its `--help`.");
     expect(flat).toContain("`sheet.png` and the check pictures, all in **one** `read` call");
     expect(flat).toContain("Read a single `slide-NN.png` only when the sheet leaves a question about that slide: each picture you read is carried by every step after it.");
@@ -99,6 +102,12 @@ describe("what the skill tells an agent", () => {
     expect(flat).toContain("- they are one set: the same margin, the same heading, the same place for the page mark");
     expect(flat).toContain("- a slide is used: nothing crowded into its top with the rest of it empty");
     expect(flat).toContain("**The rounds are the plan.** Drawing a carousel is one turn's work");
+  });
+
+  test("the message with it is short and says nothing of the rounds: they are the agent's own work", () => {
+    // Told to say what its rounds found and fixed, an agent's message read as a report of its own checks.
+    expect(flat).toContain("With it, a short message, not a tour of the slides, which they can see: what you took as given, what you chose for the look when nothing was said and why, and anything you kept on purpose.");
+    expect(flat).toContain("The rounds are yours, never part of the message: what they measured, found and fixed is how the slides got right, not something to report.");
   });
 
   test("the set is sent in ONE call, in order, and the caption as text to copy", () => {
@@ -111,7 +120,7 @@ describe("what the skill tells an agent", () => {
 
   test("a change is made in the file they saw, and what they saw is kept", () => {
     expect(flat).toContain("- **The change is made in the file they saw**, never in a new carousel from nothing");
-    expect(skill).toContain("cp -r <work>/carousel <work>/carousel-v1");
+    expect(skill).toContain("cp -r artifacts/<name> <work>/<name>-v1");
   });
 
   test("the numbers it gives are the checker's own", () => {
@@ -318,6 +327,17 @@ describe("the script, run as an agent runs it", () => {
       // What is read next is the sheet alone: there is no check picture to read.
       expect(clean.out.split("\n").find((l) => l.startsWith("next:"))).toEndWith(join(dir, "sheet.png"));
       expect(clean.out).toContain("slide 1: 13 word(s), largest text 112px: nothing measured wrong");
+      // A file outside artifacts/<name>/ has nothing written beside it.
+      expect(existsSync(join(PAGES, "preview.png"))).toBe(false);
+    }, 60_000);
+
+    test("its first slide beside a carousel in artifacts/<name>/ as preview.png, the picture on its card", () => {
+      const page = join(out, "own/artifacts/promo/index.html");
+      mkdirSync(join(out, "own/artifacts/promo"), { recursive: true });
+      copyFileSync(join(PAGES, "good.html"), page);
+      const drew = run([page, "--browser-dir", BROWSER!, "--out", join(out, "promo-out"), ...chromium]);
+      expect(drew.code).toBe(0);
+      expect(readFileSync(join(out, "own/artifacts/promo/preview.png"))).toEqual(readFileSync(join(out, "promo-out/slide-01.png")));
     }, 60_000);
 
     test("the planted faults are each found on their slide, with where the fix is; a full-screen slide is held to its covered bands", () => {

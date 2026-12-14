@@ -18,7 +18,7 @@ export function reachedOn(connections: readonly string[]): string {
  */
 export function todaySaid(today: NonNullable<AgentOpen["today"]>, maxDailyTokens: number, name?: string): string {
   const used = `${today.tokens.toLocaleString("en-US")} of ${name ? "its " : ""}${maxDailyTokens.toLocaleString("en-US")} tokens`; // plain-words-ok: tokens, the unit a model's use is billed in, as the spend limits name it
-  const tokens = `${name ? `${name} used ${used} today` : `${used} used today`}${today.estimated ? " (part of it counted by Nouride, as an estimate)" : ""}`;
+  const tokens = `${name ? `${name} used ${used} today` : `${used} used today`}${today.estimated ? " (part of it counted by Dawgster, as an estimate)" : ""}`;
   const people = today.people === 0 ? "nobody has written yet" : `${today.people} ${today.people === 1 ? "person has" : "people have"} written, ${today.messages} ${today.messages === 1 ? "message" : "messages"} answered`;
   return `${tokens}; ${people}.`;
 }

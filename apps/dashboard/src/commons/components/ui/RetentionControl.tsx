@@ -87,7 +87,7 @@ export function RetentionControl({ scope }: { scope: RetentionShown }) {
   const save = useShownMutation({
     mutationFn: () => api.setRetention(scope, Number(draft)),
     onSuccess: (answer) => {
-      saved(answer, `Kept for ${draft} day(s)`, "Applied at the next clean-up: when Nouride starts, and once a day.");
+      saved(answer, `Kept for ${draft} day(s)`, "Applied at the next clean-up: when Dawgster starts, and once a day.");
       setDraft(null);
       void queryClient.invalidateQueries({ queryKey: ["retention"] });
     },

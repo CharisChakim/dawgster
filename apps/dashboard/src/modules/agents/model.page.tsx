@@ -76,7 +76,7 @@ export default function AgentModelPage({ agentId }: { agentId: string }) {
       <ExternalNote
         agentId={agentId}
         says={({ name, cli }) =>
-          `${cli} answers ${name}, on its own model, chosen above on the Brain tab. The model, tiers and fallbacks here run Nouride's own work around it (a mission's review, the memory pass, helpers it hands work to) and answer a turn ${cli} cannot, signed out or at its account's limit, saying so.`
+          `${cli} answers ${name}, on its own model, chosen above on the Brain tab. The model, tiers and fallbacks here run Dawgster's own work around it (a mission's review, the memory pass, helpers it hands work to) and answer a turn ${cli} cannot, signed out or at its account's limit, saying so.`
         }
       />
       <Card

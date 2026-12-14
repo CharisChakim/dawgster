@@ -133,7 +133,7 @@ export function McpServerForm({
             value={transport}
             onChange={(e) => setTransport(e.target.value as McpServer["transport"])}
           >
-            <option value="stdio">On this server: a program Nouride starts</option>
+            <option value="stdio">On this server: a program Dawgster starts</option>
             <option value="streamable-http">Over the internet</option>
             <option value="sse">Over the internet, the older way</option>
           </select>

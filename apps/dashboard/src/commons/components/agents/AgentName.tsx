@@ -27,7 +27,7 @@ export function useOrchestratorFirst<T>(items: readonly T[], idOf: (item: T) => 
 export function AgentName({ id, orchestrator, size = 11 }: { id: string; orchestrator: string | null; size?: number }) {
   return (
     <>
-      {id === orchestrator ? <Crown size={size} className="shrink-0" aria-label="orchestrator" /> : null}
+      {id === orchestrator ? <Crown size={size} className="shrink-0" aria-label="Team lead" /> : null}
       {id}
     </>
   );
@@ -37,7 +37,7 @@ export function AgentName({ id, orchestrator, size = 11 }: { id: string; orchest
 export function OrchestratorBadge() {
   return (
     <span className="badge badge-xs badge-primary gap-1 font-semibold px-2 py-1 shadow-xs font-mono">
-      <Crown size={10} /> orchestrator
+      <Crown size={10} /> Team lead
     </span>
   );
 }
@@ -64,7 +64,7 @@ export function OpenBadge({ size = "xs" }: { size?: "xs" | "sm" }) {
 
 /** The word after an agent's name in a chat list's row: the orchestrator, or an agent open to everyone, else none. */
 export function agentTag(agent: Pick<AgentSummary, "id" | "access">, orchestrator: string | null): ReactNode {
-  if (agent.id === orchestrator) return <RowTag>Orchestrator</RowTag>;
+  if (agent.id === orchestrator) return <RowTag>Team lead</RowTag>;
   if (agent.access === "open") {
     return (
       <RowTag title={OPEN_TO_EVERYONE}>

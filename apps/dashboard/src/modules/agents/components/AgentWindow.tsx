@@ -14,7 +14,7 @@ import { windowCompact, windowRefusal } from "@/commons/lib/agents";
 const WINDOW_SOURCE: Record<"pack" | "gateway" | "table" | "default", string> = {
   pack: "set for this agent",
   gateway: "as its provider says",
-  table: "as Nouride knows this model",
+  table: "as Dawgster knows this model",
   default: "a guess",
 };
 

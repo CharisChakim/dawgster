@@ -84,16 +84,16 @@ export function ExaGuide() {
 
 export function SearxngGuide() {
   return (
-    <Guide title="Running SearXNG beside Nouride">
+    <Guide title="Running SearXNG beside Dawgster">
       <p className="text-xs leading-relaxed text-base-content/75">
-        SearXNG is a search engine you run yourself, beside Nouride. Whoever runs this server can set it up with the steps
+        SearXNG is a search engine you run yourself, beside Dawgster. Whoever runs this server can set it up with the steps
         below, then enter its address here and press Test. Public ones almost always refuse, so it has to be your own.
       </p>
       {/* The set-up itself is for whoever runs the server (0.8.19). */}
       <Details>
       <Steps>
         <li>
-          Add it to the same <code>docker-compose.yml</code> as Nouride, or follow the{" "}
+          Add it to the same <code>docker-compose.yml</code> as Dawgster, or follow the{" "}
           <Link href="https://docs.searxng.org/admin/installation-docker.html">SearXNG Docker guide</Link>:
         </li>
       </Steps>

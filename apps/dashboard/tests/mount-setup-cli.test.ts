@@ -82,7 +82,7 @@ describe("the setup with no API key", () => {
       expect([...host.querySelectorAll("[data-cli-step] button")].map((button) => button.textContent?.trim()).filter((label) => label === "Install" || label === "Sign in")).toEqual([]);
       expect(text(host.querySelector<HTMLElement>("[data-cli-sign-in]")!)).toContain("Signed in.");
       // What a coding app takes to run, said before one is picked.
-      expect(host.querySelector("[data-cli-step] [data-cli-memory-hint]")?.textContent).toBe("A coding app runs as a program of its own on this server and needs memory of its own, on top of Nouride's. Not recommended where the server has little to spare, for example a box with 512 MB of RAM.");
+      expect(host.querySelector("[data-cli-step] [data-cli-memory-hint]")?.textContent).toBe("A coding app runs as a program of its own on this server and needs memory of its own, on top of Dawgster’s. Not recommended where the server has little to spare, for example a box with 512 MB of RAM.");
       // The key form is one press back.
       press(host, "Use an API key instead");
       await eventually(() => host.querySelector("[data-cli-step]") === null && host.querySelector("[data-subscription-offer]") !== null, 3_000, "back at the key form");
@@ -91,7 +91,7 @@ describe("the setup with no API key", () => {
 
   test("signed in, Continue goes to the agent, which has no model to pick and is made on that CLI", async () => {
     answer({ "/setup/state": NEW, "/cli-accounts": ok({ clis: [CLAUDE] }), ...jobs });
-    const record = recordPosts({ "/setup/agent": ok({ ok: true, id: "nourider", provider: "" }) });
+    const record = recordPosts({ "/setup/agent": ok({ ok: true, id: "scout", provider: "" }) });
     try {
       await renderPage("/setup", async (host) => {
         await eventually(() => host.querySelector("[data-subscription-offer] button") !== null, 3_000, "the card");
@@ -106,7 +106,7 @@ describe("the setup with no API key", () => {
         await eventually(() => record.posts.some((post) => post.path === "/setup/agent"), 3_000, "the agent sent");
       });
       // On the account a pack means when it names none: no profile is written.
-      expect(record.posts.find((post) => post.path === "/setup/agent")?.body).toMatchObject({ id: "nourider", model: "", preset: "nourider", external: { cli: "claude-code" } });
+      expect(record.posts.find((post) => post.path === "/setup/agent")?.body).toMatchObject({ id: "scout", model: "", preset: "nourider", external: { cli: "claude-code" } });
       expect((record.posts.find((post) => post.path === "/setup/agent")?.body as { external: Record<string, unknown> }).external).toEqual({ cli: "claude-code" });
     } finally {
       record.restore();
@@ -116,7 +116,7 @@ describe("the setup with no API key", () => {
   test("an account under another name is the one the agent is put on", async () => {
     const work = { ...CLAUDE, accounts: [{ name: "work", signedIn: true, agents: [] }] };
     answer({ "/setup/state": NEW, "/cli-accounts": ok({ clis: [work] }), ...jobs });
-    const record = recordPosts({ "/setup/agent": ok({ ok: true, id: "nourider", provider: "" }) });
+    const record = recordPosts({ "/setup/agent": ok({ ok: true, id: "scout", provider: "" }) });
     try {
       await renderPage("/setup", async (host) => {
         await eventually(() => host.querySelector("[data-subscription-offer] button") !== null, 3_000, "the card");
@@ -292,7 +292,7 @@ describe("the setup keeps its place over a reload", () => {
     // A person had installed Codex and signed it in, reloaded on the agent step, and was shown the key form again
     // with nothing saying Codex was there.
     answer({ "/setup/state": NEW, "/cli-accounts": ok({ clis: [SIGNED, CLAUDE] }), ...jobs });
-    const record = recordPosts({ "/setup/agent": ok({ ok: true, id: "nourider", provider: "" }) });
+    const record = recordPosts({ "/setup/agent": ok({ ok: true, id: "scout", provider: "" }) });
     try {
       await renderPage("/setup?app=codex", async (host) => {
         await eventually(() => host.querySelector("[data-setup-cli-model]") !== null, 3_000, "the agent step");
@@ -366,10 +366,10 @@ describe("the two ways a subscription is used, on a build that carries Nougate",
       expect(ways(host)).toEqual([["cli", true], ["gateway", false]]);
       expect(text(host.querySelector<HTMLElement>("[data-subscription-step]")!)).toContain("There are two ways to use it. Pick one.");
       expect(text(host.querySelector<HTMLElement>('[data-subscription-way="cli"]')!).trim()).toBe(
-        "Through a coding appIts maker's own app (Codex or Claude Code) runs on this server, and your agent works inside it. Needs more memory. Best for coding work.",
+        "Through a coding appIts maker's own app (Codex or Claude Code) runs on this server, and your agent works inside it. Choose this for coding tools and project access.",
       );
       expect(text(host.querySelector<HTMLElement>('[data-subscription-way="gateway"]')!).trim()).toBe(
-        "Through NougateNouride signs in to your subscription itself, and your agent uses it as a model. Lighter on the server, with nothing to install.",
+        "Through NougateSeveral agents can share one Nougate connection. Each chat can use the model without starting a separate coding app.",
       );
       // Nougate's row names no kind of work it is for: an agent on a model codes too.
       expect(text(host.querySelector<HTMLElement>('[data-subscription-way="gateway"]')!)).not.toContain("Best for");
@@ -410,7 +410,7 @@ describe("the two ways a subscription is used, on a build that carries Nougate",
       host.querySelector<HTMLInputElement>('[data-subscription-way="gateway"] input')!.click();
       await eventually(() => host.querySelector("[data-gateway-caution]") !== null, 3_000, "the caution");
       expect(text(host.querySelector<HTMLElement>("[data-gateway-caution]")!).trim()).toBe(
-        "Some providers (Antigravity, Claude Code and Codex) do not allow their subscription in third-party apps, and an account used through Nougate may be limited or closed. Where this server has the memory for it, a coding app is the proper way to use them. Or go on with Nougate and accept that risk.",
+        "Check that your plan allows access through Nougate. Otherwise the provider may limit or close your account. If you are unsure, use the provider’s own coding app.",
       );
       // Above Nougate's own part, so it is read before anything is turned on or signed in.
       const caution = host.querySelector("[data-gateway-caution]")!;
@@ -427,7 +427,7 @@ describe("the two ways a subscription is used, on a build that carries Nougate",
       await open(host);
       await eventually(() => host.querySelector("[data-gateway-caution]") !== null, 3_000, "the caution");
       expect(text(host.querySelector<HTMLElement>("[data-gateway-caution]")!).trim()).toBe(
-        "Some providers (Antigravity, Claude Code and Codex) do not allow their subscription in third-party apps, and an account used through Nougate may be limited or closed. Going on with Nougate means accepting that risk.",
+        "Check that your plan allows access through Nougate. Otherwise the provider may limit or close your account. Check your plan before signing in.",
       );
     });
   });

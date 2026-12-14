@@ -94,7 +94,7 @@ describe("the words of a file", () => {
   test("what waits for Go live, and what did not come, each only where there is something of it", () => {
     expect(waitingLine({ connections: ["telegram:rex"], automations: 2 })).toBe("1 connection to chat apps and 2 automations are waiting for Go live.");
     expect(waitingLine({ connections: [], automations: 1 })).toBe("1 automation is waiting for Go live.");
-    expect(waitingLine({ connections: [], automations: 0 })).toBe("Nothing is waiting. Go live says this Nouride is the one in use.");
+    expect(waitingLine({ connections: [], automations: 0 })).toBe("Nothing is waiting. Go live says this installation is the one in use.");
     expect(didNotCome(REPORT)).toEqual([
       "The sign-ins of coding CLIs: sign each one in again on its agent's page",
       "The agents' own folders: the file was made without them",
@@ -174,7 +174,7 @@ describe("making the file", () => {
       await eventually(() => plans() === 2, 2_000, "the second count");
       twice = plans();
     });
-    expect(seen.early).toContain("Everything this Nouride keeps");
+    expect(seen.early).toContain("Everything this installation keeps");
     expect(seen.lines).toBeNull();
     // The folders' tick says no size it has not counted; the secrets' count is known without one.
     expect(seen.tick).not.toMatch(/\d+ files/);
@@ -301,7 +301,7 @@ describe("bringing a file in", () => {
     ]);
     expect([seen.early, seen.asked, seen.quiet]).toEqual([false, true, true]);
     expect(seen.holds).toEqual(["2 agents: rex, milo", "Chats, missions, automations and accounts (2.0 MB)", "Settings and people: 2 files, 2 KB", "Agents and their skills: 9 files, 10 KB", "Memory: 12 files, 40 KB", "3 secrets, opened with the password"]);
-    expect(seen.replaces).toContain("It replaces everything this Nouride holds (1 agent: first).");
+    expect(seen.replaces).toContain("It replaces everything this installation holds (1 agent: first).");
     expect(seen.replaces).toContain("wait until you press Go live");
   });
 
@@ -351,8 +351,8 @@ describe("bringing a file in", () => {
       failed = card(host, "data-import-failed")?.textContent ?? "";
       pickable = button(host, "Pick the file") !== undefined;
     });
-    expect(staged).toContain("The file is ready, and goes in when Nouride restarts.");
-    expect(staged).toContain("Nothing on this server starts Nouride again by itself.");
+    expect(staged).toContain("The file is ready, and goes in when Dawgster restarts.");
+    expect(staged).toContain("Nothing on this server starts Dawgster again by itself.");
     expect(staged).toContain("Take it back");
     expect(failed).toContain("The last file did not go in, and everything here was put back as it was. the disk gave out");
     expect(pickable).toBe(false);
@@ -366,7 +366,7 @@ describe("after an import", () => {
     await renderPage("/transfer", async (host) => {
       await eventually(() => card(host, "data-imported") !== null, 3_000, "the report");
       record = recordWrites({ "/transfer/live": () => ({ status: 200, body: { report: { ...REPORT, live: true }, restarting: false, restart: true } }) });
-      seen.first = host.querySelector("section h2, section h3")?.textContent ?? "";
+      seen.first = host.querySelector("main section h2, main section h3")?.textContent ?? "";
       seen.waits = card(host, "data-go-live")!.textContent ?? "";
       seen.came = [...host.querySelectorAll("[data-came] li")].map((line) => line.textContent ?? "");
       seen.not = [...host.querySelectorAll("[data-did-not-come] li")].map((line) => line.textContent ?? "");
@@ -415,6 +415,6 @@ describe("the setup's first page", () => {
     });
     expect(seen.line).toContain("Moving from another machine? Bring its file in instead of setting up from nothing.");
     expect(seen.card).toBe(true);
-    expect(seen.title).toContain("Bring your Nouride in from the other machine");
+    expect(seen.title).toContain("Restore your workspace");
   });
 });

@@ -247,7 +247,7 @@ describe("the Open agents page", () => {
     // No count said for either while it is not known.
     expect(seen.waitingTabs).toEqual(["Wrote4", "Letin", "Blocked"]);
     expect(seen.failedTabs).toEqual(["Wrote4", "Letin", "Blocked"]);
-    expect(seen.failed).toContain("Nouride did not say which connections are whose");
+    expect(seen.failed).toContain("Dawgster did not say which connections are whose");
     expect(seen.noAccess).toContain("the access store is locked");
   });
 
@@ -258,7 +258,7 @@ describe("the Open agents page", () => {
       await eventually(() => host.querySelector("[data-open-unknown]") !== null, 3_000, "the note");
       said = text(host);
     });
-    expect(said).toContain("Nouride did not say which of your agents are open to everyone");
+    expect(said).toContain("Dawgster did not say which of your agents are open to everyone");
     expect(said).not.toContain("No agent is open to everyone");
   });
 
@@ -378,14 +378,14 @@ describe("an open agent's own Access tab", () => {
 describe("an open agent beside the others", () => {
   const badge = (root: ParentNode | null | undefined) => root?.querySelector<HTMLElement>("[data-open-badge]") ?? null;
 
-  test("its page offers no Make orchestrator, which the daemon refuses it, and says Open beside its state; a closed agent's still offers it", async () => {
+  test("its page offers no Make team lead, which the daemon refuses it, and says Open beside its state; a closed agent's still offers it", async () => {
     answer(house(NOUVA, NIX, NORA));
     let open = { make: true, badge: "", title: "", label: "", classes: "" };
     await renderPage("/agents/nora/access", async (host) => {
       await eventually(() => host.querySelector("h1")?.textContent?.trim() === "Nora", 3_000, "the header");
       const header = host.querySelector("h1")!.parentElement!;
       const word = badge(header);
-      open = { make: text(host).includes("Make orchestrator"), badge: word?.textContent?.trim() ?? "", title: word?.getAttribute("title") ?? "", label: word?.getAttribute("aria-label") ?? "", classes: word?.className ?? "" };
+      open = { make: text(host).includes("Make team lead"), badge: word?.textContent?.trim() ?? "", title: word?.getAttribute("title") ?? "", label: word?.getAttribute("aria-label") ?? "", classes: word?.className ?? "" };
     });
     expect(open).toMatchObject({ make: false, badge: "Open", title: OPEN_TO_EVERYONE, label: OPEN_TO_EVERYONE });
     expect(open.classes.split(" ")).toEqual(expect.arrayContaining(["whitespace-nowrap", "shrink-0", "font-mono"]));
@@ -394,19 +394,19 @@ describe("an open agent beside the others", () => {
     let closed = { make: false, badge: true };
     await renderPage("/agents/nix/access", async (host) => {
       await eventually(() => host.querySelector("h1")?.textContent?.trim() === "Nix", 3_000, "the header");
-      closed = { make: text(host).includes("Make orchestrator"), badge: badge(host.querySelector("h1")!.parentElement) !== null };
+      closed = { make: text(host).includes("Make team lead"), badge: badge(host.querySelector("h1")!.parentElement) !== null };
     });
     expect(closed).toEqual({ make: true, badge: false });
   });
 
-  test("an agent on a coding CLI is offered Make orchestrator, as any agent that is not open", async () => {
+  test("an agent on a coding CLI is offered Make team lead, as any agent that is not open", async () => {
     // Hidden for every agent on a coding CLI until the orchestrator could be one: a person with a subscription and no
     // key had no way to make their one agent answer a message that names nobody.
     answer(house(NOUVA, { ...NIX, external: { cli: "claude-code", name: "Claude Code" } } as AgentSummary, NORA));
     let offered = false;
     await renderPage("/agents/nix/access", async (host) => {
       await eventually(() => host.querySelector("h1")?.textContent?.trim() === "Nix", 3_000, "the header");
-      offered = text(host).includes("Make orchestrator");
+      offered = text(host).includes("Make team lead");
     });
     expect(offered).toBe(true);
   });
@@ -455,6 +455,6 @@ describe("an open agent beside the others", () => {
     expect(tagged).toEqual(["Nora: Open true true true", "Omar: Open true true true"]);
     // Omar under the heading of those nobody talked to yet, tagged there too; the orchestrator keeps its own word.
     expect(later.indexOf("Not talked to yet")).toBeLessThan(later.indexOf("Omar"));
-    expect(later).toContain("Orchestrator");
+    expect(later).toContain("Team lead");
   });
 });

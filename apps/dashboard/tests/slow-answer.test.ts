@@ -33,7 +33,7 @@ describe("what the client says of a request that got no answer", () => {
     globalThis.fetch = never();
     const error = await request("/api/control/skills/review", { method: "POST", timeoutMs: 20 }).catch((err: unknown) => err);
     expect(error).toBeInstanceOf(ApiError);
-    expect((error as ApiError).message).toBe("Nouride did not answer within 0.02 seconds");
+    expect((error as ApiError).message).toBe("Dawgster did not answer within 0.02 seconds");
     expect(told).toEqual(["slow"]);
   });
 

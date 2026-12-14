@@ -1,3 +1,5 @@
+import { paw } from "@/commons/cat/dog-paint";
+
 export type OfficePiece = "desk" | "lead-desk" | "laptop" | "bed-back" | "bed-front" | "sofa-back" | "sofa-front";
 type Theme = "light" | "dark";
 
@@ -77,7 +79,7 @@ function laptop(ctx: CanvasRenderingContext2D, colors: FurnishingColors): void {
   rounded(ctx, 1.2, 8.6, 13.6, 2.15, 0.8, colors.slateEdge);
   rounded(ctx, 0.55, 0.45, 14.9, 9.15, 1.8, colors.slate, colors.slateEdge);
   seam(ctx, colors.slateLight, 2.4, 1.7, 13.5, 1.7);
-  rounded(ctx, 6.95, 4.05, 2.1, 2.1, 1.05, colors.linen);
+  paw(ctx, 8, 5.3, 4.7, colors.linen);
 }
 
 function bedBack(ctx: CanvasRenderingContext2D, colors: FurnishingColors): void {
@@ -98,23 +100,23 @@ function bedFront(ctx: CanvasRenderingContext2D, colors: FurnishingColors): void
 }
 
 function sofaBack(ctx: CanvasRenderingContext2D, colors: FurnishingColors): void {
-  rounded(ctx, 2.1, 0.4, 71.8, 5.55, 2.3, colors.sageEdge);
-  for (const x of [3.7, 26.9, 50.1]) {
-    rounded(ctx, x, 1.05, 22.25, 4.75, 1.65, colors.sage);
-    seam(ctx, colors.sageLight, x + 1.6, 1.85, x + 20.2, 1.85);
+  rounded(ctx, 2.1, 0.4, 95.8, 5.55, 2.3, colors.sageEdge);
+  for (const x of [3.7, 35, 66.3]) {
+    rounded(ctx, x, 1.05, 30, 4.75, 1.65, colors.sage);
+    seam(ctx, colors.sageLight, x + 1.6, 1.85, x + 28.4, 1.85);
   }
 }
 
 function sofaFront(ctx: CanvasRenderingContext2D, colors: FurnishingColors): void {
   rounded(ctx, 2.7, 7.1, 4.1, 2.7, 0.85, colors.woodEdge);
-  rounded(ctx, 69.2, 7.1, 4.1, 2.7, 0.85, colors.woodEdge);
-  rounded(ctx, 0.45, 2.85, 75.1, 5.3, 1.8, colors.sageEdge);
-  for (const x of [3.75, 26.95, 50.15]) {
-    rounded(ctx, x, 2.8, 22.1, 3.25, 1.35, colors.sageLight);
-    seam(ctx, colors.sage, x + 1.5, 5.25, x + 20.6, 5.25);
+  rounded(ctx, 93.2, 7.1, 4.1, 2.7, 0.85, colors.woodEdge);
+  rounded(ctx, 0.45, 2.85, 99.1, 5.3, 1.8, colors.sageEdge);
+  for (const x of [3.7, 35, 66.3]) {
+    rounded(ctx, x, 2.8, 30, 3.25, 1.35, colors.sageLight);
+    seam(ctx, colors.sage, x + 1.5, 5.25, x + 28.5, 5.25);
   }
   rounded(ctx, 0.35, 0.4, 4.5, 6.1, 1.8, colors.sage, colors.sageEdge);
-  rounded(ctx, 71.15, 0.4, 4.5, 6.1, 1.8, colors.sage, colors.sageEdge);
+  rounded(ctx, 95.15, 0.4, 4.5, 6.1, 1.8, colors.sage, colors.sageEdge);
 }
 
 const PAINTERS: Record<OfficePiece, (ctx: CanvasRenderingContext2D, colors: FurnishingColors) => void> = {

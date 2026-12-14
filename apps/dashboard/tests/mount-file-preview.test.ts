@@ -12,7 +12,7 @@ useMountHarness();
 
 const ok = (body: unknown) => ({ status: 200, body });
 const file = (name: string) => ({ name, label: name, description: "", exists: true, bytes: 10, modifiedAt: 0 });
-const pressed = (host: HTMLElement) => host.querySelector('button[aria-pressed="true"]')?.textContent?.trim();
+const pressed = (host: HTMLElement) => host.querySelector('main button[aria-pressed="true"]')?.textContent?.trim();
 
 test("a file opens in Preview, Edit is one click away, and the next file opened starts at Preview again", async () => {
   answer({
@@ -65,7 +65,7 @@ test("a file that is not Markdown has no preview: it opens in the editor", async
     press(host, "config.toml");
     await eventually(() => host.querySelector("textarea")?.value === 'name = "Nouva"\n', 2_000, "the file in the editor");
     value = host.querySelector("textarea")?.value ?? "";
-    switchShown = host.querySelector('button[aria-pressed]') !== null;
+    switchShown = host.querySelector('main button[aria-pressed]') !== null;
   });
   expect(value).toBe('name = "Nouva"\n');
   expect(switchShown).toBe(false);

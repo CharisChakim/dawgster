@@ -40,7 +40,7 @@ export function waitingLine(held: { connections: string[]; automations: number }
     ...(held.connections.length > 0 ? [`${count(held.connections.length, "connection")} to chat apps`] : []),
     ...(held.automations > 0 ? [count(held.automations, "automation")] : []),
   ];
-  if (parts.length === 0) return "Nothing is waiting. Go live says this Nouride is the one in use.";
+  if (parts.length === 0) return "Nothing is waiting. Go live says this installation is the one in use.";
   return `${parts.join(" and ")} ${held.connections.length + held.automations === 1 ? "is" : "are"} waiting for Go live.`;
 }
 

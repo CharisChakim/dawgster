@@ -21,6 +21,7 @@ const borrow = useBorrowedGlobals();
 beforeAll(() => {
   dom = new Window({ url: "http://localhost/dashboard/" });
   borrow(dom, GLOBALS);
+  borrow({ scrollTo: dom.scrollTo.bind(dom) });
   realFetch = globalThis.fetch;
 });
 
@@ -46,7 +47,7 @@ const STATES: [CliVersionView, string, string, boolean][] = [
   [{ standing: "update", offer: "0.107.0" }, "update out", "A newer version of Claude Code is out.", true],
   // What the update brings, by the CLI's own version where the server read it.
   [{ standing: "update", offer: "0.107.0", brings: "2.1.323" }, "update out", "Claude Code 2.1.323 is out.", true],
-  [{ standing: "older", offer: "0.100.0" }, "too old", "This Claude Code is older than this Nouride supports. Update it.", true],
+  [{ standing: "older", offer: "0.100.0" }, "too old", "This Claude Code is older than this installation supports. Update it.", true],
   // A newer CLI out that nothing carries yet: not "up to date", and nothing to press.
   [{ standing: "current", ahead: "2.1.325" }, "newest you can get", "Claude Code 2.1.325 is out, but it cannot be installed here yet. There is nothing to update.", false],
 ];
@@ -105,7 +106,7 @@ describe("the Models page", () => {
       "update out A newer version of Claude Code is out.",
       // Past the newest tried here: up to date, with no yellow badge that said "newer than tested".
       "up to date This is the newest Claude Code.",
-      "too old This Claude Code is older than this Nouride supports. Update it.",
+      "too old This Claude Code is older than this installation supports. Update it.",
     ]);
     // The numbers are for whoever runs the server: the one Nouride reads is not the one the CLI shows.
     const details = host.querySelector('[data-standing="older"] details')?.textContent ?? "";
@@ -231,7 +232,7 @@ describe("the Brain tab of an agent that works in it", () => {
     dom.document.body.appendChild(host as never);
     mountRoot(createRoot(host)).render(React.createElement(QueryClientProvider, { client: new QueryClient({ defaultOptions: { queries: { retry: false } } }) }, React.createElement(RouterProvider, { router } as never)));
     await eventually(() => host.querySelector("[data-standing]") !== null, 3_000, "the standing");
-    expect(plainText(host.querySelector("[data-standing] > p")!).replace(/\s+/g, " ").trim()).toBe("too old This Codex is older than this Nouride supports. Update it.");
+    expect(plainText(host.querySelector("[data-standing] > p")!).replace(/\s+/g, " ").trim()).toBe("too old This Codex is older than this installation supports. Update it.");
     // One Details in the card: its numbers beside the command it starts, not a second one under the standing.
     const card = host.querySelector("[data-standing]")!.closest("section")!;
     expect(card.querySelectorAll("details")).toHaveLength(1);

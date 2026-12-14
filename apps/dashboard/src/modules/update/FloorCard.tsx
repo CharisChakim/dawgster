@@ -21,8 +21,8 @@ export function FloorCard({ check }: { check: NonNullable<UpdateStatus["check"]>
       <p className="text-xs opacity-80">
         <Footprints size={13} className="inline mr-1 -mt-0.5" />
         {check.newer
-          ? `${target} can only update a Nouride that has run ${check.floor.needs} at least once, so ${check.latest} comes first. Once it has run, ${target} is offered here.`
-          : `${target} can only update a Nouride that has run ${check.floor.needs} at least once, and this one cannot get there from here. Whoever runs this server needs to install ${check.floor.needs} by hand and start it once, then update.`}
+          ? `${target} can only update an installation that has run ${check.floor.needs} at least once, so ${check.latest} comes first. Once it has run, ${target} is offered here.`
+          : `${target} can only update an installation that has run ${check.floor.needs} at least once, and this one cannot get there from here. Whoever runs this server needs to install ${check.floor.needs} by hand and start it once, then update.`}
       </p>
     </Card>
   );

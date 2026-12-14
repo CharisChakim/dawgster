@@ -59,7 +59,7 @@ describe("the Memory menu, every tab", () => {
       for (const tab of tabs) {
         tab.click();
         for (let i = 0; i < 6; i += 1) await sleep(10);
-        drawn[(tab.textContent ?? "").replace(/\d+$/, "").trim()] = host.innerHTML;
+        drawn[(tab.textContent ?? "").replace(/\d+$/, "").trim()] = host.querySelector("main")!.innerHTML;
       }
     });
 
@@ -194,7 +194,7 @@ describe("pages that keep their lists in bounds", () => {
     const html = await renderPage("/memories", (host) => clickText(host, '[role="tab"]', "People"));
     expect(html).toContain("<summary");
     // No list scrolling inside the page, and no header of a row held over the tabs that stay.
-    expect(html).not.toMatch(/max-h-\[\d+dvh\][^"]*overflow-y-auto/);
+    expect(html.split("<main").at(-1)).not.toMatch(/max-h-\[\d+dvh\][^"]*overflow-y-auto/);
     expect(html).not.toMatch(/<summary class="[^"]*sticky/);
   });
 
@@ -206,7 +206,7 @@ describe("pages that keep their lists in bounds", () => {
     expect(live).not.toContain("Skill learning");
     expect(live).not.toContain("drafts waiting on you");
     expect(live).toMatch(/skills? live/);
-    expect(live).not.toMatch(/>All</);
+    expect(live.split("<main").at(-1)).not.toMatch(/>All</);
     const pending = await renderPage("/skills", (host) => clickText(host, '[role="tab"]', "Pending"));
     expect(pending).toContain("0 drafts waiting on you");
     expect(pending).not.toMatch(/skills? live/);
@@ -302,7 +302,7 @@ describe("Web Search", () => {
 
   test("SearXNG: the setup steps, and the two settings a fresh instance gets wrong", async () => {
     const html = await renderPage("/web-search", (host) => click(host, '[role="radio"]', "SearXNG"));
-    expect(html).toContain("Running SearXNG beside Nouride");
+    expect(html).toContain("Running SearXNG beside Dawgster");
     expect(html).toContain("formats: [html, json]");
     expect(html).toContain("limiter: false");
     expect(html).toContain("SearXNG Search Address");
@@ -329,7 +329,7 @@ describe("Integrations", () => {
     // The first client's snippet, with this origin's endpoint and a placeholder until a token is made.
     expect(html).toContain("claude mcp add --transport http nouride");
     expect(html).toContain("Bearer &lt;token&gt;");
-    expect(html).toContain("search my Nouride memory (memory_search)");
+    expect(html).toContain("search my Dawgster memory (memory_search)");
     expect(html).toContain("Add to AGENTS.md");
   });
 
@@ -345,13 +345,13 @@ describe("Integrations", () => {
     });
     const html = await renderPage("/agents/nouva/mcp");
     expect(html).toContain("Manage connectors");
-    expect(html).toContain("For other apps using Nouride, see Integrations.");
+    expect(html).toContain("For other apps using Dawgster, see Integrations.");
   });
 });
 
 describe("the MCP library (0.7.19)", () => {
   test("Configure → MCP lists each server once, with a chip per agent saying whether it is on", async () => {
-    const html = await renderPage("/mcp");
+    const html = (await renderPage("/mcp")).split("<main").at(-1)!;
     expect(html).toContain("notion");
     expect(html).toContain("github");
     expect(html).toContain("Used by");
@@ -380,11 +380,11 @@ describe("the orchestrator in every agent list", () => {
       "/status": { status: 200, body: { ...status, orchestrator: "nox" } },
       "/mcp/library": { status: 200, body: { servers: [{ ...library.servers[1], agents: [{ id: "nouva", on: true, own: false }, { id: "nox", on: false, own: false }] }] } },
     });
-    const html = await renderPage("/mcp");
+    const html = (await renderPage("/mcp")).split("<main").at(-1)!;
     const chips = [...html.matchAll(/aria-pressed="(?:true|false)"[^>]*>(.*?)<\/button>/g)].map((match) => match[1]!);
-    expect(chips[0]).toContain('aria-label="orchestrator"');
+    expect(chips[0]).toContain('aria-label="Team lead"');
     expect(chips[0]).toContain("nox");
-    expect(chips[1]).not.toContain("orchestrator");
+    expect(chips[1]).not.toContain("Team lead");
   });
 
   test("first, with its badge — on Memory's Agent notes", async () => {
@@ -398,7 +398,7 @@ describe("the orchestrator in every agent list", () => {
       await eventually(() => host.innerHTML.includes(">Nero"), 2_000, "the Agent notes list");
     });
     expect(html.indexOf(">Nox")).toBeLessThan(html.indexOf(">Nero"));
-    expect(html).toMatch(/>Nox<span class="badge[^"]*">.{0,900}?<\/svg> orchestrator/s);
+    expect(html).toMatch(/>Nox<span class="badge[^"]*">.{0,900}?<\/svg> Team lead/s);
   });
 });
 
@@ -686,9 +686,9 @@ describe("pending work is announced on Home and answered elsewhere", () => {
   test("Home names both queues and links out, and carries no decision", async () => {
     const html = await renderPage("/");
 
-    expect(html).toContain("1 person asks to talk to your agents");
+    expect(html).toContain("1 access request");
     expect(html).toContain('href="/dashboard/access"');
-    expect(html).toContain("1 new skill waits for your review");
+    expect(html).toContain("1 skill to review");
     expect(html).toContain('href="/dashboard/skills"');
     // The words that must not be on this page. `Deny` would be worse, but `Approve` is the one
     // that was actually there; a tool call's own buttons are Work's.
@@ -705,9 +705,9 @@ describe("pending work is announced on Home and answered elsewhere", () => {
     expect(html).toContain(">Deny<");
     expect(html).toContain(">Block<");
     // The sidebar keeps the badge on Settings even when its Access page is open.
-    expect(html).toMatch(/<span[^>]*>Settings<\/span><span[^>]*badge[^>]*>1<\/span>/);
+    expect(html).toMatch(/aria-label="Settings"[^>]*>(?:(?!<\/a>)[\s\S])*?badge[^>]*>1<\/span>/);
     const home = await renderPage("/");
-    expect(home).toMatch(/<span[^>]*>Settings<\/span><span[^>]*badge[^>]*>1<\/span>/);
+    expect(home).toMatch(/aria-label="Settings"[^>]*>(?:(?!<\/a>)[\s\S])*?badge[^>]*>1<\/span>/);
     expect(home).not.toMatch(/<span class="min-w-0 flex-1 truncate">Access<\/span>/);
   });
 
@@ -874,7 +874,7 @@ describe("agents: orchestrator first, presets, and tools", () => {
       for (const input of host.querySelectorAll<HTMLInputElement>('input[type="checkbox"].checkbox')) switches[input.parentElement?.textContent ?? ""] = input.checked;
     });
     expect(errors.filter((line) => /Error|error boundary|Cannot read/.test(line))).toEqual([]);
-    expect(html).toContain("Make orchestrator");
+    expect(html).toContain("Make team lead");
     expect(html).toContain("Save tools");
     // What its list names is on (`ask_agent` has a switch like any tool), and every other this daemon offers is off.
     expect(Object.entries(switches).filter(([, on]) => on)).toEqual([["read", true], ["ask_agent", true]]);
@@ -884,7 +884,7 @@ describe("agents: orchestrator first, presets, and tools", () => {
 
   test("the orchestrator's page says so instead", async () => {
     answer(TWO);
-    expect(await renderPage("/agents/nouva/model")).not.toContain("Make orchestrator");
+    expect(await renderPage("/agents/nouva/model")).not.toContain("Make team lead");
   });
 
   test("the Model tab is only the model; budgets are under Settings, and the tools have a tab of their own", async () => {
@@ -1060,7 +1060,7 @@ describe("agents: orchestrator first, presets, and tools", () => {
     expect(deletes[0]).toEndWith("/secrets/nougate");
   });
 
-  test("New Agent offers the five presets, Nourider chosen, and none of the old checkboxes", async () => {
+  test("New Agent offers the five presets, Team lead chosen, and none of the old checkboxes", async () => {
     let html = "";
     await renderPage("/agents", async (host) => {
       const button = [...host.querySelectorAll("button")].find((b) => b.textContent?.includes("New Agent")) as HTMLElement;
@@ -1068,8 +1068,8 @@ describe("agents: orchestrator first, presets, and tools", () => {
       for (let i = 0; i < 6; i += 1) await sleep(10);
       html = host.innerHTML;
     });
-    for (const label of ["Nourider", "Researcher", "Assistant", "Developer", "Custom"]) expect(html).toContain(label);
-    expect(html).toMatch(/<button[^>]*role="radio"[^>]*aria-checked="true"[^>]*><span[^>]*>Nourider</);
+    for (const label of ["Team lead", "Researcher", "Assistant", "Developer", "Custom"]) expect(html).toContain(label);
+    expect(html).toMatch(/<button[^>]*role="radio"[^>]*aria-checked="true"[^>]*><span[^>]*>Team lead</);
     expect(html).not.toContain("Allow Terminal Command Execution");
     expect(html).not.toContain("Auto-Approval");
   });
@@ -1376,7 +1376,7 @@ describe("a restart under an open page", () => {
     await renderPage("/agents", async (host, app) => {
       answer({ "/auth/me": starting });
       await app.queryClient.invalidateQueries({ queryKey: ["me"] });
-      await eventually(() => host.innerHTML.includes("Reconnecting to Nouride") || app.location() === "/login", 4_000, "the page to answer the 503");
+      await eventually(() => host.innerHTML.includes("Reconnecting to Dawgster") || app.location() === "/login", 4_000, "the page to answer the 503");
       seen.restarting = { at: app.location(), html: host.innerHTML };
 
       answer({ "/auth/me": { status: 401, body: { error: "sign in" } } });
@@ -1386,7 +1386,7 @@ describe("a restart under an open page", () => {
     });
 
     expect(seen.restarting?.at).toBe("/agents");
-    expect(seen.restarting?.html).toContain("Reconnecting to Nouride");
+    expect(seen.restarting?.html).toContain("Reconnecting to Dawgster");
     expect(seen.signedOut?.at).toBe("/login");
   });
 
@@ -1420,10 +1420,10 @@ describe("a restart under an open page", () => {
       await renderPage("/agents", async (host, app) => {
         answer({ "/auth/me": starting });
         await app.queryClient.invalidateQueries({ queryKey: ["me"] });
-        await eventually(() => host.innerHTML.includes("Reconnecting to Nouride") || app.location() === "/login", 4_000, "the page to answer the 503");
+        await eventually(() => host.innerHTML.includes("Reconnecting to Dawgster") || app.location() === "/login", 4_000, "the page to answer the 503");
         html = host.innerHTML;
       });
-      expect(html).toContain("Reconnecting to Nouride");
+      expect(html).toContain("Reconnecting to Dawgster");
     } finally {
       // As a tab with nothing to follow: an outage that came back.
       await follow(daemon([health(9_000, "0.7.11")]), { kind: "outage", before: null, held: true });
@@ -1437,7 +1437,7 @@ describe("a restart under an open page", () => {
       at = app.location();
     });
     expect(at).toBe("/agents");
-    expect(html).toContain("Waiting for Nouride");
+    expect(html).toContain("Waiting for Dawgster");
   });
 });
 
@@ -1595,7 +1595,9 @@ describe("the chat's work notes", () => {
     let steps = "";
     let links: string[] = [];
     await renderPage("/chat/ses_1", async (host) => {
-      await eventually(() => host.textContent?.includes("Read the build logs") === true, 2_000, "the mission's row");
+      // The strip of what runs starts folded: its line is pressed while it is, as a person opens it.
+      const folded = () => host.querySelector<HTMLButtonElement>('[data-waiting-strip] > button[aria-expanded="false"]');
+      await eventually(() => (folded()?.click(), host.textContent?.includes("Read the build logs") === true), 2_000, "the mission's row");
       strip = host.textContent ?? "";
       links = [...host.querySelectorAll("a")].map((link) => link.getAttribute("href") ?? "").filter((href) => href.includes("/missions/msn_"));
       const plan = [...host.querySelectorAll("button")].find((button) => button.textContent?.startsWith("Plan"));

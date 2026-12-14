@@ -62,9 +62,9 @@ describe("the words", () => {
     expect(["", "  ", "0", "-5", "1.5", "many"].map(limitTyped)).toEqual([null, null, null, null, null, null]);
   });
 
-  test("today against the limit, and marked where part of the count is Nouride's own", () => {
+  test("today against the limit, and marked where part of the count is Dawgster's own", () => {
     expect(todaySaid({ tokens: 12_400, estimated: false, people: 3, messages: 7 }, 200_000)).toBe("12,400 of 200,000 tokens used today; 3 people have written, 7 messages answered.");
-    expect(todaySaid({ tokens: 900, estimated: true, people: 1, messages: 1 }, 1_000)).toBe("900 of 1,000 tokens used today (part of it counted by Nouride, as an estimate); 1 person has written, 1 message answered.");
+    expect(todaySaid({ tokens: 900, estimated: true, people: 1, messages: 1 }, 1_000)).toBe("900 of 1,000 tokens used today (part of it counted by Dawgster, as an estimate); 1 person has written, 1 message answered.");
     expect(todaySaid({ tokens: 0, estimated: false, people: 0, messages: 0 }, 1_000)).toBe("0 of 1,000 tokens used today; nobody has written yet.");
   });
 });
@@ -111,7 +111,7 @@ describe("a closed agent", () => {
     expect(seen.form).toContain("What people send it is kept on this server");
     // It has a WhatsApp number: what opening it may cost the number, before it is opened.
     expect(seen.form).toContain("About WhatsAppThis agent answers anyone. That is the riskiest way to use a WhatsApp number");
-    expect(seen.form).toContain("Nouride connects to WhatsApp unofficially");
+    expect(seen.form).toContain("Dawgster connects to WhatsApp unofficially");
     expect(seen.form).toContain("Its other tools are switched off, whatever its Tools list says.");
     expect(seen.form).toContain("It remembers nothing a chat tells it");
     expect(seen.form).toContain("there is no starting value");

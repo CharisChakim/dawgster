@@ -127,6 +127,32 @@ async function mount(page: "office" | "look", agentId = "codey"): Promise<{ host
 }
 
 describe("the Office", () => {
+  test("counts the visible activity, separates unavailable agents and lets the roster move up", async () => {
+    serve();
+    const { host, unmount } = await mount("office");
+    try {
+      await eventually(() => host.querySelectorAll("[data-office] button[aria-pressed]").length === 4, 3_000, "the scene");
+      const counts = [...host.querySelectorAll("[data-office] li")].map((row) => row.textContent);
+      expect(counts).toEqual(["1 waiting for you", "1 unavailable", "1 working", "1 asleep"]);
+      const toggle = host.querySelector<HTMLButtonElement>("[data-office] button[aria-expanded]")!;
+      const rooms = host.querySelector<HTMLElement>("[data-office-map]")!;
+      expect(toggle.getAttribute("aria-controls")).toBe(rooms.id);
+      expect(rooms.hidden).toBe(false);
+      // The scene and its controls resize together, even when reduced motion overrides all durations.
+      for (const element of rooms.querySelectorAll("div, canvas, button")) {
+        expect(element.classList.contains("transition-none")).toBe(true);
+      }
+      toggle.click();
+      await eventually(() => rooms.hidden === true, 2_000, "the map closes");
+      expect(toggle.getAttribute("aria-expanded")).toBe("false");
+      expect(host.querySelectorAll("[data-agent-row]")).toHaveLength(4);
+      toggle.click();
+      await eventually(() => !rooms.hidden, 2_000, "the office returns");
+      expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    } finally {
+      unmount();
+    }
+  });
   test("puts a button over each cat saying who it is and what it is doing, and opens its card", async () => {
     serve();
     const { host, unmount } = await mount("office");
@@ -142,8 +168,11 @@ describe("the Office", () => {
       expect(nouva.key).toBe("desk:lead");
       const button = host.querySelector('button[aria-label="Nouva, working"]') as HTMLButtonElement;
       // The orchestrator's name wears the crown the other pages give it (0.8.15); no one else's does.
-      expect(button.querySelector('[data-name] [aria-label="orchestrator"]')).not.toBeNull();
-      expect(host.querySelectorAll('[data-name] [aria-label="orchestrator"]').length).toBe(1);
+      expect(button.querySelector('[data-name] [aria-label="Team lead"]')).not.toBeNull();
+      expect(host.querySelectorAll('[data-name] [aria-label="Team lead"]').length).toBe(1);
+      // The label and target share a centre with the sprite, even when the target is wider.
+      expect(parseFloat(button.style.left) + parseFloat(button.style.marginLeft) + parseFloat(button.style.width) / 2).toBe((nouva.x + 16) * 2);
+      expect(button.querySelector<HTMLElement>("[data-name]")?.style.maxWidth).toBe("100%");
       expect([button.style.left, button.style.top]).toEqual([`${(nouva.x + 4) * 2}px`, `${nouva.y * 2}px`]);
       // Drawn, not only labelled: the cats are painted into pixels and copied onto the room.
       await eventually(() => drawn.some((call) => call.method === "drawImage"), 2_000, "the room drawn");
@@ -180,7 +209,7 @@ describe("the Office", () => {
       expect([...host.querySelectorAll("[data-agent-actions] a")].find((link) => link.textContent?.trim() === "Details")!.getAttribute("href")).toBe("/agents/nouva");
       // The orchestrator's card wears its badge; Wren's, next, does not.
       const card = () => picked()?.textContent ?? "";
-      expect(card()).toContain("orchestrator");
+      expect(card()).toContain("Team lead");
       // Open chat carries on the cat's newest conversation, as its row in the chat list does: it started a new one every
       // time, and the conversation the person was in was left behind.
       const openChat = () => [...host.querySelectorAll("a")].find((link) => (link.textContent ?? "").includes("Open chat"));
@@ -189,7 +218,7 @@ describe("the Office", () => {
       (host.querySelector('button[aria-label="Wren, waiting for you"]') as HTMLButtonElement).click();
       await eventually(() => (openChat()?.getAttribute("href") ?? "").includes("agent=wren"), 2_000, "Wren's Open chat");
       expect(openChat()!.getAttribute("href")).toMatch(/\/chat\/?\?agent=wren$/);
-      expect(card()).not.toContain("orchestrator");
+      expect(card()).not.toContain("Team lead");
       expect([host.querySelectorAll("[data-agent-picked]").length, picked()!.dataset.agentPicked, host.querySelectorAll("[data-agent-actions]").length]).toEqual([1, "wren", 1]);
       expect(host.querySelector('button[aria-label="Wren, waiting for you"]')!.getAttribute("aria-pressed")).toBe("true");
       // It closes by its own button, and the cat is no longer the one marked.
@@ -308,9 +337,14 @@ describe("an agent's Look tab", () => {
       Object.getOwnPropertyDescriptor(Object.getPrototypeOf(fur), "value")!.set!.call(fur, "black");
       fur.dispatchEvent(new (fur.ownerDocument.defaultView as unknown as typeof globalThis).Event("change", { bubbles: true }));
       await eventually(() => fur.value === "black", 2_000, "the pick");
+      const ears = host.querySelector<HTMLSelectElement>('select[aria-label="Ears"]')!;
+      expect(Array.from(ears.options, (option) => option.value)).toEqual(["", "folded", "floppy", "upright", "mixed"]);
+      ears.value = "mixed";
+      ears.dispatchEvent(new ears.ownerDocument.defaultView!.Event("change", { bubbles: true }));
+      await eventually(() => ears.value === "mixed", 2_000, "the selected ears");
       (fur.form as HTMLFormElement).requestSubmit();
       await eventually(() => posted.length > 0, 2_000, "the save");
-      expect(posted[0]).toEqual({ path: "/api/control/agents/codey/look", body: { fur: "black", pattern: "", outfit: "", outfitColor: "", hat: "cap", accessory: "", eyes: "" } });
+      expect(posted[0]).toEqual({ path: "/api/control/agents/codey/look", body: { fur: "black", pattern: "", ears: "mixed", outfit: "", outfitColor: "", hat: "cap", accessory: "", eyes: "" } });
     } finally {
       unmount();
     }
@@ -340,7 +374,7 @@ describe("an agent's Look tab and the Office", () => {
       // at once, the fur was the one its id gives without them, as the hat was in the test above.
       const pattern = host.querySelector('select[aria-label="Pattern"]') as HTMLSelectElement;
       await eventually(() => pattern.value === "tabby", 2_000, "its picks");
-      expect(pattern.selectedOptions[0]?.textContent).toBe("Sable ears");
+      expect(pattern.selectedOptions[0]?.textContent).toBe("Sable");
       const fur = host.querySelector('select[aria-label="Fur"]') as HTMLSelectElement;
       expect(fur.options[0]!.textContent).toBe(`From its id: ${office.fur}`);
     } finally {

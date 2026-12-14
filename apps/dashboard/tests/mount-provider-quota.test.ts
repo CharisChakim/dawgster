@@ -79,7 +79,18 @@ describe("quota shortcuts in the workspace", () => {
           "Claude Code · team · 83% left · 5 hours",
         ]);
         const target = "quota-11-claude-code-4-team";
+        links()[0]!.click();
+        const preview = () => document.querySelector('[data-quota-preview]');
+        await eventually(() => !!preview(), 2000, "provider preview");
+        expect(preview()!.querySelectorAll('[role="progressbar"]').length).toBe(2);
+        expect(preview()!.textContent).toContain("34% left");
+        expect(preview()!.textContent).toContain("83% left");
+        expect(preview()!.textContent).toContain("Resets");
+        preview()!.querySelector<HTMLButtonElement>('[aria-label="Close quota"]')!.click();
+        await eventually(() => !preview(), 2000, "close quota");
         links()[2]!.click();
+        await eventually(() => !!preview(), 2000, "another account");
+        preview()!.querySelector<HTMLAnchorElement>('[data-quota-open]')!.click();
         await eventually(() => document.activeElement?.id === target, 3_000, "the third account's quota card");
       });
     });

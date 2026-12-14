@@ -7,6 +7,7 @@
  */
 
 import { hoursLimit, missionLimitRefusal, plural, titleFromGoal, type MissionsSection } from "@nouride/shared";
+import { afterRefusal } from "./decide.ts";
 import { GAP } from "./notices.ts";
 import { millions, shortId } from "./page.ts";
 import { briefFilesOf, briefRefusal, LIMIT_KEYS, startRefusal, titleRefusal, type StartRequest } from "./start.ts";
@@ -117,6 +118,8 @@ export interface DraftChange {
   workdir?: string | null;
   branch?: string | null;
   limits?: Partial<Mission["limits"]>;
+  /** The mission it starts after, by its whole id; null for none, so it starts by itself. */
+  after?: string | null;
   /** `BRIEF.md`'s new text, written whole. */
   brief?: string;
 }
@@ -134,7 +137,14 @@ export function changedDraft(
   mission: Mission,
   change: DraftChange,
   editor: DraftEditor,
-  deps: { exists: (agentId: string) => boolean; store: Pick<MissionsPort, "get">; now: number; ownFolder: string; checkRefusal?: (request: Pick<StartRequest, "agentId" | "workdir">, command: string) => string | null },
+  deps: {
+    exists: (agentId: string) => boolean;
+    store: Pick<MissionsPort, "get">;
+    now: number;
+    ownFolder: string;
+    checkRefusal?: (request: Pick<StartRequest, "agentId" | "workdir">, command: string) => string | null;
+    checkProse?: (request: Pick<StartRequest, "agentId">, command: string) => string | null;
+  },
 ): { mission: Mission; changed: string[] } | { refused: string } {
   if (!isDraft(mission)) return { refused: `Mission ${shortId(mission.id)} has started; a running mission's goal and checks stay as they are. Tell it something instead.` };
   const next: Mission = { ...mission, checks: [...mission.checks], limits: { ...mission.limits } };
@@ -191,6 +201,13 @@ export function changedDraft(
     next.limits[key] = value;
     changed.push(`its ${key} limit`);
   }
+  if (change.after !== undefined && (change.after || null) !== mission.after) {
+    const first = change.after ? deps.store.get(change.after) : null;
+    const why = change.after ? afterRefusal(mission, change.after, (id) => deps.store.get(id)) : null;
+    if (why) return { refused: why };
+    next.after = first?.id ?? null;
+    changed.push(first ? `it starts after ${first.title.trim() || shortId(first.id)}` : "it starts by itself");
+  }
   if (change.brief !== undefined) {
     const why = briefRefusal(change.brief, Boolean(editor.byAgent));
     if (why) return { refused: why };
@@ -217,6 +234,7 @@ export function changedDraft(
     store: { get: (id) => deps.store.get(id), startedByAgentSince: () => 0 },
     now: deps.now,
     ...(deps.checkRefusal ? { checkRefusal: deps.checkRefusal } : {}),
+    ...(deps.checkProse ? { checkProse: deps.checkProse } : {}),
   });
   if (refused) return { refused };
   next.updatedAt = deps.now;

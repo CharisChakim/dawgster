@@ -81,17 +81,16 @@ export function CodingClis({ open: linked, onOpen }: { open?: string | undefined
         <Info size={16} className="text-info mt-0.5 shrink-0" aria-hidden="true" />
         <div className="space-y-2">
           <p>
-            Some agents work inside Claude Code or Codex, signed in with your own account. Nouride uses your subscription the
-            way its maker allows: it never pretends to be the app or shares your login with another program.
+            Some agents work inside Claude Code or Codex, signed in with your own account. Sign in once, then assign the account to an agent. This connection uses the coding app directly.
           </p>
           <CliMemoryHint />
           <AskAgentButton {...CODING_CLIS_ASK} variant="soft" whole />
           <Details>
             <p>
               An external agent runs inside the real coding CLI: Claude Code, Codex, or a CLI you add. The CLI is installed on
-              this box and signed in with its own login. Nouride talks to it over the Agent Client Protocol (ACP), using the
+              this box and signed in with its own login. Dawgster talks to it over the Agent Client Protocol (ACP), using the
               official adapters from the ACP registry. Zed and JetBrains use the same adapters, made with Anthropic and OpenAI.
-              Nouride does not turn your subscription into an API.
+              Dawgster does not turn your subscription into an API.
             </p>
             <p className="flex flex-wrap gap-x-3 gap-y-1">
               {OFFICIAL.map((link) => (
@@ -416,7 +415,7 @@ function SandboxRefused({ name, refused }: { name: string; refused: { presets: C
     refused.needs !== "namespace"
       ? `An agent on ${name} set to ${presets} cannot run a command. Set it to "${PRESET_WORDS.folder}" on its Brain tab, or ask whoever runs the server to allow it.`
       : refused.by === "service"
-        ? `${without} The limit is Nouride's own service (RestrictNamespaces=true), not the server: nothing needs changing.`
+        ? `${without} The limit is Dawgster’s own service (RestrictNamespaces=true), not the server: nothing needs changing.`
         : `${without} For its sandbox, ask whoever runs the server to allow user namespaces (on Proxmox or LXD: nesting).`;
   return (
     <p className="text-warning flex items-start gap-1.5 text-xs break-words" data-sandbox-refused={refused.said}>

@@ -70,7 +70,7 @@ describe("a secret's details", () => {
     const saved: unknown[] = [];
     const entry = { name: "github_token", origin: "store", usedBy: ["gateway telegram:main"], shadowed: false, fields: { site: "github.com" }, addedAt: "2026-11-05T00:00:00Z", addedBy: "agent:nouva" };
     const { host, unmount } = await mountTo(
-      React.createElement(SecretRow, { entry: entry as never, admin: true, busy: false, onReplace: () => {}, onDelete: () => {}, onSaveFields: async (change: unknown) => (saved.push(change), true) }),
+      React.createElement(SecretRow, { entry: entry as never, admin: true, busy: false, onReplace: () => {}, onDelete: () => {}, onSaveFields: async (change: unknown) => (saved.push(change), true), agents: [], onGive: async () => null, onTake: () => {} }),
     );
     try {
       await eventually(() => (host.textContent ?? "").includes("site:"));
@@ -99,11 +99,11 @@ describe("a secret an agent cannot use as it is set up", () => {
     const React = await import("react");
     const { SecretRow, notHandedNote } = await import("@/modules/secrets/components/SecretRow");
     expect(notHandedNote(["nouva"])).toBe(
-      'nouva cannot use this yet. It is saved for some commands only, and Nouride\'s terminal, the tool that gives a command its secret, is turned off for this agent. Turn on "exec" under Terminal in its Tools.',
+      'nouva cannot use this yet. It is saved for some commands only, and Dawgster\'s terminal, the tool that gives a command its secret, is turned off for this agent. Turn on "exec" under Terminal in its Tools.',
     );
     expect(notHandedNote(["nouva", "kuro", "nexa"])).toStartWith("nouva, kuro and nexa cannot use this yet.");
     expect(notHandedNote(["nouva", "kuro"])).toEndWith('is turned off for these agents. Turn on "exec" under Terminal in their Tools.');
-    const row = (entry: object) => React.createElement(SecretRow, { entry: entry as never, admin: true, busy: false, onReplace: () => {}, onDelete: () => {}, onSaveFields: async () => true });
+    const row = (entry: object) => React.createElement(SecretRow, { entry: entry as never, admin: true, busy: false, onReplace: () => {}, onDelete: () => {}, onSaveFields: async () => true, agents: [], onGive: async () => null, onTake: () => {} });
     const base = { name: "cloudflare_api_key", origin: "store", usedBy: ["agent nouva's commands"], shadowed: false, fields: {} };
     const stuck = await mountTo(row({ ...base, notHandedTo: ["nouva"] }));
     const fine = await mountTo(row(base));

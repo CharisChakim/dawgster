@@ -133,7 +133,7 @@ export function Composer(props: ComposerProps) {
           <AttachButton onFiles={attachments.add} disabled={!writable} />
           <button aria-hidden="true"
             type="button"
-            title="Commands that start with /: answered by Nouride itself, with no AI call"
+            title="Commands that start with /: run directly in Dawgster without using model quota"
             aria-label="Slash commands"
             aria-expanded={slashOpen}
             disabled={!writable}

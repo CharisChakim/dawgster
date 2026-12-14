@@ -72,18 +72,18 @@ describe("the openers of a fresh chat", () => {
     }
   });
 
-  test("on a page, two columns on a wide window with the page's own air; in the floating panel one column and less of it", async () => {
+  test("one readable list on both surfaces, with tighter spacing in a floating chat", async () => {
     const page = await greet(BOTH);
     const panel = await greet({ ...BOTH, narrow: true });
     try {
-      expect(grid(page.host).className).toContain("gap-2 sm:grid-cols-2");
+      expect(grid(page.host).className).toContain("grid-cols-1");
       expect((grid(page.host).parentElement as HTMLElement).className).toContain("space-y-3.5 py-4 sm:space-y-5 sm:py-8");
-      expect(grid(panel.host).className).toContain("gap-1.5");
+      expect(grid(panel.host).className).toContain("grid-cols-1");
       expect(grid(panel.host).className).not.toContain("sm:grid-cols-2");
       expect((grid(panel.host).parentElement as HTMLElement).className).toContain("space-y-3 py-3");
-      // Whole in the panel, a line cut short on a wide page.
+      // No clipped suggestions, even when the chat shares space with a page.
       expect(openers(panel.host).every((button) => !button.querySelector("span")!.className.includes("truncate"))).toBe(true);
-      expect(openers(page.host).every((button) => button.querySelector("span")!.className.includes("sm:truncate"))).toBe(true);
+      expect(openers(page.host).every((button) => button.querySelector("span")!.className.includes("[overflow-wrap:anywhere]"))).toBe(true);
     } finally {
       page.unmount();
       panel.unmount();

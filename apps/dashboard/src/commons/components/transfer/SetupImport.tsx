@@ -12,7 +12,7 @@ import { ImportCard } from "./ImportCard";
 export function SetupImport() {
   const [open, setOpen] = useState(false);
   const state = useQuery({ queryKey: ["transfer"], queryFn: api.transfer, enabled: open });
-  if (open) return <ImportCard state={state.data} title="Bring your Nouride in from the other machine" />;
+  if (open) return <ImportCard state={state.data} title="Restore your workspace" />;
   return (
     <p className="text-center text-sm text-base-content/70" data-setup-import>
       Moving from another machine?{" "}

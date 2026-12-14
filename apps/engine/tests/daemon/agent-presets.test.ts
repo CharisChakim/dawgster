@@ -52,7 +52,7 @@ const toolsOf = (registry: AgentRegistry, id: string) => registry.get(id)?.confi
 
 describe("presets", () => {
   test("five at most, Pilot first with everything, and Custom last with nothing picked for you", () => {
-    expect(PRESETS.map((preset) => preset.label)).toEqual(["Nourider", "Researcher", "Assistant", "Developer", "Custom"]);
+    expect(PRESETS.map((preset) => preset.label)).toEqual(["Team lead", "Researcher", "Assistant", "Developer", "Custom"]);
     expect(toolsFor("nourider", FALLBACK_TOOLS)).toEqual([...FALLBACK_TOOLS]);
     expect(toolsFor("custom", FALLBACK_TOOLS)).toEqual([]);
   });
@@ -133,7 +133,7 @@ describe("creating an agent from a preset", () => {
     await setup.createAgent(input("nouva"));
     expect(toolsOf(registry, "nouva")).toEqual(expect.arrayContaining(setup.availableTools()));
     expect(registry.get("nouva")?.config.tools.everyTool).toBe(true);
-    expect(await readTextFile(join(agentsDir, "nouva", "AGENTS.md"))).toContain("## How you work\n\nYou can work across files, commands, the web and Nouride itself");
+    expect(await readTextFile(join(agentsDir, "nouva", "AGENTS.md"))).toContain("## How you work\n\nYou can work across files, commands, the web and Dawgster");
   });
 
   test("Researcher gets its tools and its lines, and nothing that writes", async () => {
@@ -146,7 +146,8 @@ describe("creating an agent from a preset", () => {
 
   test("each preset has a starting SOUL, written when the form sends none, and the person's own kept (0.8.1)", async () => {
     // Nobody should have to write a system prompt to make an agent.
-    for (const preset of PRESETS) expect(preset.soul).toContain("Answer in the language you are spoken to in.");
+    // Its language and its tone: how an agent talks is its SOUL.md's, and a preset's follows the person writing.
+    for (const preset of PRESETS) expect(preset.soul).toContain("- Answer in the language and the tone you are spoken to in: casual to someone who writes casually, formal to someone who writes formally.");
     const { setup } = await service();
     await setup.createAgent(input("scout", { preset: "researcher", systemPrompt: "  " }));
     expect(await readTextFile(join(agentsDir, "scout", "SOUL.md"))).toBe(`# SOUL\n\n${presetOf("researcher").soul}\n`);

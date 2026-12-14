@@ -11,6 +11,7 @@
  * closure rather than the object.
  */
 
+import { everyDaemonValue } from "@/modules/tools/credential-files.ts";
 import { filesRoot } from "@/modules/web/control/system-files.ts";
 import { workspaceFileLink, type LinkFor } from "@/modules/web/links.ts";
 import type { NotesPort } from "@/modules/notes/store.ts";
@@ -29,6 +30,7 @@ import { isSearchKind, resolveFallbackKeys } from "@/modules/tools/builtins/sear
 import type { GrantsPort } from "@/modules/tools/grants.store.ts";
 import type { ToolGrantsPort } from "@/modules/tools/tool-grants.store.ts";
 import type { SqliteApprovalGate } from "@/modules/tools/approvals.store.ts";
+import type { NourideCliOptions } from "@/modules/tools/builtins/nouride-cli.ts";
 import type { ReflectionEngine } from "@/modules/reflection/index.ts";
 import { createSkillHub, type SkillsCatalog } from "@/modules/skills-hub/index.ts";
 import { peersFrom } from "@/modules/tools/builtins/ask-agent.ts";
@@ -195,8 +197,9 @@ export function buildTools(deps: {
       // The same knob that bounds what this install accepts. "How big a file this daemon moves" is
       // one question, and two numbers would drift until one of them was wrong.
       maxBytes: config.attachments.maxSizeMb * 1024 * 1024,
-      // So a file holding one of the agent's credentials is refused rather than posted unmasked.
+      // So a file holding one of the agent's credentials, or one of the daemon's own, is refused rather than posted unmasked.
       childEnv,
+      daemonValues: everyDaemonValue(() => secrets.knownValues(), ownSecrets, heldSecrets),
       // A markdown file of the workspace goes with the link to the Workspace tab that draws it, for an admin.
       pageOf: (toolCtx, file) => workspaceFileLink(deps.linkFor, { root: filesRoot(configPath, config.daemon.dataDir), workspace: config.daemon.workspaceDir }, toolCtx, file),
     },
@@ -211,7 +214,13 @@ export function buildTools(deps: {
      * tool follow.
      */
     ...(attachmentRead ? { attachmentRead } : {}),
-    ...(nourideCli(dirname(dirname(config.daemon.dataDir)), (agentId) => changesSharedTools(config, registry.get(agentId)), (agentId) => registry.get(agentId)?.config.external?.cli) ?? {}),
+    ...(nourideCli(
+      dirname(dirname(config.daemon.dataDir)),
+      (agentId) => changesSharedTools(config, registry.get(agentId)),
+      (agentId) => registry.get(agentId)?.config.external?.cli,
+      (name) => registry.all().filter((agent) => agent.config.execSecrets.some((secret) => secret.name === name)).map((agent) => agent.config.id),
+      (id) => approvals.get(id),
+    ) ?? {}),
     sessionStatus: (toolCtx) => pipeline.sessionStatus(toolCtx),
     runSubagent: pipeline.subagentRunner(),
     // A helper as a job of its own (0.7.15): its turn ends at once, and its end wakes the agent — `background-helper.ts`.
@@ -270,11 +279,13 @@ function nourideCli(
   installDir: string,
   sharedTools: (agentId: string) => boolean,
   ownCli: (agentId: string) => string | undefined,
-): { nourideCli: { installDir: string; command: string; changesSharedTools: (agentId: string) => boolean; ownCli: (agentId: string) => string | undefined } } | null {
+  secretHolders: (name: string) => readonly string[],
+  approval: NonNullable<NourideCliOptions["approval"]>,
+): { nourideCli: Omit<NourideCliOptions, "exec"> } | null {
   const binary = join(installDir, "nouride");
   if (!statFile(binary)) {
     log.info("the `nouride` tool is not offered", { reason: "no binary in the install directory", looked_for: binary });
     return null;
   }
-  return { nourideCli: { installDir, command: binary, changesSharedTools: sharedTools, ownCli } };
+  return { nourideCli: { installDir, command: binary, changesSharedTools: sharedTools, ownCli, secretHolders, approval } };
 }

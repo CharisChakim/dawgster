@@ -24,14 +24,14 @@ export default function FilesPage({ path, onOpen }: { path: string; onOpen: (pat
       <div className="space-y-6">
         <PageHeader title="Files" />
         <Card>
-          <EmptyState pose="searching" title="For an admin" description="The files Nouride keeps are an admin's to look at." />
+          <EmptyState pose="searching" title="For an admin" description="The files Dawgster keeps are an admin's to look at." />
         </Card>
       </div>
     );
   }
   return (
     <div className={FILL_PAGE}>
-      <PageHeader ask={PAGE_ASKS.files} title="Files" description="What Nouride keeps on this machine. What agents and chats left behind can be deleted here; the rest is to look at." />
+      <PageHeader ask={PAGE_ASKS.files} title="Files" description="What Dawgster keeps on this machine. What agents and chats left behind can be deleted here; the rest is to look at." />
       <Card className="lg:flex lg:min-h-[22rem] lg:flex-1 lg:flex-col" bodyClassName="lg:flex lg:min-h-0 lg:flex-1 lg:flex-col">
         <FilesBrowser path={path} onOpen={onOpen} />
       </Card>

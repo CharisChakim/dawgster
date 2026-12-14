@@ -41,8 +41,8 @@ export function ImportedCard({ report, restarts }: { report: ImportReport; resta
   const away = useMutation({ mutationFn: api.putImportAway, onSuccess: (next) => queryClient.setQueryData(["transfer"], next) });
   return (
     <Card
-      title={report.live ? "This Nouride was brought in from another machine" : "Brought in, and not live yet"}
-      description={`From Nouride ${report.from.version}, on ${new Date(report.at).toLocaleString()}.`}
+      title={report.live ? "Workspace imported" : "Brought in, and not live yet"}
+      description={`From version ${report.from.version}, on ${new Date(report.at).toLocaleString()}.`}
     >
       <div className="space-y-4 text-sm" data-imported={report.live ? "live" : "held"}>
         {!report.live ? (
@@ -60,7 +60,7 @@ export function ImportedCard({ report, restarts }: { report: ImportReport; resta
         ) : (
           <p className="flex items-start gap-2 text-base-content/80" data-is-live>
             <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-success" aria-hidden="true" />
-            <span>{live.data ? `It is live. ${restarts ? "" : "Restart Nouride to bring its connections to chat apps back: nothing on this server starts it again by itself."}` : "It is live: its connections and automations are on."}</span>
+            <span>{live.data ? `It is live. ${restarts ? "" : "Restart Dawgster to bring its connections to chat apps back: nothing on this server starts it again by itself."}` : "It is live: its connections and automations are on."}</span>
           </p>
         )}
 
@@ -102,7 +102,7 @@ export function ImportedCard({ report, restarts }: { report: ImportReport; resta
         ) : null}
 
         <p className="text-xs text-base-content/65">
-          Everyone signs in again with the other machine's accounts: {count(report.ended.sessions, "sign-in")} and {count(report.ended.devices, "device")} were ended. What this Nouride held before is kept on this machine, in <span className="font-mono">{report.kept}</span>: whoever runs the server can remove it once you are satisfied.
+          Everyone signs in again with the other machine's accounts: {count(report.ended.sessions, "sign-in")} and {count(report.ended.devices, "device")} were ended. What this installation held before is kept on this machine, in <span className="font-mono">{report.kept}</span>: whoever runs the server can remove it once you are satisfied.
         </p>
         {report.live ? (
           <button type="button" className="btn btn-ghost btn-sm rounded-xl" disabled={away.isPending} onClick={() => away.mutate()}>

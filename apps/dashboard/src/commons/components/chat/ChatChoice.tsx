@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, LoaderCircle } from "lucide-react";
 import { ProviderMark } from "@/commons/components/providers/ProviderMark";
@@ -63,11 +63,18 @@ export function ChatChoice({
   const cli = view?.cli;
   const listed = useQuery({
     queryKey: ["chat-models", agentId],
-    queryFn: () => api.chatModels(agentId),
+    queryFn: async () => {
+      const result = await api.chatModels(agentId);
+      // Let the query keep the last known list on a failed probe, including during a manual refresh.
+      if (result.unavailable) throw new Error("Model list unavailable");
+      return chatModels(result.models).map((value) => ({ value }));
+    },
     enabled: open && Boolean(view?.model) && !cli,
     staleTime: 5 * 60 * 1000,
     retry: false,
   });
+  const catalog = cli ? choices : listed;
+  const options = useMemo(() => cli?.models ?? listed.data ?? [], [cli?.models, listed.data]);
   const pick = useMutation({
     mutationFn: (change: Change) => api.chooseInChat({ sessionId: sessionId!, ...change }),
     onSuccess: (answer, change) => {
@@ -122,22 +129,26 @@ export function ChatChoice({
         {pick.isPending ? <LoaderCircle size={16} className="shrink-0 motion-safe:animate-spin" aria-hidden="true" /> : <ProviderMark mark={cli?.mark} size={16} />}
         {iconOnly ? null : (
           <>
-            <span key={label} className="max-w-40 truncate text-xs font-semibold @max-lg/chat-header:hidden motion-safe:animate-fade">{label}</span>
-            <ChevronDown size={13} className={cn("shrink-0 text-base-content/60 transition-transform @max-lg/chat-header:hidden", open && "rotate-180")} aria-hidden="true" />
+            <span key={label} className="max-w-40 truncate text-xs font-semibold @max-2xl/head:hidden motion-safe:animate-fade">{label}</span>
+            <ChevronDown size={13} className={cn("shrink-0 text-base-content/60 transition-transform @max-2xl/head:hidden", open && "rotate-180")} aria-hidden="true" />
           </>
         )}
       </button>
-      <PopoverSheet open={open} onClose={close} anchor={anchor} label={LABEL} title="Choose model" width={390}>
+      <PopoverSheet open={open} onClose={close} anchor={anchor} label={LABEL} title="Choose model" width={408}>
         <ModelPickerPanel
+          key={JSON.stringify([agentId, cli?.id])}
           agentId={agentId}
           view={view}
           current={model}
           pickedEffort={pickedEffort}
-          options={cli?.models ?? chatModels(listed.data?.models ?? []).map((value) => ({ value }))}
+          options={options}
           search={search}
           onSearch={setSearch}
-          loading={listed.isFetching && !listed.data}
-          retry={listed.isError ? () => void listed.refetch() : undefined}
+          loading={catalog.isFetching}
+          failed={catalog.isError}
+          checkedAt={catalog.dataUpdatedAt}
+          onRefresh={() => void catalog.refetch()}
+          onReset={hasPick ? () => choose({ model: null, effort: null }) : undefined}
           saving={pick.isPending}
           saveError={pick.error}
           onModel={(model) => choose({ model: model === view.model.own ? null : model })}

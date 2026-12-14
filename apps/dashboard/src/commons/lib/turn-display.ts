@@ -142,7 +142,7 @@ export function systemHeading(cause: TurnCause | undefined): string {
   if (cause?.via === "schedule") return "a scheduled job ran";
   // Its answer to another agent's ask, said in the room it was asked in: nobody typed its question there.
   if (cause?.via === "shown answer") return cause.asked ? `a question from ${cause.asked}` : "a question from another agent";
-  return "Nouride started this turn";
+  return "Dawgster started this turn";
 }
 
 /**
@@ -172,21 +172,6 @@ const FILES_ALONE = "(attachment)";
  */
 export function wordsOf(turn: Pick<ChatTurn, "prompt" | "attachments">): string {
   return turn.prompt === FILES_ALONE && (turn.attachments ?? []).some((file) => file.direction !== "out") ? "" : turn.prompt;
-}
-
-/** What a message this page just sent was: its words, and how many files came with it. */
-export interface Sent {
-  text: string;
-  files: number;
-}
-
-/**
- * Whether a turn is the one a message this page just sent began: by its words, or, for files alone, by its having
- * none. Files alone were matched by a placeholder's own words ("3 files"), which no turn ever holds, so the page
- * waited for a turn that had already come and then said no agent had started on the message.
- */
-export function answersSent(turn: Pick<ChatTurn, "prompt" | "attachments">, sent: Sent): boolean {
-  return sent.text.trim() ? turn.prompt.trim() === sent.text.trim() : sent.files > 0 && wordsOf(turn) === "";
 }
 
 /** What stands in for a message of files alone until its turn is drawn: how many, in a person's words. */

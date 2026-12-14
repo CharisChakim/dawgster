@@ -6,6 +6,7 @@ export type Gaze = "center" | "left" | "right" | "closed";
 export const DAWGSTER_LOOK: Look = {
   fur: "ginger",
   pattern: "plain",
+  ears: "folded",
   outfit: "hoodie",
   outfitColor: "charcoal",
   hat: "none",

@@ -16,7 +16,7 @@ const text = (element: Element | null | undefined) => (element?.textContent ?? "
 /** The agent's card under the Office, by whose it is; and the cats the Office marks as picked. */
 const picked = (host: HTMLElement) => host.querySelector<HTMLElement>("[data-agent-picked]");
 const pickedId = (host: HTMLElement) => picked(host)?.dataset.agentPicked ?? null;
-const marked = (host: HTMLElement) => [...host.querySelectorAll<HTMLElement>("button[aria-pressed='true']")].length;
+const marked = (host: HTMLElement) => [...host.querySelectorAll<HTMLElement>("main button[aria-pressed='true']")].length;
 
 describe("the head of a chat with one agent", () => {
   test("an unknown History shortcut leaves the fallback agent's History closed", async () => {
@@ -74,7 +74,7 @@ describe("the Agents page, with an agent named in its address", () => {
       await eventually(() => pickedId(host) === "agent-29", 3_000, "the last of thirty opened");
       expect(text(picked(host))).toContain("Agent 29");
       // No cat of its own to mark: the Office seats fewer than thirty.
-      expect([host.querySelectorAll("button[aria-pressed]").length < 30, marked(host)]).toEqual([true, 0]);
+      expect([host.querySelectorAll("main button[aria-pressed]").length < 30, marked(host)]).toEqual([true, 0]);
     });
   });
 

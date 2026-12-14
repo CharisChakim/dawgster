@@ -41,6 +41,7 @@ import {
   Workflow,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { PackLinks } from "./PackLinks";
 import { NavHighlight } from "@/commons/components/layout/NavHighlight";
 import { useNeedsYou, workWaiting } from "@/commons/hooks/use-needs-you";
 import { cn } from "@/commons/lib/utils";
@@ -79,6 +80,12 @@ function NeedsBadge({ n, label }: { n: number; label: string }) {
 function WorkBadge() {
   const waiting = workWaiting(useNeedsYou());
   return <NeedsBadge n={waiting} label={`${waiting} waiting for your answer`} />;
+}
+
+function ToolsBadge() {
+  const { skills, facts, documents } = useNeedsYou();
+  const count = skills + facts + documents.reduce((sum, one) => sum + one.count, 0);
+  return <NeedsBadge n={count} label={`${count} waiting for review`} />;
 }
 
 function SkillsBadge() {
@@ -127,7 +134,7 @@ export const SETTINGS: { group: string; items: NavItem[] }[] = [
     group: "Models and keys",
     items: [
       // Nougate's page is opened from Models, where its two providers are: Models is the page you are on there.
-      { to: "/models", label: "Models", icon: Cpu, adminOnly: true, holds: ["/llm-gateway"], about: "Which AI each agent thinks with, and the accounts it is reached through." },
+      { to: "/models", label: "Models", icon: Cpu, adminOnly: true, holds: ["/llm-gateway"], about: "Connect a provider, sign in to a subscription, set up Nougate or check your quota." },
       { to: "/secrets", label: "Vault", icon: KeyRound, adminOnly: true, about: "Passwords and keys the agents use, kept encrypted on this box." },
     ],
   },
@@ -154,8 +161,8 @@ export const SETTINGS: { group: string; items: NavItem[] }[] = [
       { to: "/box", label: "My Box", icon: Box, adminOnly: true, boxOnly: true, about: "The box itself: its network, its storage and its updates." },
       { to: "/logs", label: "Logs", icon: ScrollText, exceptAdmin: true, about: "What the agents and the box did, line by line, for when something went wrong." },
       // A tab of System for an admin, as Logs is; for anyone else it is here, where it always was.
-      { to: "/update", label: "Update", icon: Download, exceptAdmin: true, about: "The newest version of Nouride, and installing it." },
-      { to: "/transfer", label: "Export and import", icon: ArrowLeftRight, adminOnly: true, about: "Take this Nouride to another machine as one file, or bring one in." },
+      { to: "/update", label: "Update", icon: Download, exceptAdmin: true, about: "Read what changed in Dawgster and check the running version." },
+      { to: "/transfer", label: "Export and import", icon: ArrowLeftRight, adminOnly: true, about: "Move a Dawgster installation between machines." },
     ],
   },
 ];
@@ -174,7 +181,7 @@ export function visible(items: NavItem[], where: { admin: boolean; onBox: boolea
   return items.filter((item) => (!item.adminOnly || where.admin) && (!item.exceptAdmin || !where.admin) && (!item.boxOnly || where.onBox));
 }
 
-const ITEM = "workspace-control flex min-h-11 items-center gap-2.5 rounded-xl px-3 text-sm lg:min-h-10";
+const ITEM = "workspace-control flex min-h-11 items-center gap-2.5 rounded-xl px-3 text-sm lg:min-h-9";
 
 /** The rail uses an icon and an accessible name, with the count at its corner. */
 const TILE = "workspace-control relative grid size-10 shrink-0 place-items-center rounded-xl";
@@ -192,7 +199,7 @@ function NavLink({ item, pathname, compact = false }: { item: NavItem; pathname:
         title={label}
         className={cn(TILE, current ? "font-semibold text-secondary" : "font-medium text-base-content/70 hover:bg-base-content/[0.05] hover:text-base-content")}
       >
-        <Icon size={18} className="shrink-0" aria-hidden="true" />
+        <Icon size={20} className="shrink-0" aria-hidden="true" />
         {Badge ? (
           <span className="absolute -top-1 -right-1 [&_.badge]:ml-0">
             <Badge />
@@ -223,9 +230,10 @@ export function SidebarNav({ pathname, where, compact = false }: { pathname: str
   const nav = useRef<HTMLElement>(null);
   const settingsPages = SETTINGS.flatMap((group) => visible(group.items, where)).flatMap((item) => [item.to, ...(item.holds ?? [])]);
   const settings: NavItem = { to: SETTINGS_HOME, label: "Settings", icon: Settings, badge: AccessBadge, holds: settingsPages };
+  const tools = visible(OCCASIONAL, where);
   if (compact) {
     return (
-      <nav ref={nav} aria-label="Menu" className="relative isolate flex w-full flex-1 flex-col items-center gap-1 overflow-y-auto px-2 py-3">
+      <nav ref={nav} aria-label="Menu" className="relative isolate flex min-h-16 w-full flex-1 flex-col items-center gap-1 overflow-y-auto px-2 py-2">
         <NavHighlight nav={nav} />
         {[...DAILY, ...visible(OCCASIONAL, where), settings].map((item) => (
           <NavLink key={item.to} item={item} pathname={pathname} compact />
@@ -234,21 +242,21 @@ export function SidebarNav({ pathname, where, compact = false }: { pathname: str
     );
   }
   return (
-    <nav ref={nav} aria-label="Menu" className="relative isolate flex-1 space-y-5 overflow-y-auto px-3 py-3">
+    <nav ref={nav} aria-label="Menu" className="relative isolate flex-1 space-y-3 overflow-y-auto px-3 py-2">
       <NavHighlight nav={nav} />
       <div className="space-y-0.5 max-lg:hidden">
-        <p className="px-3 pb-1.5 text-[11px] font-bold tracking-wide text-base-content/65">Workspace</p>
         {DAILY.map((item) => (
           <NavLink key={item.to} item={item} pathname={pathname} />
         ))}
       </div>
-      <div className="space-y-0.5">
-        <p className="px-3 pb-1.5 text-[11px] font-bold tracking-wide text-base-content/65 max-lg:hidden">Tools and settings</p>
-        {visible(OCCASIONAL, where).map((item) => (
-          <NavLink key={item.to} item={item} pathname={pathname} />
-        ))}
-        <NavLink item={settings} pathname={pathname} />
-      </div>
+      <NavLink item={settings} pathname={pathname} />
+      <details open={tools.some((item) => isCurrent(item, pathname))} className="group/tools space-y-1 border-y border-base-content/10 py-1">
+        <summary className="min-h-11 cursor-pointer rounded-xl px-3 py-3 text-sm font-medium text-base-content/80 hover:bg-base-content/5">
+          Tools <span className="float-right flex gap-1 group-open/tools:hidden"><ToolsBadge /></span>
+        </summary>
+        {tools.map((item) => <NavLink key={item.to} item={item} pathname={pathname} />)}
+      </details>
+      {!pathname.startsWith("/chat") && <PackLinks />}
     </nav>
   );
 }

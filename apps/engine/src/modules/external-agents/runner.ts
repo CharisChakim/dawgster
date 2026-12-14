@@ -19,7 +19,7 @@ import { KeptMasked } from "./kept-masked.ts";
 import { writeInstruction } from "./instruction.ts";
 import { askPermission, lentToolOf } from "./permission.ts";
 import { failedInPrompt, promptFailed, signedOut, unavailableReason, type CliConnection } from "./connection.ts";
-import { offeredEfforts, offeredModels, pickedNote, type OfferedModels } from "./models.ts";
+import { levelOf, offeredEfforts, offeredModels, pickedNote, type OfferedModels } from "./models.ts";
 import { settleSession, type KeptOwnModels } from "./session-model.ts";
 import { folderReady } from "./launch.ts";
 import { newSessionOpens } from "./earlier-talk.ts";
@@ -126,7 +126,9 @@ export interface RunnerHost {
   readonly ownWords?: Pick<OwnWords, "answers" | "take" | "follow" | "forget">;
   /** How many commands the CLI's process runs now; and that a session's prompt left one running, for its chat (0.8.6). */
   commandsOf?(cli: CliConnection): number;
-  leftRunning?(key: string, chat: OwnChat): void;
+  leftRunning?(key: string, chat: OwnChat, since: number): void;
+  /** When a session's prompt runs: whose a command begun then is (`left-running.ts`). */
+  promptRuns?(agentId: string, key: string, at: number, ended: boolean): void;
   /** What each conversation's CLI session last said of its context, for `/status` (0.8.8). */
   readonly contexts?: Pick<CliContexts, "keep">;
   /** Every credential the agent's CLI could have met: what it says is masked of them before it is kept (`kept-masked.ts`). */
@@ -483,7 +485,7 @@ export class ExternalTurnRunner {
             this.host.spending?.set(agentId, key, spentBefore + read.spent);
             this.host.spent?.(agentId, req.gatewayId, req.chatId);
           },
-        }, undefined, { ...(cli.row.helper ? { helper: cli.row.helper } : {}), ...(cli.row.ended ? { ended: cli.row.ended } : {}), fetches: cli.row.fetches ?? [], made: () => this.host.made?.(agentId, key) ?? null, outside: (what) => this.host.lent?.readOutside(agentId, key, what), worksAt: (path) => this.deps.projects?.stepped(req, path) });
+        }, undefined, { ...(cli.row.helper ? { helper: cli.row.helper } : {}), ...(cli.row.ended ? { ended: cli.row.ended } : {}), ...(cli.row.notice ? { notice: cli.row.notice } : {}), fetches: cli.row.fetches ?? [], made: () => this.host.made?.(agentId, key) ?? null, outside: (what) => this.host.lent?.readOutside(agentId, key, what), worksAt: (path) => this.deps.projects?.stepped(req, path) ?? null, madeSince: (since) => this.deps.projects?.madeSince(req, since) ?? null, masked: () => this.kept.printed() });
         reader = read;
         let reason: AcpStopReason = "end_turn";
         if (follow) {
@@ -537,10 +539,13 @@ export class ExternalTurnRunner {
           // Looked for only where the CLI's connector says when its own turn ends: no other is ever let go of.
           const lookout = chat && cli.row.ended ? lookForHeld(read, this.host.heldQuietMs) : null;
           let answered: PromptAnswer & { held?: true };
+          const promptAt = Date.now();
+          this.host.promptRuns?.(agentId, ownKey(agentId, sessionId), promptAt, false);
           try {
             answered = await cli.prompt(sessionId, blocks, (update) => read.read(update), permit(read), lookout?.ended);
             earlier?.answered(agentId, (line) => void inOrder(() => this.deps.onActivity?.("note", line)));
           } finally {
+            this.host.promptRuns?.(agentId, ownKey(agentId, sessionId), Date.now(), true);
             lookout?.stop();
             unlisten?.();
             left = (await mid?.end()) ?? null;
@@ -552,13 +557,14 @@ export class ExternalTurnRunner {
           // hours of work. Recorded here and counted from the turn's result, so no prompt is either twice.
           if (answered.usage) {
             reported = (reported ?? 0) + answered.usage.totalTokens;
-            this.deps.onUsage?.({ ...cliUsage(answered.usage), model: this.answering(req.model, key) ?? cli.row.name, agentId, provider: cli.row.id });
+            // With the level the session was at as the prompt ended, in the CLI's own word for it (`llm_usage.effort`).
+            this.deps.onUsage?.({ ...cliUsage(answered.usage, levelOf(cli.optionsOf(sessionId))), model: this.answering(req.model, key) ?? cli.row.name, agentId, provider: cli.row.id });
           }
           // How far the estimate was from what the CLI then reported: the measure of the running count a limit reads.
           log.info("a CLI prompt ended", { agent_id: agentId, estimated: read.spent, ...(answered.usage ? { reported: answered.usage.totalTokens } : {}) });
           spentBefore += answered.usage?.totalTokens ?? read.spent;
           // A command left running past its answer: if the daemon stops before it ends, the chat is told (0.8.6).
-          if (chat && (this.host.commandsOf?.(cli) ?? 0) > before) this.host.leftRunning?.(ownKey(agentId, sessionId), chat);
+          if (chat && (this.host.commandsOf?.(cli) ?? 0) > before) this.host.leftRunning?.(ownKey(agentId, sessionId), chat, promptAt);
           if (prompts === 0) this.host.told?.set(sessionId, situation);
           prompts += 1;
         }
@@ -633,7 +639,7 @@ export class ExternalTurnRunner {
     // Before the session: a CLI reads its instruction file when one opens. In the agent's own folder or the CLI's
     // profile, never a mission's — that may be a person's repository, whose files are theirs. A file it cannot write
     // leaves the CLI as it was, and the turn goes on — said, not fatal.
-    const instructions = await writeInstruction(this.agent, cli, own, { missions: lent(req, "mission"), work: lent(req, "work"), memory: lent(req, "memory_write"), recall: lent(req, "memory_search"), skills: this.host.skillsReach?.(this.agent).reach === true, links: lent(req, "work") || lent(req, "mission") || lent(req, "schedule"), admin: this.host.asksAdmin?.(agentId) === true && lent(req, "nouride"), nouride: lent(req, "nouride"), delegate: lent(req, "delegate"), ask: lent(req, "ask_agent"), notes: lent(req, "notes"), schedule: lent(req, "schedule"), attachments: lent(req, "attachment_read"), exec: lent(req, "exec"), session: lent(req, "session"), search: lent(req, "web_search") }).catch((err: unknown) => {
+    const instructions = await writeInstruction(this.agent, cli, own, { missions: lent(req, "mission"), work: lent(req, "work"), memory: lent(req, "memory_write"), recall: lent(req, "memory_search"), skills: this.host.skillsReach?.(this.agent).reach === true, links: lent(req, "work") || lent(req, "mission") || lent(req, "schedule"), admin: this.host.asksAdmin?.(agentId) === true && lent(req, "nouride"), nouride: lent(req, "nouride"), delegate: lent(req, "delegate"), ask: lent(req, "ask_agent"), notes: lent(req, "notes"), schedule: lent(req, "schedule"), attachments: lent(req, "attachment_read"), exec: lent(req, "exec"), session: lent(req, "session"), search: lent(req, "web_search"), folder: lent(req, "folder") }).catch((err: unknown) => {
       this.deps.onActivity?.("note", `could not write ${cli.row.instructionFile}: ${String(err)}`);
       return null;
     });

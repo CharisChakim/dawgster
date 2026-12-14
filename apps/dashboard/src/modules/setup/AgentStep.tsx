@@ -1,5 +1,5 @@
 /**
- * The setup's second step: the first agent, a Nourider named Nourider, its headline and personality filled in for the
+ * The setup's second step: the first agent, Scout, the team lead, its headline and personality filled in for the
  * person to keep or change. On a model the provider step connected, or, where a coding CLI was chosen instead
  * (`CliWay.tsx`), answered through that CLI on the account that was signed in.
  */
@@ -60,9 +60,9 @@ export function AgentStep({ cli, onBack }: { cli: ChosenCli | null; onBack: () =
 
   const models = cachedModels?.length ? cachedModels : fetched ?? [];
 
-  // The first agent is a Nourider named Nourider, as `nouride setup` makes it (`FIRST_AGENT`).
-  const [id, setId] = useState("nourider");
-  const [displayName, setDisplayName] = useState("Nourider");
+  // The first agent is Scout, the team lead, as `nouride setup` makes it (`FIRST_AGENT`).
+  const [id, setId] = useState("scout");
+  const [displayName, setDisplayName] = useState("Scout");
   // Empty until the person types: the first model on the list was chosen for them, and rarely the one they wanted.
   const [model, setModel] = useState("");
   const [systemPrompt, setSystemPrompt] = useState("");
@@ -127,7 +127,7 @@ export function AgentStep({ cli, onBack }: { cli: ChosenCli | null; onBack: () =
           {/* No switches: the first agent is always a Nourider (`presets.ts`), and tools can be changed on
               its page later. What it may do is said in one line rather than asked. */}
           <p className="text-base-content/65 text-sm mt-0.5">
-            It can handle anything you ask, and checks with you before anything risky. Your other agents can turn to it too.
+            Your team lead can use all tools, run commands and ask other agents for help. It asks before risky changes.
           </p>
         </div>
 
@@ -179,7 +179,7 @@ export function AgentStep({ cli, onBack }: { cli: ChosenCli | null; onBack: () =
             value={systemPrompt}
             onChange={(e) => setSystemPrompt(e.target.value)}
           />
-          <span className="block text-xs text-base-content/65">The Nourider's own personality, filled in. Change it now or any time on its Files tab.</span>
+          <span className="block text-xs text-base-content/65">Edit how your agent works and speaks. You can change this later in Files.</span>
         </label>
 
         {create.isError && (

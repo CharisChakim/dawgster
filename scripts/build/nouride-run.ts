@@ -11,7 +11,7 @@
 import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 
-const ROOT = new URL("../..", import.meta.url).pathname;
+const ROOT = join(import.meta.dir, "../..");
 const CRATE = join(ROOT, "packages/isolation/root/nouride-run");
 const OUT = join(ROOT, "dist/nouride-run");
 /** Pinned, so two builds of one commit compile with one compiler. */

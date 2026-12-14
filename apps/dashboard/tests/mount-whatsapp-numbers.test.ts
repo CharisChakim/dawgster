@@ -76,7 +76,7 @@ describe("an agent with two WhatsApp numbers", () => {
       const said = [...(cardOf(host, "whatsapp:shop")?.querySelectorAll("[data-whatsapp-risk] li") ?? [])].map((item) => item.textContent?.replace(/\s+/g, " ").trim());
       expect(said).toEqual([
         "This agent answers anyone. That is the riskiest way to use a WhatsApp number, so start with low daily limits.",
-        "Nouride connects to WhatsApp unofficially, the way WhatsApp Web does (through Baileys), not through WhatsApp's official Business API.",
+        "Dawgster connects to WhatsApp unofficially, the way WhatsApp Web does (through Baileys), not through WhatsApp's official Business API.",
         "WhatsApp may restrict or ban a number it sees acting like a bot: answering many people it doesn't know, sending a lot, or replying to a broadcast. A ban can't be undone from here, and the number's chats may be lost.",
         "Use a number you can afford to lose, not your personal one.",
       ]);

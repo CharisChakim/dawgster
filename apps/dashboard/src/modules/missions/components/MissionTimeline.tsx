@@ -59,8 +59,8 @@ const REASON_SAID: Record<ReasonKind, string> = {
   approval: "A person answered a call it had asked them about.",
   working: "An agent it asked is still at work; this turn was told how long it has run.",
   retry: "Its model could not answer last time, so it tried again.",
-  restart: "Nouride restarted while it worked, and it carried on from where it was.",
-  other: "Nouride started this turn for a reason of its own.",
+  restart: "Dawgster restarted while it worked, and it carried on from where it was.",
+  other: "Dawgster started this turn for a reason of its own.",
 };
 
 /** A point's colour is how its turn went: blue only for the one at work now, the rest are states (the design rules). */
@@ -217,7 +217,7 @@ export function MissionTimeline({ turns, live }: { turns: ChatTurn[]; live: Live
           <Item first last={shown.entries.length === 0} status={live.status} icon={REASON_ICON[reason.kind]}>
             <Head mark={{ status: live.status, icon: REASON_ICON[reason.kind] }} title={`Turn ${turns.length + 1}`} reason={reason.text} icon={REASON_ICON[reason.kind]} said={REASON_SAID[reason.kind]} at={live.startedAt} />
             <div className="mt-2">
-              <LiveStepLine steps={live.steps} running={live.status === "running"} elapsedMs={live.status === "running" ? Math.max(0, Date.now() - live.startedAt) : (live.durationMs ?? 0)} />
+              <LiveStepLine steps={live.steps} running={live.status === "running"} {...(live.output ? { output: live.output } : {})} elapsedMs={live.status === "running" ? Math.max(0, Date.now() - live.startedAt) : (live.durationMs ?? 0)} />
             </div>
           </Item>
         )}

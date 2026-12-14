@@ -34,7 +34,7 @@ export function MissionActions({
     if (!onDelete) return;
     const yes = await ask({
       title: `Delete mission ${shortId(mission.id)}?`,
-      body: "Its record, its conversation and checklist, and the folder Nouride made for it go, and do not come back. A folder you named and its branch stay.",
+      body: "Its record, its conversation and checklist, and the folder Dawgster made for it go, and do not come back. A folder you named and its branch stay.",
       confirmLabel: "Delete it",
     });
     if (!yes) return;
@@ -74,6 +74,11 @@ export function MissionActions({
           onClick={() => onAct("continue")}
         >
           <Play size={14} aria-hidden="true" /> Continue
+        </button>
+      )}
+      {actions.includes("startAnyway") && (
+        <button type="button" className="btn btn-primary btn-sm gap-1.5 rounded-xl" disabled={!writable || pending} onClick={() => onAct("continue")}>
+          <Play size={14} aria-hidden="true" /> Start it anyway
         </button>
       )}
       {actions.includes("resume") && (
@@ -123,7 +128,7 @@ export function MissionActions({
           className="btn btn-ghost btn-sm gap-1.5 rounded-xl text-error hover:bg-error/10"
           disabled={!writable || pending}
           onClick={async () => {
-            const yes = await ask({ title: `Delete draft ${shortId(mission.id)}?`, body: "Nothing has run. Its brief and the folder Nouride made for it go with it, and it does not come back.", confirmLabel: "Delete it" });
+            const yes = await ask({ title: `Delete draft ${shortId(mission.id)}?`, body: "Nothing has run. Its brief and the folder Dawgster made for it go with it, and it does not come back.", confirmLabel: "Delete it" });
             if (yes) await onDelete(false).catch((error: unknown) => toast.error("Could not delete it", error));
           }}
         >

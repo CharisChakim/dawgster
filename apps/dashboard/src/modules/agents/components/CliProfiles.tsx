@@ -55,7 +55,7 @@ export function CliProfiles(props: CliProfilesProps) {
             </span>
           </div>
         ) : null}
-        {!canLogin ? <p className="text-base-content/70 text-xs">{props.loginNote ?? `${cliName} has no sign-in Nouride can run here.`}</p> : null}
+        {!canLogin ? <p className="text-base-content/70 text-xs">{props.loginNote ?? `${cliName} has no sign-in Dawgster can run here.`}</p> : null}
 
         {props.checking && !answer ? (
           <p className="text-base-content/65 flex items-center gap-2 text-xs">

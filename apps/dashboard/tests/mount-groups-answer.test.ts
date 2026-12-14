@@ -53,8 +53,8 @@ describe("the Groups page", () => {
       expect(await pick.open()).toEqual(["Default", "A tag is needed", "Nouva", "Novelist"]);
       // The orchestrator is the first agent, and marked.
       const rows = [...host.ownerDocument.body.querySelectorAll(`[role="listbox"][aria-label="${LABEL}"] [role="option"]`)];
-      expect(rows[2]!.textContent).toContain("Orchestrator");
-      expect(rows[3]!.textContent).not.toContain("Orchestrator");
+      expect(rows[2]!.textContent).toContain("Team lead");
+      expect(rows[3]!.textContent).not.toContain("Team lead");
     });
 
     answer(box({ mention: { requireTag: true } }));

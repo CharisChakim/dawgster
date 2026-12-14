@@ -61,7 +61,7 @@ function PairingState({ gatewayId }: { gatewayId: string }) {
   if (pairing.error) {
     return (
       <div className="alert alert-warning bg-warning/10 border border-warning/30 text-warning text-xs rounded-xl p-3">
-        <span>This WhatsApp connection is not running yet. Restart Nouride after saving to start it.</span>
+        <span>This WhatsApp connection is not running yet. Restart Dawgster after saving to start it.</span>
       </div>
     );
   }

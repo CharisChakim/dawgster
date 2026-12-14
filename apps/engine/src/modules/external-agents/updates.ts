@@ -12,13 +12,14 @@ import { clip, contained, createLogger } from "@nouride/shared";
 import type { ToolStep } from "@/modules/llm/executor/types.ts";
 import { lentToolOf, PATH_KEYS } from "./permission.ts";
 import { PromptSpend } from "./usage.ts";
+import { OUTPUT_LINE_MS, OutputLine, PrintedLines } from "@/commons/output-line.ts";
 
 const log = createLogger("external-agents");
 
 /** Where a read update goes: the turn's own sinks. */
 export interface UpdateSink {
   text(delta: string): void;
-  activity(kind: "reasoning" | "tool" | "tool_done", text: string, detail?: Record<string, unknown>): void;
+  activity(kind: "reasoning" | "tool" | "tool_done" | "output", text: string, detail?: Record<string, unknown>): void;
   plan(entries: PlanEntry[]): void;
   /**
    * The reply's words before a step, said to the chat now, each a message of its own as the CLI's terminal shows it
@@ -61,6 +62,10 @@ interface OpenCall {
   seen: Pick<ToolCall, "name" | "title" | "kind" | "rawInput">;
   /** Whether where it works was told (`says.worksAt`): once a call. */
   placed: boolean;
+  /** The dashboard page of what it works at, where that is an artifact of the agent's: its step carries it once it ends. */
+  page?: string;
+  /** The line its command is at, from the output its CLI reports while it runs, masked as a stream first (`commons/output-line.ts`). */
+  output?: { mask: (piece: string) => string; lines: PrintedLines };
 }
 
 /** The fields of `update` the CLI set, over what was seen of the call before. */
@@ -108,11 +113,24 @@ export class UpdateReader {
      * (`LentTools.takeMade`), for the step that ends next. `fetches`: its own tools that read the web, by name
      * (`CliRow.fetches`). `outside`: told when a call of the agent's own reads the web, by the name a person is then
      * asked with (`LentTools.readOutside`). `worksAt`: told where a call of the agent's own works, a file or a folder,
-     * once its CLI says: a project there has conventions its next turn is told (`ProjectNotes.stepped`).
+     * once its CLI says: a project there has conventions its next turn is told (`ProjectNotes.stepped`), and an artifact
+     * there is answered with its page, which the step carries once it ends well. `madeSince`: for a call that named no
+     * artifact, the page of the one changed since it began. `masked`: a masker for one running command's output, as a
+     * stream (`KeptMasked.printed`).
      */
-    private readonly says: { helper?: CliRow["helper"]; ended?: CliRow["ended"]; fetches?: readonly string[]; made?: () => { page?: string; liveEdit?: string } | null; outside?: (what: string) => void; worksAt?: (path: string) => void } = {},
+    private readonly says: { helper?: CliRow["helper"]; ended?: CliRow["ended"]; notice?: CliRow["notice"]; fetches?: readonly string[]; made?: () => { page?: string; liveEdit?: string } | null; outside?: (what: string) => void; worksAt?: (path: string) => string | null; madeSince?: (since: number) => string | null; masked?: () => (piece: string) => string } = {},
     private readonly quietMs = WORDS_WHILE_WORKING_QUIET_MS,
   ) {}
+
+  /** A message's text without what the CLI says of itself at its start (`CliRow.notice`), each such line logged. */
+  private withoutNotice(said: string): string {
+    let left = said;
+    for (let found = this.says.notice?.exec(left); found && found[0]; found = this.says.notice?.exec(left)) {
+      log.info("a coding CLI's own warning was kept out of the agent's words", { warning: clip(found[0].trim(), 300, 0) });
+      left = left.slice(found[0].length);
+    }
+    return left;
+  }
 
   /** When the CLI's own turn last ended, where nothing of the agent's own came since; null while it works. */
   private endedAt: number | null = null;
@@ -223,7 +241,7 @@ export class UpdateReader {
     }
     switch (update.sessionUpdate) {
       case "agent_message_chunk": {
-        const said = blockText(update.content);
+        const said = this.withoutNotice(blockText(update.content));
         if (!said) return;
         // A CLI's messages around its steps arrive as one stream of chunks: joined as they came, one message ended where
         // the next began — "…sama branch lain.Masih audit." on the live box. A step between them is a paragraph.
@@ -255,6 +273,7 @@ export class UpdateReader {
         const call = this.open.get(update.toolCallId);
         if (call) call.seen = seenWith(call.seen, update);
         if (call) this.place(call, update);
+        if (call && update.status !== "completed" && update.status !== "failed") this.outputOf(update.toolCallId, call, update);
         if (!call) this.started(update);
         // Claude Code's first report of a call comes while its input still streams, titled "Terminal"; the command
         // comes in an update. Announced at the title that says what it is, or once it runs — every command read
@@ -307,6 +326,7 @@ export class UpdateReader {
       // A helper's call still open goes on behind the turn: it is not cut off, and is not said to be.
       if (!call.own) continue;
       if (!call.announced) this.announced(id, call);
+      call.output?.lines.stop();
       this.sink.activity("tool_done", `${call.name} did not finish`, { callId: id, name: call.name, error: true, outcome: "failed" });
       // Its CLI never said how its read of the web ended: outside content still, for all that is known of it.
       this.done.push({ name: call.name, ok: false, ...(call.outside ? { outside: true as const } : {}) });
@@ -340,7 +360,41 @@ export class UpdateReader {
     const where = whereOf(said.locations, open.seen.rawInput);
     if (where === null) return;
     open.placed = true;
-    this.says.worksAt(where);
+    const page = this.says.worksAt(where);
+    if (page) open.page = page;
+  }
+
+  /**
+   * The page a call of the agent's own made: the one where it said it works (`place`), else, for a call that is no read,
+   * the artifact changed while it ran (`madeSince`), since a command names no file it writes.
+   *
+   * A call that failed made nothing where it named its file: the write did not happen. A command that failed is
+   * looked for all the same: its failure is its last part's (`cat > page && render`, the render failing, or a CLI
+   * whose own sandbox could not start reporting the command it then ran another way), and the page it wrote is on
+   * disk. A coding CLI's mockup had its page there, and the reply no card and no way to it in a chat app.
+   */
+  private pageOf(open: OpenCall, failed: boolean): { page?: string; liveEdit?: string } | null {
+    if (open.page) return failed ? null : { page: open.page };
+    if (open.outside || open.like === "read" || open.like === "search" || !this.says.madeSince) return null;
+    const page = this.says.madeSince(open.startedAt);
+    return page ? { page } : null;
+  }
+
+  /**
+   * The output a running command of the CLI's reports, as the line it is at. Codex sends each piece as it comes
+   * (`_meta.terminal_output_delta`, `terminal_output` where a client asked for that name); Claude Code sends a command's
+   * output only when it ends, which is its result's line.
+   */
+  private outputOf(callId: string, open: OpenCall, update: ToolCall): void {
+    const piece = terminalPiece(update._meta);
+    // No line without a masker for it: a reader made without one says no command's output, never it unmasked.
+    const masked = this.says.masked;
+    if (piece === null || !masked) return;
+    open.output ??= {
+      mask: masked(),
+      lines: new PrintedLines(new OutputLine((line) => this.sink.activity("output", line, { callId, name: open.name }), OUTPUT_LINE_MS, this.now)),
+    };
+    open.output.lines.piece(open.output.mask(piece));
   }
 
   /** Its `tool` step, after the reply's words before it — said to the chat first, so they stand above the bubble. */
@@ -367,6 +421,7 @@ export class UpdateReader {
     const open = this.open.get(call.toolCallId);
     if (!open) return;
     if (!open.announced) this.announced(call.toolCallId, open, call.title);
+    open.output?.lines.stop();
     this.open.delete(call.toolCallId);
     this.spend.step();
     const failed = call.status === "failed";
@@ -374,7 +429,7 @@ export class UpdateReader {
     const ms = this.now() - open.startedAt;
     // What a call of Nouride's made goes on the agent's own step that ends next: the call's own, which the CLI says
     // has ended once its answer is back. Never on a helper's step or a failed one, where it waits for the next.
-    const made = open.own && !failed ? (this.says.made?.() ?? null) : null;
+    const made = open.own ? ((failed ? null : this.says.made?.()) ?? this.pageOf(open, failed)) : null;
     this.sink.activity("tool_done", `${open.name} ${failed ? "failed" : "ok"}${said ? `: ${said}` : ""} · ${ms}ms`, {
       callId: call.toolCallId,
       name: open.name,
@@ -453,6 +508,15 @@ function nameOf(call: ToolCall): string {
   if (call.name?.trim()) return call.name.trim();
   if (call.kind && call.kind !== "other") return call.kind;
   return call.title?.trim().split(/\s+/)[0] || call.kind || "tool";
+}
+
+/** A piece of a running command's output in an update's `_meta`, under either name a CLI says it by. */
+function terminalPiece(meta: Record<string, unknown> | undefined): string | null {
+  for (const key of ["terminal_output_delta", "terminal_output"]) {
+    const data = (meta?.[key] as { data?: unknown } | undefined)?.data;
+    if (typeof data === "string" && data !== "") return data;
+  }
+  return null;
 }
 
 /**

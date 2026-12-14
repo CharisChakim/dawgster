@@ -67,6 +67,6 @@ describe("devices that stay signed in", () => {
       await eventually(() => host.querySelector('[data-devices="none"]') !== null, 3_000, "the empty list");
       said = host.querySelector('[data-devices="none"]')!.textContent ?? "";
     });
-    expect(said).toContain("added from the machine Nouride runs on, never from here");
+    expect(said).toContain("added from the machine Dawgster runs on, never from here");
   });
 });

@@ -22,6 +22,7 @@ const borrow = useBorrowedGlobals();
 beforeAll(() => {
   dom = new Window({ url: "http://localhost/dashboard/" });
   borrow(dom, GLOBALS);
+  borrow({ scrollTo: dom.scrollTo.bind(dom) });
   realFetch = globalThis.fetch;
 });
 
@@ -160,7 +161,7 @@ describe("the accounts an agent goes on with when its account reaches its limit"
     try {
       await eventually(() => card(host) !== null, 3_000, "the accounts to go on with");
       expect(host.textContent).toContain("Coder starts on work.");
-      expect(card(host)!.textContent).toContain("None yet: at its limit, Nouride's own model for Coder answers until the limit ends.");
+      expect(card(host)!.textContent).toContain("None yet: at its limit, the default model for Coder answers until the limit ends.");
       // Only an account that is signed in, and not the one it starts on, can be gone on with.
       const select = card(host)!.querySelector("select") as HTMLSelectElement;
       expect([...select.options].map((option) => option.value)).toEqual(["", "spare"]);
@@ -294,7 +295,7 @@ describe("an external agent with no model of Nouride's, on an install on a subsc
       expect(host.textContent).toContain("Coder cannot answer with Codex until its account work is signed in. Sign it in on the Models page");
       expect(host.querySelector("[data-no-next-account]")!.textContent).toBe("None yet: at its limit, Coder cannot answer until the limit ends.");
       expect(host.textContent).not.toContain("own model answers meanwhile");
-      expect(host.textContent).not.toContain("Nouride's own model for Coder answers");
+      expect(host.textContent).not.toContain("the default model for Coder answers");
     } finally {
       unmount();
     }
@@ -454,7 +455,7 @@ describe("an external agent's Brain tab", () => {
     const orchestrator = await mount();
     try {
       expect(presets(orchestrator.host)).toEqual([["Free in its folder", true, false], ["Ask when risky", false, false], ["Ask for everything", false, false]]);
-      expect(orchestrator.host.querySelector("[data-asks-admin]")?.textContent?.trim()).toBe("This agent is the orchestrator, the one anyone in a room reaches. What it asks, only an admin can answer.");
+      expect(orchestrator.host.querySelector("[data-asks-admin]")?.textContent?.trim()).toBe("Anyone in a room can reach the team lead. Only an admin can answer its requests.");
     } finally {
       orchestrator.unmount();
     }
@@ -595,7 +596,7 @@ describe("an external agent's Brain tab", () => {
       expect(said).toContain("Lighter model, for small jobs");
       expect(said).toContain("Stronger model, for hard jobs");
       // This agent has a model of Nouride's too, which its own helpers run on: the two are for what others ask of it.
-      expect(said).toContain("Used when another agent asks it for quick, simple work. Its own helpers run on Nouride's own model for it, below. Empty: the model above.");
+      expect(said).toContain("Used when another agent asks it for quick, simple work. Its helpers use the default model below. Empty: the model above.");
       expect(said).toContain("Used when another agent asks it for hard work that has to be right.");
       // And what else runs on the stronger one, said where it is picked: a mission, which is long work, and costs by it.
       expect(said).toContain("Its missions work on it too. Empty: the model above.");
@@ -636,7 +637,7 @@ describe("an external agent's Brain tab", () => {
       const said = host.querySelector("[data-cli-tiers]")!.textContent ?? "";
       expect(said).toContain("Used when it hands quick, simple work to a helper, or another agent asks it for some. Empty: Codex's default.");
       expect(said).toContain("Used when it hands hard work that has to be right to a helper, or another agent asks it for some.");
-      expect(said).not.toContain("Nouride's own model");
+      expect(said).not.toContain("Default model");
     } finally {
       unmount();
     }

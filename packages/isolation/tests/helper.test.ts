@@ -6,7 +6,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { clientPrefix, findAgentUsers, groupsCommand, HELPER_BINARY, HELPER_SOCKET, helperUnits, putCommand, removalOf, removeCommand } from "../src/index.ts";
+import { clientPrefix, findAgentUsers, madeCommand, madeOf, grantCommand, grantOf, groupsCommand, listCommand, listOf, HELPER_BINARY, HELPER_SOCKET, helperUnits, lookCommand, lookOf, putCommand, removalOf, removeCommand, revokeCommand, revokeOf } from "../src/index.ts";
 
 const FOLDERS = {
   workspace: "/srv/nouride/.nouride/workspace",
@@ -88,6 +88,68 @@ describe("the client's command line", () => {
     expect(removalOf({ exitCode: null, stdout: "", stderr: "" })).toEqual({ how: "refused", why: "exit null" });
   });
 
+  test("a person's folder is given, taken back and looked for by the helper, and each answer read for what it did", () => {
+    expect(grantCommand(users, "nouva", "/home/peb/projects", false)).toEqual([HELPER_BINARY, "grant", "--socket", HELPER_SOCKET, "--agent", "nouva", "--", "/home/peb/projects"]);
+    expect(grantCommand(users, "nouva", "/home/peb/photos", true)).toEqual([HELPER_BINARY, "grant", "--socket", HELPER_SOCKET, "--agent", "nouva", "--read-only", "--", "/home/peb/photos"]);
+    expect(revokeCommand(users, "nouva", "/srv/data").slice(-4)).toEqual(["--agent", "nouva", "--", "/srv/data"]);
+    // Where the person says a moved folder is now, or that it is gone.
+    expect(revokeCommand(users, "nouva", "/srv/data", { at: "/srv/data 2026" }).slice(-6)).toEqual(["--agent", "nouva", "--now-at", "/srv/data 2026", "--", "/srv/data"]);
+    expect(revokeCommand(users, "nouva", "/srv/data", { gone: true }).slice(-5)).toEqual(["--agent", "nouva", "--gone", "--", "/srv/data"]);
+    expect(revokeCommand(users, "nouva", "/mnt/usb/photos", { driveGone: true }).slice(-5)).toEqual(["--agent", "nouva", "--drive-gone", "--", "/mnt/usb/photos"]);
+    expect(lookCommand(users, "nouva", "/home/peb/projects/app/x.ts")[1]).toBe("look");
+
+    expect(grantOf({ exitCode: 0, stdout: "given changed=12 left=1\nfolder=/home/peb/my projects\n", stderr: "" })).toEqual({
+      how: "given",
+      folder: "/home/peb/my projects",
+      changed: 12,
+      left: 1,
+      replaced: [],
+    });
+    expect(grantOf({ exitCode: 0, stdout: "opens changed=3 left=0\nfolder=/srv/data\nreplaced=/srv/data/a\nreplaced=/srv/data/b\n", stderr: "" })).toEqual({
+      how: "opens",
+      folder: "/srv/data",
+      changed: 3,
+      left: 0,
+      replaced: ["/srv/data/a", "/srv/data/b"],
+    });
+    expect(grantOf({ exitCode: 125, stdout: "", stderr: "nouride-run: /home/peb is peb's whole home: name the folder inside it the agent needs.\n" })).toEqual({
+      how: "refused",
+      why: "/home/peb is peb's whole home: name the folder inside it the agent needs.",
+    });
+    // An earlier release's helper does not know the operation.
+    expect(grantOf({ exitCode: 125, stdout: "", stderr: "nouride-run: no such operation: grant\n" })).toEqual({ how: "old" });
+    expect(grantOf({ exitCode: 0, stdout: "given changed=1 left=0\n", stderr: "" }).how).toBe("refused");
+
+    expect(revokeOf({ exitCode: 0, stdout: "revoked changed=4 left=0 stuck=0\n", stderr: "" })).toEqual({ how: "revoked", stuck: 0 });
+    // What it could not hand over is said, and the helper keeps the grant for it.
+    expect(revokeOf({ exitCode: 0, stdout: "revoked changed=4 left=3 stuck=2\n", stderr: "" })).toEqual({ how: "revoked", stuck: 2 });
+    // Found where it went; not found, nothing changed.
+    expect(revokeOf({ exitCode: 0, stdout: "revoked changed=4 left=0 stuck=0\nat=/home/peb/old projects\n", stderr: "" })).toEqual({ how: "revoked", stuck: 0, at: "/home/peb/old projects" });
+    expect(revokeOf({ exitCode: 0, stdout: "moved\n", stderr: "" })).toEqual({ how: "moved" });
+    // On a drive not connected: never said to be moved, nor let go.
+    expect(revokeOf({ exitCode: 0, stdout: "offline\n", stderr: "" })).toEqual({ how: "offline" });
+    // Stopped before it answered: not a refusal, since the helper may have gone on and given it.
+    expect(grantOf({ exitCode: null, stdout: "", stderr: "" })).toEqual({ how: "unknown" });
+    expect(listCommand(users, "nouva")).toEqual([HELPER_BINARY, "list", "--socket", HELPER_SOCKET, "--agent", "nouva"]);
+    expect(listOf({ exitCode: 0, stdout: "given\trw\t/home/peb/projects\ngiven\tr\t/home/peb/my photos\tstuck=3\ngiven\trw\t/srv/data\tmoved\ngiven\trw\t/mnt/nas/photos\toffline\n", stderr: "" })).toEqual({
+      how: "list",
+      given: [
+        { path: "/home/peb/projects", access: "rw", stuck: 0, moved: false, offline: false },
+        { path: "/home/peb/my photos", access: "r", stuck: 3, moved: false, offline: false },
+        { path: "/srv/data", access: "rw", stuck: 0, moved: true, offline: false },
+        { path: "/mnt/nas/photos", access: "rw", stuck: 0, moved: false, offline: true },
+      ],
+    });
+    expect(revokeOf({ exitCode: 0, stdout: "absent\n", stderr: "" })).toEqual({ how: "absent" });
+    // An agent made again: what a removal left refusing it let go; a helper of an earlier release keeps nothing to let go.
+    expect(madeCommand(users, "nouva")).toEqual([HELPER_BINARY, "made", "--socket", HELPER_SOCKET, "--agent", "nouva"]);
+    expect(madeOf({ exitCode: 0, stdout: "made\n", stderr: "" })).toEqual({ how: "made" });
+    expect(madeOf({ exitCode: 2, stdout: "", stderr: "nouride-run: no such operation: made" })).toEqual({ how: "old" });
+    expect(madeOf({ exitCode: 1, stdout: "", stderr: "nouride-run: the helper's lock for nouva: busy" })).toEqual({ how: "refused", why: "the helper's lock for nouva: busy" });
+    expect(lookOf({ exitCode: 0, stdout: "folder=/home/peb/projects/app\nhas=-\n", stderr: "" })).toEqual({ how: "folder", folder: "/home/peb/projects/app", has: null });
+    expect(lookOf({ exitCode: 0, stdout: "folder=/home/peb/photos 2026\nhas=r\n", stderr: "" })).toEqual({ how: "folder", folder: "/home/peb/photos 2026", has: "r" });
+  });
+
   test("a file the daemon writes for an agent is the helper's `put`, run as that agent", () => {
     const line = putCommand(users, "nouva", "/w/shared/notes.md", { landlock: "off", writable: [] });
     expect(line.slice(-4)).toEqual([HELPER_BINARY, "put", "--to", "/w/shared/notes.md"]);
@@ -121,6 +183,12 @@ describe("the helper's units", () => {
     expect(tested).toEqual(unit);
     expect(unit).toContain("CAP_SYS_CHROOT");
     expect(unit).toContain("CAP_FSETID");
+    // The folder tests too: a grant enters PID 1's view of the files with exactly these.
+    const folders = readFileSync(join(import.meta.dir, "../root/nouride-run/tests/folders.rs"), "utf-8");
+    const granted = /const HELPER_CAPS: &str = "-all,([^"]*)"/.exec(folders)![1]!.split(",").map((cap) => `CAP_${cap.slice(1).toUpperCase()}`);
+    expect(granted).toEqual(unit);
+    // Where it records what it gave: its own, made by systemd.
+    expect(units["nouride-run@.service"]).toContain("StateDirectory=nouride-run\nStateDirectoryMode=0700");
     // What it changes as root is writable to it, and nothing else but /etc.
     expect(units["nouride-run@.service"]).toContain(`ReadWritePaths=/etc -${FOLDERS.workspace} -${FOLDERS.reads.join(" -")} -${FOLDERS.credentials}`);
   });

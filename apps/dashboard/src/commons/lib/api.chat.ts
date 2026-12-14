@@ -6,7 +6,7 @@
  */
 
 import { control, post, request } from "./api.client";
-import type { ApprovalDecision, ApprovalRequest, ChatChoices, ChatListPayload, ChatTurn, LiveEditOffer, LiveTurn, OpenPage, Room, RunningHere, SessionSummary, SlashCommand, Transcript, TurnAttachment, UploadedFile } from "@nouride/wire";
+import type { ApprovalDecision, ApprovalRequest, ChatChoices, ChatListPayload, ChatModelList, ChatSent, ChatTurn, LiveEditOffer, LiveTurn, OpenPage, Room, RunningHere, SessionSummary, SlashCommand, Transcript, TurnAttachment, UploadedFile } from "@nouride/wire";
 
 export const chatApi = {
   /**
@@ -172,7 +172,7 @@ export const chatApi = {
     model?: string;
     effort?: string;
   }) =>
-    post<{ sessionId: string; chatId: string; messageId: string; agentId: string }>(
+    post<ChatSent>(
       `${control}/chat/send`,
       input,
     ),
@@ -187,7 +187,7 @@ export const chatApi = {
   liveEdit: (id: string) => request<{ offer: LiveEditOffer }>(`${control}/live-edits/${encodeURIComponent(id)}`),
 
   /** The models to suggest for an agent's conversations: its provider's own list, by name. */
-  chatModels: (agent: string) => request<{ models: string[] }>(`${control}/chat/models?${new URLSearchParams({ agent })}`),
+  chatModels: (agent: string) => request<ChatModelList>(`${control}/chat/models?${new URLSearchParams({ agent })}`, { cache: "no-store" }),
 
   /**
    * The slash commands the daemon answers, for the composer's `/` menu.

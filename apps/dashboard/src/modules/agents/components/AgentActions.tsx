@@ -59,26 +59,26 @@ export function AgentActions({ agent, status }: { agent: AgentSummary; status: S
 
       <div className="flex flex-wrap gap-2">
         {/* Its own page first: everything else about it is there. */}
-        <Link to="/agents/$agentId" params={{ agentId: agent.id }} className="btn btn-primary btn-sm gap-1.5">
+        <Link to="/agents/$agentId" params={{ agentId: agent.id }} className="btn btn-sm min-h-11 gap-1.5">
           <SquareArrowOutUpRight size={14} aria-hidden="true" /> Details
         </Link>
         {/* This agent's newest conversation, as its row in the chat list opens; a new chat with it when it has none. */}
-        <Link {...chat} className="btn btn-sm gap-1.5">
+        <Link {...chat} className="btn btn-primary btn-sm min-h-11 gap-1.5">
           <MessageSquare size={14} aria-hidden="true" /> Open chat
         </Link>
-        <Link to="/chat" search={{ agent: agent.id, history: true }} className="btn btn-sm gap-1.5">
+        <Link to="/chat" search={{ agent: agent.id, history: true }} className="btn btn-sm min-h-11 gap-1.5">
           <History size={14} aria-hidden="true" /> History
         </Link>
-        <button type="button" className="btn btn-sm gap-1.5" disabled={!editable || act.isPending} onClick={() => act.mutate(asleep ? "wake" : "sleep")}>
+        <button type="button" className="btn btn-sm min-h-11 gap-1.5" disabled={!editable || act.isPending} onClick={() => act.mutate(asleep ? "wake" : "sleep")}>
           {asleep ? <Sun size={14} aria-hidden="true" /> : <Moon size={14} aria-hidden="true" />} {asleep ? "Wake" : "Sleep"}
         </button>
         {/* Its own folder in the workspace: an admin's to look through, as its tab on the agent's page is. */}
         {isAdmin(me.data ?? null) ? (
-          <Link to="/agents/$agentId/workspace" params={{ agentId: agent.id }} search={{ path: "" }} className="btn btn-sm gap-1.5">
+          <Link to="/agents/$agentId/workspace" params={{ agentId: agent.id }} search={{ path: "" }} className="btn btn-sm min-h-11 gap-1.5">
             <FolderOpen size={14} aria-hidden="true" /> Workspace
           </Link>
         ) : null}
-        <Link to="/agents/$agentId/look" params={{ agentId: agent.id }} className="btn btn-sm gap-1.5">
+        <Link to="/agents/$agentId/look" params={{ agentId: agent.id }} className="btn btn-sm min-h-11 gap-1.5">
           <Palette size={14} aria-hidden="true" /> Edit look
         </Link>
       </div>

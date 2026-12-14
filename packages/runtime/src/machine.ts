@@ -183,3 +183,37 @@ export function readMemoryUse(source: MachineSource = SYSTEM): MemoryUse {
   if (held) return { usedBytes: held.used(), totalBytes: held.max, limited: true, machineBytes };
   return { usedBytes: machineUsedBytes(source, machineBytes), totalBytes: machineBytes, limited: false, machineBytes };
 }
+
+/** Host utilization between reads. Keep one baseline across tabs and discard long gaps after sleep. */
+export function hostCpuSampler(
+  read: () => { times: { user: number; sys: number; nice: number; idle: number; irq: number } }[] = cpus,
+  clock = Date.now,
+): () => number | null {
+  let last: { at: number; count: number; idle: number; busy: number } | undefined;
+  let percent: number | null = null;
+  return () => {
+    const at = clock();
+    if (last && at >= last.at && at - last.at < 1000) return percent;
+    const before = last;
+    last = undefined;
+    percent = null;
+    try {
+      const cores = read();
+      if (!cores.length) return null;
+      let busy = 0;
+      let idle = 0;
+      for (const { times } of cores) {
+        busy += times.user + times.sys + times.nice + times.irq;
+        idle += times.idle;
+      }
+      last = { at, count: cores.length, idle, busy };
+      if (!before || before.count !== cores.length || at <= before.at || at - before.at > 45000) return null;
+      const work = busy - before.busy;
+      const rest = idle - before.idle;
+      if (work >= 0 && rest >= 0 && work + rest > 0) percent = Math.round((100 * work) / (work + rest));
+      return percent;
+    } catch {
+      return null;
+    }
+  };
+}

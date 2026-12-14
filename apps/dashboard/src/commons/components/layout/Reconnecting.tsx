@@ -22,9 +22,9 @@ function line(state: Exclude<RestartState, { phase: "idle" }>): string {
   if (state.phase === "rolled-back") return `Back on ${state.running}, not ${state.expected}: the new version did not start.`;
   if (state.phase === "back") return "Back. Loading the new dashboard…";
   if (state.phase === "stuck") return "Nothing has answered for longer than a restart takes.";
-  if (state.phase === "waiting") return "Restart asked. Nouride finishes what is running first.";
+  if (state.phase === "waiting") return "Restart queued. Dawgster will finish active tasks first.";
   return state.kind === "outage"
-    ? "Reconnecting to Nouride; it is probably restarting. Nothing on this page is lost; it picks up again on its own."
+    ? "Reconnecting to Dawgster. You can leave this page open."
     : "Restarting. This page comes back by itself.";
 }
 
@@ -90,7 +90,7 @@ export function RestartedToast() {
   useEffect(() => {
     if (finished === seen.current) return;
     seen.current = finished;
-    toast.success("Restarted", "Nouride is back, and this page with it.");
+    toast.success("Restarted", "Dawgster is online again.");
   }, [finished, toast]);
   return null;
 }
@@ -103,9 +103,9 @@ export function ReconnectingScreen() {
     <div className="bg-app flex min-h-dvh items-center justify-center p-4">
       <div role="status" aria-live="polite" className="flex w-full max-w-sm flex-col items-center gap-3 rounded-[22px] border border-base-content/[0.08] bg-base-100 p-6 text-center shadow-soft">
         <Mascot pose="offline" decorative className="w-32" />
-        <h1 className="text-xl text-base-content">Waiting for Nouride</h1>
+        <h1 className="text-xl text-base-content">Waiting for Dawgster</h1>
         <p className="text-sm text-base-content/70">
-          Nouride is not answering yet; it is probably starting. This page tries again every few seconds.
+          Dawgster is still starting or unavailable. Retrying in a few seconds.
         </p>
         <Loader2 size={18} className="animate-spin text-secondary" aria-hidden="true" />
       </div>

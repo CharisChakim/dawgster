@@ -67,6 +67,7 @@ import { askKeptApprovals } from "@/boot/approvals-kept.ts";
 import { VERSION } from "@/commons/version.ts";
 import { settleAgentHome } from "@/boot/agent-home.ts";
 import { settleToolchain } from "@/boot/toolchain.ts";
+import { LocalModels } from "@/boot/local-models.ts";
 import { openStores } from "@/boot/stores.ts";
 import { startSnapshots, startUpkeep } from "@/boot/timers.ts";
 import { buildTurnMachine, buildTurnParts } from "@/boot/turn-machine.ts";
@@ -133,7 +134,8 @@ export async function runDaemon(): Promise<void> {
   // A new install is one whose database is not there before this start (`config/nougate-profiles.ts`).
   const newInstall = !(await fileExists(join(config.daemon.dataDir, "nouride.db")));
   // Opening the stores (`boot/stores.ts`). An agent is read from the registry, which loads below, only once a command runs.
-  const stores = await openStores({ config, configPath, progress, agent: (id) => registry.get(id) });
+  const localModels = new LocalModels();
+  const stores = await openStores({ modelFetch: localModels.fetch, config, configPath, progress, agent: (id) => registry.get(id) });
   const {
     db, state, agentUsers, secrets, knownSecrets, providers, sessions, events, turns, durable, chatEvents, rooms,
     roomMessages, attachmentIndex, recoveredTurns, orphanedTurns, usage, integrity, audit, credentialsDir, childEnv, cron,
@@ -193,6 +195,7 @@ export async function runDaemon(): Promise<void> {
    * now, it can be turned on later without a restart (`boot/gateway-switch.ts`).
    */
   const { gateway: nougate, initialAdminPassword } = await bootGatewaySwitch({ config, configPath, db, audit, secrets });
+  localModels.current = () => nougate.current();
 
   /**
    * An edition that cannot do external sign-in, asked to do external sign-in.
@@ -333,7 +336,7 @@ export async function runDaemon(): Promise<void> {
   if (secretStoreTimer) ctx.backgroundTimers.push(secretStoreTimer);
 
   // The machine itself: the MCP servers, the pipeline, the scheduler and the toolset, joined.
-  const { mcp, mcpLogins, mcpCatalog, skillsCatalog, skillRoots, pipeline, scheduler, tools, enableReleaseTool } = await buildTurnMachine(stores, parts, {
+  const { mcp, mcpLogins, mcpCatalog, skillsCatalog, skillRoots, folders, pipeline, scheduler, tools, enableReleaseTool } = await buildTurnMachine(stores, parts, {
     ctx, config, machine, configPath, progress, registry, gateways, memory, load: upkeep.load, externalAgents, projectSkills, builtinSkillsDir, supervisor: supervisorInfo, startedAt,
   });
 
@@ -379,7 +382,7 @@ export async function runDaemon(): Promise<void> {
     initialAdminPassword,
     gateway: nougate,
     ctx, db, config, configSource: source, secrets, registry, providers, pipeline, approvals,
-    grants, toolGrants, access, openDoor: stores.openDoor, memory, memoryPass, jobs, notifier, audit, logs, logStore, mcp, reach, projectSkills, skillRoots,
+    grants, toolGrants, access, openDoor: stores.openDoor, memory, memoryPass, jobs, notifier, audit, logs, logStore, mcp, reach, projectSkills, skillRoots, folders,
     builtinSkillsDir, autoApprove, sessions, notes, missions: missions.missions, externalAgents, turns, events, chatEvents, roomMessages, attachmentIndex, rooms, usage, uploads, cron, scheduler, proposals: proposals.cards, localGateway,
     supervisorInfo, reflection, mcpCatalog, skillsCatalog, mcpLogins, agentsSeen, state, agentAccounts: agentUsers,
     builtinTools: tools,
@@ -390,6 +393,8 @@ export async function runDaemon(): Promise<void> {
   await startApplianceIfPresent(ctx, VERSION, nougate.current(), { pipeline, jobs, requestRestart, enableReleaseTool });
 
   ctx.status = "ready";
+  // The unit waits five seconds before it starts the daemon again (`RestartSec=5`); the rest is this boot's own time.
+  ctx.restartSeconds = Math.round((Date.now() - startedAt) / 1000) + 5;
 
   log.info("nouride ready", {
     agents: registry.active().map((a) => a.config.id),

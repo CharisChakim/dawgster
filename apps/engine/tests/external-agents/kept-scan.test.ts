@@ -110,3 +110,58 @@ describe("the service", () => {
     expect(scanned).toEqual(["solo"]);
   });
 });
+
+test("overlapping refreshes share a single ordered pass, even when the scan outlasts its cache", async () => {
+  let clock = 0, active = 0, peak = 0;
+  const rows = ["a", "b", "c", "d"].map((id) => ({ ...ROW, id }));
+  const calls: string[] = [];
+  const scan = new KeptScan({
+    rows: () => rows, standsMs: 50, now: () => clock,
+    scan: async (row) => {
+      calls.push(row.id);
+      peak = Math.max(peak, ++active);
+      await new Promise((resolve) => setImmediate(resolve));
+      active--;
+      return { id: row.id, name: row.name, command: row.command, installed: true, install: "", login: false };
+    },
+  });
+  const first = scan.read();
+  clock += 100;
+  const results = await Promise.all([first, scan.read(true), scan.read()]);
+  expect(peak).toBe(1);
+  expect(calls).toEqual(["a", "b", "c", "d"]);
+  expect(results[2]).toEqual(results[0]);
+  await scan.read();
+  expect(calls).toHaveLength(4);
+});
+
+test("an install during a scan invalidates the old result without starting a second probe alongside it", async () => {
+  const b = bench();
+  const old = b.kept.read();
+  b.kept.forget();
+  const next = b.kept.read(true);
+  expect(b.open).toHaveLength(1);
+  b.open.shift()!("1.0");
+  expect(await b.answered(old)).toBe(false);
+  expect(b.open).toHaveLength(1);
+  b.open.shift()!("2.0");
+  expect(await b.versions(old)).toEqual(["2.0"]);
+  expect(await b.versions(next)).toEqual(["2.0"]);
+});
+
+test("a failed first probe allows an immediate retry, a failed refresh keeps the last good result", async () => {
+  let attempts = 0;
+  const scan = new KeptScan({
+    rows: () => [ROW], standsMs: 100, now: () => 0,
+    scan: async (row) => {
+      if (++attempts !== 2) throw new Error("unavailable");
+      return { id: row.id, name: row.name, command: row.command, installed: true, install: "", login: false };
+    },
+  });
+  await expect(scan.read()).rejects.toThrow("unavailable");
+  const saved = await scan.read();
+  expect(saved).toHaveLength(1);
+  await expect(scan.read(true)).rejects.toThrow("unavailable");
+  expect(await scan.read()).toEqual(saved);
+  expect(attempts).toBe(3);
+});

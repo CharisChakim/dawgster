@@ -37,7 +37,7 @@ export function TrackCard({ check }: { check: Check }) {
   if (!check.track) return null;
 
   return (
-    <Card title="Which updates" description="Choose the updates this Nouride gets.">
+    <Card title="Which updates" description="Choose the updates this installation gets.">
       <div role="radiogroup" aria-label="Which updates" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         {TRACKS.map((track) => {
           const on = track.id === check.track;

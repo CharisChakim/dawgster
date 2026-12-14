@@ -36,7 +36,7 @@ export const PLATFORMS: {
     label: "WhatsApp",
     tokenLabel: "Encryption Key (optional)",
     tokenHint: "Leave it empty and one is made for you. The link to WhatsApp is kept encrypted, and survives restarts.",
-    note: "Works the way WhatsApp Web does. After saving, restart Nouride and scan the QR code.",
+    note: "Works the way WhatsApp Web does. After saving, restart Dawgster and scan the QR code.",
     pairs: true,
   },
 ];

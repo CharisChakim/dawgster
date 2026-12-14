@@ -1,67 +1,17 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
-import { ArrowUpRight, Cable, Clock3, Gauge, RefreshCw } from "lucide-react";
+import { ArrowUpRight, Cable, Gauge, RefreshCw } from "lucide-react";
 import type { AgentSummary, ProviderProfileView } from "@nouride/wire";
-import { remainingWords, useProviderQuotaSummary } from "@/commons/hooks/use-provider-quota";
-import { ago, inTime } from "@/commons/lib/format";
+import { useProviderQuotaSummary } from "@/commons/hooks/use-provider-quota";
+import { ago } from "@/commons/lib/format";
 import { cn } from "@/commons/lib/utils";
 import { ErrorNote } from "@/commons/components/ui/ui";
 import { ListLoading } from "@/commons/components/ui/Spinner";
+import { WindowMeter, RESET_TIME } from "@/commons/components/providers/WindowMeter";
 import { ProviderMark } from "@/commons/components/providers/ProviderMark";
 
 type Quota = ReturnType<typeof useProviderQuotaSummary>;
 type Account = Quota["accounts"][number];
-
-const RESET_TIME = new Intl.DateTimeFormat(undefined, {
-  month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short",
-});
-
-function WindowMeter({ window, now }: { window: Account["windows"][number]; now: number }) {
-  const { label, remaining, resetsAt } = window;
-  const elapsed = resetsAt !== null && resetsAt <= now;
-  const low = remaining <= 10;
-  const value = remainingWords(remaining);
-  return (
-    <li className="space-y-2.5">
-      <div className="flex items-baseline justify-between gap-3">
-        <span className="text-sm font-semibold text-base-content">{label}</span>
-        {elapsed ? (
-          <span className="shrink-0 text-xs font-medium text-base-content/65">Awaiting refresh</span>
-        ) : (
-          <span className={cn("shrink-0 font-mono text-sm font-semibold tabular-nums", low && "text-warning")}>{value} left</span>
-        )}
-      </div>
-      {elapsed ? null : (
-        <div
-          role="progressbar"
-          aria-label={`${label} remaining`}
-          aria-valuenow={remaining}
-          aria-valuetext={`${value} left`}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          className="h-1.5 overflow-hidden rounded-full bg-base-content/10"
-        >
-          <div
-            aria-hidden="true"
-            className={cn(
-              "h-full origin-left rounded-full transition-transform duration-500 ease-out motion-reduce:transition-none",
-              low ? "bg-warning" : "bg-primary",
-            )}
-            style={{ transform: `scaleX(${remaining / 100})` }}
-          />
-        </div>
-      )}
-      {resetsAt !== null ? (
-        <p className="flex items-center gap-1.5 text-xs text-base-content/65">
-          <Clock3 size={12} aria-hidden="true" />
-          <time dateTime={new Date(resetsAt).toISOString()} title={RESET_TIME.format(resetsAt)}>
-            {elapsed ? `Reset ${ago(resetsAt, now)}` : `Resets ${inTime(resetsAt, now)}`}
-          </time>
-        </p>
-      ) : <p className="text-xs text-base-content/65">Reset time unavailable</p>}
-    </li>
-  );
-}
 
 function QuotaCard({ row, now, addressed }: { row: Account; now: number; addressed: boolean }) {
   const ref = useRef<HTMLElement>(null);
@@ -169,7 +119,11 @@ export function ProviderQuota({ profiles, agents, account }: { profiles: readonl
             {inUse.map((profile) => (
               <li key={profile.name} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-3">
                 <span className="min-w-0 break-words text-sm font-semibold">{profile.name}</span>
-                <span className="text-xs text-base-content/65">Not reported</span>
+                {profile.bundled ? (
+                  <Link to="/llm-gateway" className="btn btn-ghost min-h-11 gap-1.5 text-secondary">
+                    Open Nougate <ArrowUpRight size={14} aria-hidden="true" />
+                  </Link>
+                ) : <span className="text-xs text-base-content/65">Not reported</span>}
               </li>
             ))}
           </ul>

@@ -26,7 +26,7 @@ function TurnOn() {
   const turnOn = useMutation({ mutationFn: () => api.switchLlmGateway(true), onSuccess: () => queryClient.invalidateQueries({ queryKey: ["setup"] }) });
   return (
     <div className="space-y-3" data-gateway-off>
-      <p className="text-base-content/65 text-sm">Nougate is part of this Nouride and is off. Turning it on takes a few seconds, with no restart.</p>
+      <p className="text-base-content/65 text-sm">Nougate is included with Dawgster and is off. Turning it on takes a few seconds, with no restart.</p>
       <button type="button" className="btn btn-primary btn-sm gap-1.5 rounded-xl" disabled={turnOn.isPending} aria-busy={turnOn.isPending} onClick={() => turnOn.mutate()}>
         {turnOn.isPending ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Power size={14} aria-hidden="true" />}
         {turnOn.isPending ? "Turning on Nougate…" : "Turn on Nougate"}

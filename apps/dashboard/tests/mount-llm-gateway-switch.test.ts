@@ -65,7 +65,7 @@ test("the setup wizard offers Nougate while it is off, under the one card for a 
       await eventually(() => buttonWith(host, "Turn on Nougate") !== undefined, 2_000, "the step, Nougate off");
       // Nothing is turned on by drawing the page or opening the step: an API key is still the first way in.
       expect(spy.puts).toEqual([]);
-      expect(text(host)).toContain("Nougate is part of this Nouride and is off. Turning it on takes a few seconds, with no restart.");
+      expect(text(host)).toContain("Nougate is included with Dawgster and is off. Turning it on takes a few seconds, with no restart.");
       buttonWith(host, "Turn on Nougate")!.click();
       await eventually(() => host.ownerDocument.querySelector("[data-gateway-sign-in]") !== null, 3_000, "the sign-in step");
       expect(text(host)).toContain("Nougate runs on this server and talks to the AI for your agents.");
@@ -128,7 +128,7 @@ test("the LLM Gateway page, off, says what Nougate is and turns it on in place",
   try {
     await renderPage("/llm-gateway", async (host) => {
       await eventually(() => buttonWith(host, "Turn on Nougate") !== undefined, 2_000, "the off card");
-      expect(text(host)).toContain("an AI account you already pay for, instead of an API key");
+      expect(text(host)).toContain("Only sign in if your plan allows access through Nougate.");
       buttonWith(host, "Turn on Nougate")!.click();
       await eventually(() => host.querySelector("iframe") !== null, 3_000, "the gateway's own page, framed");
       expect(buttonWith(host, "Turn off")).toBeDefined();
@@ -150,7 +150,7 @@ test("where the server holds the switch, the page shows it as the server's and o
   expect({ shown: toggle !== null, disabled: (toggle as HTMLInputElement | null)?.disabled, on: (toggle as HTMLInputElement | null)?.checked }).toEqual({ shown: true, disabled: true, on: false });
 });
 
-test("turning it off asks first, naming the agents that stop answering and saying Nouride restarts", async () => {
+test("turning it off asks first, naming the agents that stop answering and saying Dawgster restarts", async () => {
   answer({
     "/setup/state": { status: 200, body: { ...FINISHED, bundledGateway: ON } },
     "/llm-gateway": { status: 200, body: { carried: true, on: true, decidedBy: null, usedBy: [{ id: "nouva", name: "Nouva" }, { id: "kuro", name: "Kuro" }], restarts: true } },
@@ -162,7 +162,7 @@ test("turning it off asks first, naming the agents that stop answering and sayin
       buttonWith(host, "Turn off")!.click();
       await eventually(() => text(host).includes("Turn off Nougate?"), 2_000, "the question");
       expect(text(host)).toContain("Nouva and Kuro get their AI through Nougate, and stop answering until you give them another AI service.");
-      expect(text(host)).toContain("Nouride restarts to turn it off");
+      expect(text(host)).toContain("Dawgster restarts to turn it off");
       expect(buttonWith(host, "Turn off and restart")).toBeDefined();
       // Answered no: nothing is sent.
       buttonWith(host, "Cancel")!.click();
@@ -185,7 +185,7 @@ test("where nothing would start Nouride again, it says so before, and what happe
       buttonWith(host, "Turn off")!.click();
       await eventually(() => text(host).includes("Turn off Nougate?"), 2_000, "the question");
       expect(text(host)).toContain("No agent gets its AI through Nougate now.");
-      expect(text(host)).toContain("Nothing on this server starts Nouride again by itself");
+      expect(text(host)).toContain("Nothing on this server starts Dawgster again by itself");
       [...host.ownerDocument.querySelectorAll("dialog button")].find((button) => button.textContent?.trim() === "Turn off")!.dispatchEvent(new (host.ownerDocument.defaultView as unknown as typeof globalThis).MouseEvent("click", { bubbles: true }));
       await eventually(() => text(host).includes("Saved. Nougate stops the next time Nouride starts."), 2_000, "what happened, said");
     });
@@ -198,7 +198,7 @@ test("where nothing would start Nouride again, it says so before, and what happe
 test("turned off where nothing restarts Nouride, the page says it stops at the next start rather than offer Turn off again", async () => {
   answer({ "/setup/state": { status: 200, body: { ...FINISHED, bundledGateway: { ...ON, stopping: true } } } });
   const html = await renderPage("/llm-gateway", async (host) => {
-    await eventually(() => text(host).includes("Stops when Nouride restarts"), 2_000, "the header, stopping");
+    await eventually(() => text(host).includes("Stops when Dawgster restarts"), 2_000, "the header, stopping");
   });
   expect(html).not.toMatch(/<button[^>]*>(?:(?!<\/button>).)*Turn off/);
 });

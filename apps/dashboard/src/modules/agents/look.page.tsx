@@ -21,6 +21,7 @@ type Part = keyof AgentLook;
 const PARTS: { part: Part; label: string }[] = [
   { part: "fur", label: "Fur" },
   { part: "pattern", label: "Pattern" },
+  { part: "ears", label: "Ears" },
   { part: "outfit", label: "Outfit" },
   { part: "outfitColor", label: "Outfit colour" },
   { part: "hat", label: "Hat" },
@@ -32,9 +33,14 @@ const POSES: { pose: Pose; label: string }[] = [
   { pose: "wave", label: "waiting for you" },
   { pose: "sleep", label: "asleep" },
 ];
-const COAT_LABELS: Record<Look["pattern"], string> = { plain: "Plain", tabby: "Sable ears", tuxedo: "White blaze" };
+const COAT_LABELS: Record<Look["pattern"], string> = { plain: "Plain", tabby: "Sable", tuxedo: "White blaze" };
+
+const EAR_LABELS: Record<Look["ears"], string> = {
+  folded: "Folded", floppy: "Floppy", upright: "Upright", mixed: "Mixed (one folded, one floppy)",
+};
 
 function lookLabel(part: Part, value: string): string {
+  if (part === "ears") return EAR_LABELS[value as Look["ears"]] ?? value;
   return part === "pattern" ? (COAT_LABELS[value as Look["pattern"]] ?? value) : value;
 }
 
@@ -109,7 +115,7 @@ export default function AgentLookPage({ agentId }: { agentId: string }) {
                   aria-label={label}
                   onChange={(event) => setPicked((now) => ({ ...now, [part]: event.target.value || undefined }))}
                 >
-                  <option value="">From its id: {lookLabel(part, fromId[part])}</option>
+                  <option value="">{part === "ears" ? "Match coat" : "From its id"}: {lookLabel(part, fromId[part])}</option>
                   {(LOOK_PARTS[part].values as readonly string[]).map((value) => (
                     <option key={value} value={value}>
                       {lookLabel(part, value)}

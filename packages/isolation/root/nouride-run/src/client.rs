@@ -8,7 +8,7 @@
 use crate::frame::{self, read_frame, write_frame};
 use crate::landlock::Mode;
 use crate::request::{Op, Request};
-use crate::serve::{prepare, Settings};
+use crate::serve::{folder_op, forget_folders, prepare, Settings};
 use std::io::{self, Read, Write};
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::os::unix::net::UnixStream;
@@ -184,8 +184,10 @@ fn exec_here(settings: &Settings, request: &Request) -> i32 {
     let Some(service) = crate::account::lookup_user(&settings.service_user) else {
         return refused(&format!("the service user {} does not exist", settings.service_user));
     };
-    match prepare(settings, &service, 0, &request) {
-        Ok(becoming) => {
+    // Held until this process becomes the command: closed on exec.
+    let held = crate::removing::starting(&request.agent);
+    match held.and_then(|held| Ok((held, prepare(settings, &service, 0, &request)?))) {
+        Ok((_held, becoming)) => {
             let err = unsafe { becoming.become_and_exec() };
             eprintln!("nouride-run: {err}");
             if err.raw_os_error() == Some(libc::ENOENT) {
@@ -218,6 +220,28 @@ pub fn groups(target: &Target, agent: String, groups: Vec<String>) -> i32 {
     }
 }
 
+/// `made`: the daemon makes the agent again, or anew, and its starts are no longer refused for an earlier removal.
+pub fn made(target: &Target, agent: String) -> i32 {
+    let request = Request {
+        op: Some(Op::Made),
+        agent,
+        ..Default::default()
+    };
+    if target.local.is_some() {
+        return match crate::removing::made(&request.agent) {
+            Ok(()) => {
+                println!("made");
+                0
+            }
+            Err(reason) => refused(&reason),
+        };
+    }
+    match connect(target) {
+        Ok(stream) => converse(stream, &request, false, None),
+        Err(err) => refused(&err.to_string()),
+    }
+}
+
 /// `remove`: the agent's user gone, where the helper made it. Says `absent`, or `removed left=<n>`.
 pub fn remove(target: &Target, agent: String) -> i32 {
     let request = Request {
@@ -241,6 +265,7 @@ pub fn remove(target: &Target, agent: String) -> i32 {
             service_uid: service.uid,
             service_gid: service.gid,
             daemon_cgroup,
+            folders: Some(&|| forget_folders(settings, None, &request.agent)),
         };
         return match crate::account::remove_user(&request.agent, &at) {
             Ok(crate::account::Removed::Absent) => {
@@ -249,6 +274,29 @@ pub fn remove(target: &Target, agent: String) -> i32 {
             }
             Ok(crate::account::Removed::Gone { left }) => {
                 println!("removed left={left}");
+                0
+            }
+            Err(reason) => refused(&reason),
+        };
+    }
+    match connect(target) {
+        Ok(stream) => converse(stream, &request, false, None),
+        Err(err) => refused(&err.to_string()),
+    }
+}
+
+/// `grant`, `revoke`, `look`: a person's folder and the agent (`folders.rs`). Prints what the helper said.
+pub fn folder(target: &Target, op: Op, agent: String, argv: Vec<Vec<u8>>) -> i32 {
+    let request = Request {
+        op: Some(op),
+        agent,
+        argv,
+        ..Default::default()
+    };
+    if let Some(settings) = &target.local {
+        return match folder_op(settings, None, &request) {
+            Ok(said) => {
+                print!("{said}");
                 0
             }
             Err(reason) => refused(&reason),

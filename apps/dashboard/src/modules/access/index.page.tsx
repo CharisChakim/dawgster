@@ -100,9 +100,9 @@ export default function AccessPage({ search, onSearch }: { search: AccessSearch;
       />
 
       {access.error ? (
-        <Card title={unreachable ? "Nouride is not answering" : "Access control is off"}>
+        <Card title={unreachable ? "Dawgster is not answering" : "Access control is off"}>
           <p className="text-base-content/65 text-sm">
-            {unreachable ? `${access.error.message}. Whoever runs this server can check that Nouride is running.` : "Access control is not turned on for this server, so there is nothing to list."}
+            {unreachable ? `${access.error.message}. Whoever runs this server can check that Dawgster is running.` : "Access control is not turned on for this server, so there is nothing to list."}
           </p>
         </Card>
       ) : (
@@ -155,7 +155,7 @@ export default function AccessPage({ search, onSearch }: { search: AccessSearch;
           {opened.failed ? (
             <Card title="Which agents are open is not known">
               <p className="text-base-content/65 text-sm" data-open-unknown>
-                Nouride did not say which of your agents are open to everyone, so this page cannot leave their people out, and lists
+                Dawgster did not say which of your agents are open to everyone, so this page cannot leave their people out, and lists
                 nobody. Reload the page to try again.
               </p>
             </Card>

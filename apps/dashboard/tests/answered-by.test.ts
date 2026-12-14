@@ -155,7 +155,7 @@ describe("changing what answers an agent", () => {
     }
   });
 
-  test("a coding app Nouride cannot set to ask before a command says so beside it", async () => {
+  test("a coding app Dawgster cannot set to ask before a command says so beside it", async () => {
     const GROK = cli("grok", "Grok Build", [{ name: "default", signedIn: true, agents: [] }]);
     answer({ "/status": ok({ ...(STATUS as object), orchestrator: null }), ...CLIS, "/cli-accounts": ok({ clis: [{ ...CLAUDE, asks: true }, GROK] }), "/external-clis/grok/job": ok({ job: null }), ...BRAIN_PAGE });
     await renderPage("/agents/nouva/model", async (host) => {
@@ -163,7 +163,7 @@ describe("changing what answers an agent", () => {
       dialog(host)!.querySelector<HTMLButtonElement>('[data-kind="A coding app"]')!.click();
       await eventually(() => dialog(host)!.querySelector('[data-cli-choice="grok"]') !== null, 3_000, "the coding apps");
       const hint = (id: string) => dialog(host)!.querySelector(`[data-cli-choice="${id}"] [data-cli-no-ask]`)?.textContent ?? null;
-      expect(hint("grok")).toBe("Nouride cannot set Grok Build to ask before it runs a command: whether it asks is its own settings' choice.");
+      expect(hint("grok")).toBe("Dawgster cannot set Grok Build to ask before it runs a command: whether it asks is its own settings' choice.");
       expect(hint("claude-code")).toBeNull();
     });
   });

@@ -207,7 +207,7 @@ export default function WebSearchPage() {
           </div>
           {current.restartPending || saved ? (
             <div className="mt-4">
-              <RestartNeeded>the search tool is set up when Nouride starts</RestartNeeded>
+              <RestartNeeded>the search tool is set up when Dawgster starts</RestartNeeded>
             </div>
           ) : null}
         </Card>

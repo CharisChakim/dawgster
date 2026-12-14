@@ -12,4 +12,4 @@ export const byInstaller = (install: string): boolean => /^(npm|bun|pipx|uv|pip3
 
 /** What the orchestrator is asked, for the person to read and send: what to install. */
 export const setUpMessage = (name: string): string =>
-  `Please install ${name} on this server, with what Nouride needs to use it as an agent (its ACP adapter), and tell me when it is ready to sign in.`; // plain-words-ok: the agent is told what to install, in the words it knows
+  `Please install ${name} on this server, with what Dawgster needs to use it as an agent (its ACP adapter), and tell me when it is ready to sign in.`; // plain-words-ok: the agent is told what to install, in the words it knows

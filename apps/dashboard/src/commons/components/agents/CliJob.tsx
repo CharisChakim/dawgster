@@ -50,7 +50,7 @@ function jobStep(name: string, job: CliJobView): string {
   if (job.action === "uninstall") return job.phase === "removing" ? `Removing ${name} from this server.` : `Checking that ${name} is gone.`;
   const update = job.action === "update";
   if (job.phase === "installing") return update ? `Installing the new version of ${name}.` : `Installing ${name}.`;
-  return update ? `Checking that ${name} works with Nouride.` : `Checking that ${name} starts on this server.`;
+  return update ? `Checking that ${name} works with Dawgster.` : `Checking that ${name} starts on this server.`;
 }
 
 /** How it went, where something changed: the version the card shows now named, since "is updated" said to which of nothing. */

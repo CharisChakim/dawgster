@@ -1,41 +1,88 @@
 # Dawgster
 
-Dawgster runs personal AI agents on a homelab server. This development branch builds the web dashboard and the Bun runtime from a [Nouride](https://github.com/nouverse/nouride) code base. The Rust prototype is on [`main`](https://github.com/CharisChakim/dawgster/tree/main).
+Run a team of AI agents on your home server. Open the Office to see who is working, pick a dog to resume a conversation, or check the Inbox for decisions that need your attention.
+
+[Run locally](#run-from-source) · [Connect a model](#connect-a-model) · [Customize an agent](#customize-an-agent) · [Rust prototype](https://github.com/CharisChakim/dawgster/tree/main)
+
+![Dawgster Home showing Scout, the team list, Office and Inbox with sample data](./docs/preview/dawgster.png)
+
+You are on `dawgster-dev`, the Bun edition of Dawgster. It builds on [Nouride](https://github.com/nouverse/nouride) with a dashboard designed around personal agents. The Rust prototype on `main` has its own setup and data format.
 
 ## Run from source
 
-Use Git and Bun 1.4.4, the version pinned in [`.bun-version`](./.bun-version). Clone without submodules for the standalone build.
+Use Git and [Bun](https://bun.sh/) at the version in [`.bun-version`](./.bun-version). Choose a directory without spaces so the test scripts can find their files. The standard build needs no submodules.
 
 ```sh
-git clone --branch dawgster-dev --single-branch git@github.com:CharisChakim/dawgster.git dawgster-preview
-cd dawgster-preview
+git clone --branch dawgster-dev --single-branch https://github.com/CharisChakim/dawgster.git dawgster
+cd dawgster
 bun install --frozen-lockfile
 bun run build:dashboard
 NOURIDE_HOME="$PWD" HOST=127.0.0.1 PORT=18254 bun run start
 ```
 
-Open [the dashboard](http://127.0.0.1:18254/) on the server. On a fresh install, use the one-time password from the startup output to finish setup. In the wizard, connect a supported coding CLI or configure your own model endpoint. Pick a different port if another service already uses 18254.
+1. Open [Dawgster on this machine](http://127.0.0.1:18254/dashboard/). Use the initial password shown in the terminal and set your own password.
+2. Connect a provider and name your first agent. New installations suggest **Scout** as team lead. Existing agents keep their names and history.
+3. Choose **New chat**. Try asking Scout to plan a weekly homelab check. Use **History** to come back to it later.
 
-Use a separate checkout for this preview. `NOURIDE_HOME` puts its `.nouride/` data directory at the root of that checkout. The directory holds the configuration, database, Vault, and agent files. Keep it out of Git. [`config.example.toml`](./config.example.toml) lists available settings.
+The example listens on this machine only. For a remote server, keep it on loopback and use an SSH tunnel. From your computer, replace `user@server` with your SSH destination and run the following command, then open the same dashboard link.
 
-## Dashboard guide
+```sh
+ssh -N -L 18254:127.0.0.1:18254 user@server
+```
 
-| Where | What you can do |
-| --- | --- |
-| **Chats** | Open an agent's conversation history or start a new chat. Click the current model in the header to search the agent's catalog, choose a model, or change reasoning effort. The selection applies to the next message in that conversation. |
-| **Agents** | Open the **Files** tab to manage the agent's files, or **Look** to change its coat, clothing, and accessories. Office, chat avatars, and the mascot share the same character style. |
-| **Models** | Manage model endpoints and coding CLI accounts. When an account reports quota, its logo and rings appear in the desktop sidebar or mobile header. Open a ring to see the reset times and refresh the reading. |
-| **Usage** | Administrators can view recorded calls, tokens, and estimated API cost over 7 or 30 days. Filter by agent and inspect totals by agent, model, or day. |
-| **Workflows** and **Automations** | Build a workflow from a review or handoff template. Automations can run on a schedule, via webhook, or manually. Open a run to see its steps and approval requests. |
-| **Connectors** and **Vault** | Configure MCP tools and store credentials. Vault grants can be limited to named commands. All-command grants require separate system users for agents and an encryption key outside the installation. |
+Dawgster keeps the database, agent files, configuration and Vault under `.nouride/` in the directory set by `NOURIDE_HOME`. Give each install its own directory. Keep that directory private and back it up before upgrading. See [the configuration example](./config.example.toml) for available settings.
 
-The model picker follows the provider configured for the agent. Claude, OpenAI for Codex, Antigravity, and Grok have brand marks. Custom connections use a terminal icon. Two quota rings show the five-hour and weekly windows when both are reported. Quota support depends on the connected account.
+## Connect a model
 
-Open **What's new** in the sidebar for the Dawgster changelog. This preview is distributed as source. A Dawgster release channel and a multi-server switcher are still pending.
+| Connection | When to use it | What to do |
+| --- | --- | --- |
+| Coding app | You already use a supported provider CLI | Open **Models**, select the app and follow its sign in flow. Assign the account to an agent. |
+| Direct endpoint | You run a local model or have an API account | Add the endpoint and choose its model. API use may be billed separately from your subscription. |
+| Nougate | Several agents use a gateway profile | Connect an existing gateway or build the optional local gateway below. |
 
-## Verify a change
+Check what your provider allows for your account. A subscription does not automatically include API or gateway access. A quota ring shows the limits reported by the provider. Open the ring to see each window and its reset time, then choose **View account** for details. **Usage** shows recorded calls, tokens and estimated costs.
 
-Run the checks from a checkout path without spaces. Some upstream test scripts use the path directly from a file URL.
+Agents on a shared provider profile reuse a client. With the bundled gateway enabled, supported model requests go directly to its handler with the usual key checks. Remote gateways use HTTP. Coding apps run separately with their own session and permission boundaries. Dawgster can stop idle processes that support resuming a conversation. The first reply after a restart may take longer.
+
+<details>
+<summary>Build with the optional Nougate gateway</summary>
+
+This requires access to the pinned [Nougate](https://github.com/nouverse/nougate) submodule. From the repository root, run these commands.
+
+```sh
+git submodule update --init --depth=1 -- internals/nougate
+(cd internals/nougate && bun install --frozen-lockfile --ignore-scripts)
+(cd internals/nougate/apps/frontend && bun run build)
+bun run build:dashboard
+bun run scripts/build-binary.ts --require-gateway
+```
+
+Stop the source server before starting the packaged server with the same data directory.
+
+```sh
+NOURIDE_HOME="$PWD" HOST=127.0.0.1 PORT=18254 dist/nouride start
+```
+
+The executable keeps its original name for compatibility. Open **Models → Nougate** to enable the gateway, then select a gateway profile for the agents that should use it.
+
+</details>
+
+## Customize an agent
+
+Open **Agents**, select a teammate and choose **Look**. Preview the same dog at rest, waiting for you and asleep. The **Ears** menu offers Folded, Floppy and Upright pairs. Choose Mixed for one folded ear and one floppy ear, or Match coat to follow the pattern. Save to apply the look in chats and the Office.
+
+![Scout wearing floppy ears in the Look editor, with three pose previews](./docs/preview/appearance.png)
+
+## Working with your team
+
+* Search the sidebar by name or role. Pin frequent teammates or choose **Needs you** to see open questions. The pencil starts a new chat.
+* Press **Ctrl K** or **⌘ K** to find a tool or an agent. On a phone, open **More** and tap **Search**.
+* Open a page from a reply beside the conversation. Choose **Pin to Home** to keep a shortcut in this browser.
+* Start with a review or handoff template in **Workflows**. Use **Automations** to schedule runs and check their results.
+* Connect tools through **Connectors**. Limit Vault grants to the commands that need them.
+* Open **What’s new** for recent changes. **Full changelog** shows earlier notes and the running version.
+
+## Development
 
 ```sh
 bun run lint:check
@@ -43,8 +90,10 @@ bun run test
 bun run build:dashboard
 ```
 
-The runtime layout and test conventions follow [Nouride's architecture](./docs/ARCHITECTURE.md) and [contributing guide](./docs/CONTRIBUTING.md). [Nouride's upstream getting started guide](https://github.com/nouverse/nouride/blob/3b2b1767680a4c03a74b549650e8b5322786a3c8/GETTING_STARTED.md) covers its own installers and images. Use the source commands above for Dawgster.
+[Architecture](./docs/ARCHITECTURE.md) covers the runtime and module boundaries. The [contributing guide](./docs/CONTRIBUTING.md) covers testing. The upstream installers and images install Nouride. Use this branch’s source instructions for Dawgster.
 
 ## Licence and credits
 
-Dawgster's Bun preview is based on Nouride 0.8.63, copyright 2026 Nouverse Technologies. The [Functional Source License 1.1, ALv2 Future License](./LICENSE) applies and lists components with separate terms. Provider logo assets come from [Lobe Icons](https://github.com/lobehub/lobe-icons). Their [licence notice](./apps/dashboard/public/licenses/lobe-icons.txt) ships with the dashboard.
+Dawgster’s Bun edition is based on [Nouride 0.8.64](https://github.com/nouverse/nouride/tree/5ab528c68f068c231341282dededfc519bda8d5c), copyright 2026 Nouverse Technologies. See the [Functional Source License 1.1, ALv2 Future License](./LICENSE) and its notices for components with separate terms.
+
+[OpenBot](https://github.com/nightly-labs/openbot) inspired the sidebar and quota cards. Provider marks come from [Lobe Icons](https://github.com/lobehub/lobe-icons). The dashboard includes their [licence notice](./apps/dashboard/public/licenses/lobe-icons.txt).

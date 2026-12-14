@@ -58,17 +58,17 @@ describe("nouride setup with no API key", () => {
     // A person with a subscription and no API key had no answer to give the first question.
     const out = await said(["--yes", "--cli", "claude-code"]);
     expect(process.exitCode).toBeFalsy();
-    const written = (await pack("nourider")) ?? "";
+    const written = (await pack("scout")) ?? "";
     expect([written.includes('[external]\ncli = "claude-code"'), written.includes("[llm]")]).toEqual([true, false]);
     const config = await readTextFile(join(root, ".nouride", "config.toml"));
-    expect([config.includes('orchestrator = "nourider"'), config.includes("[providers")]).toEqual([true, false]);
-    expect(out).toContain("✓ agent nourider (answered by Claude Code, on your own subscription)");
+    expect([config.includes('orchestrator = "scout"'), config.includes("[providers")]).toEqual([true, false]);
+    expect(out).toContain("✓ agent scout (answered by Claude Code, on your own subscription)");
     expect(out).not.toContain("probing");
     // In the order they are run: Nouride first, then the CLI, then its sign-in.
     const next = out.slice(out.indexOf("next:"));
     expect(next.indexOf("nouride start")).toBeGreaterThan(-1);
     expect(next).toContain("nouride agents install claude-code   # once Nouride runs, where Claude Code is not on this machine yet");
-    expect(next).toContain("nouride agents login nourider   # sign in with your own subscription: it prints a link to open");
+    expect(next).toContain("nouride agents login scout   # sign in with your own subscription: it prints a link to open");
     expect(next.indexOf("nouride agents install")).toBeGreaterThan(next.indexOf("nouride start"));
     expect(next.indexOf("nouride agents login")).toBeGreaterThan(next.indexOf("nouride agents install"));
     // `nouride chat` is not next: nothing answers until the CLI is signed in.
@@ -87,7 +87,7 @@ describe("nouride setup with no API key", () => {
       const out = await said(["--yes", "--cli", named]);
       expect(process.exitCode).toBe(1);
       expect(out).toContain(`✗ coding cli must be one of claude-code, codex, antigravity, grok, got "${named}"`);
-      expect(await pack("nourider")).toBeNull();
+      expect(await pack("scout")).toBeNull();
       process.exitCode = 0;
     }
     expect(firstAgentClis(BUILT_IN_CLIS).map((row) => row.id)).toEqual(["claude-code", "codex", "antigravity", "grok"]);
@@ -101,7 +101,7 @@ describe("nouride setup with no API key", () => {
     // No key was given for the provider it named: refused, and no agent made on the CLI behind its back.
     expect(process.exitCode).toBe(1);
     expect(out).toContain("an api key is required");
-    expect(await pack("nourider")).toBeNull();
+    expect(await pack("scout")).toBeNull();
   });
 });
 
@@ -270,9 +270,9 @@ describe("nouride setup", () => {
     }
   });
 
-  // The owner, 2026-11-06: the first agent is a Nourider named Nourider, with the Nourider's headline and SOUL.md, made
+  // The owner, 2026-11-06: the first agent is Scout, with the Nourider's headline and SOUL.md, made
   // from a terminal as on the dashboard's wizard. A terminal's default was `nouva`, "You are a helpful assistant.".
-  test("asked nothing about the agent, it makes the wizard's: a Nourider named Nourider, with its headline and personality", async () => {
+  test("asked nothing about the agent, it makes the wizard's: Scout, with its headline and personality", async () => {
     const server = serveHttp({
       port: 0,
       hostname: "127.0.0.1",
@@ -284,9 +284,9 @@ describe("nouride setup", () => {
       expect(process.exitCode).toBeFalsy();
       const { presetOf } = await import("@/modules/setup/presets.ts");
       const pilot = presetOf("nourider");
-      const pack = join(root, ".nouride", "agents", "nourider");
+      const pack = join(root, ".nouride", "agents", "scout");
       const identity = await readTextFile(join(pack, "IDENTITY.md"));
-      expect(identity).toContain("- **Name:** Nourider");
+      expect(identity).toContain("- **Name:** Scout");
       expect(identity).toContain(`- **Headline:** ${pilot.headline}`);
       expect(await readTextFile(join(pack, "SOUL.md"))).toContain(pilot.soul);
       expect(await readTextFile(join(pack, "AGENTS.md"))).toContain(pilot.guidance);

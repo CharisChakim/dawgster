@@ -7,39 +7,32 @@
  */
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useShownMutation } from "@/commons/hooks/use-shown-mutation";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Check, Cpu, ExternalLink, Gauge, Plus, SquareTerminal, Trash2 } from "lucide-react";
+import { Cpu, ExternalLink, Gauge, Plus, SquareTerminal, Trash2 } from "lucide-react";
 import { api } from "@/commons/lib/api";
-import type { ProviderProfileView } from "@nouride/wire";
-import { Card, EmptyState, ErrorNote, Field, PageHeader } from "@/commons/components/ui/ui";
+import type { AgentSummary, ProviderProfileView } from "@nouride/wire";
+import { Card, EmptyState, ErrorNote, PageHeader } from "@/commons/components/ui/ui";
 import { useConfirm } from "@/commons/components/ui/confirm";
 import { gatewayPage, nougateConsoleUrl } from "@/commons/lib/bundled-gateway";
 import { useSaved } from "@/commons/hooks/use-saved";
-import { useProviderDraft } from "@/commons/hooks/use-provider-draft";
-import { ExtraHeaders } from "@/commons/components/providers/ExtraHeaders";
 import { Count, SegmentedTabs } from "@/commons/components/ui/SegmentedTabs";
 import { StickyBar } from "@/commons/components/ui/StickyBar";
 import { ModelTiersButton } from "./components/ModelTiers";
 import { OpenNougate, ProfileBadge } from "./components/ProviderState";
+import { ProviderForm } from "./components/ProviderForm";
+import { ConnectionPaths } from "./components/ConnectionPaths";
 import { CodingClis } from "./components/CodingClis";
 import { ProviderQuota } from "./components/ProviderQuota";
 import { ListLoading } from "@/commons/components/ui/Spinner";
 import { PAGE_ASKS } from "@/commons/components/agents/page-asks";
-import { KeyHints } from "@/commons/components/providers/KeyHints";
 
 /**
  * What an install with no model provider is told, where its agents answer through a coding CLI: that Nouride's own
  * work around them runs through the CLI as well, and the one thing nothing does, the answer while that CLI cannot.
  */
 const ON_SUBSCRIPTION =
-  "Your agents answer through their coding app, signed in with your own account. The rest of what Nouride does for them runs through it too, on the same plan: filing what they remember each night, learning a skill from their work, a helper's errand. With one subscription, nothing answers while the coding app is signed out or at its plan's limit.";
-
-const KINDS = [
-  { id: "anthropic", label: "Anthropic", baseUrl: "https://api.anthropic.com/v1" },
-  { id: "openai", label: "OpenAI-compatible", baseUrl: "https://api.openai.com/v1" },
-];
+  "Your agents answer through their coding app, signed in with your own account. Memory, skills and helper tasks can also use that plan. With one subscription, nothing answers while the coding app is signed out or at its plan's limit.";
 
 /**
  * `tab` and `cli`: where the address says the page is, the Coding CLIs and one of them open. `onWhere`: told as the
@@ -53,7 +46,7 @@ export default function ModelsPage({ tab, cli, account, onWhere }: { tab?: Where
   const providers = useQuery({ queryKey: ["providers"], queryFn: api.providers });
   const status = useQuery({ queryKey: ["status"], queryFn: api.status });
   const setup = useQuery({ queryKey: ["setup"], queryFn: api.setupState });
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<"direct" | "gateway" | null>(null);
   const [localSource, setLocalSource] = useState<Source>(tab ?? "providers");
   const source = onWhere ? tab ?? "providers" : localSource;
   const setSource = (next: Source) => {
@@ -76,7 +69,7 @@ export default function ModelsPage({ tab, cli, account, onWhere }: { tab?: Where
         // The Coding CLIs have their own ask, in their explanation: "to add a model" is the other tab's, and two on a screen say nothing of which asks what.
         {...(source === "providers" ? { ask: PAGE_ASKS.models } : {})}
         title={source === "quota" ? "Provider quota" : "Models"}
-        description={source === "quota" ? "How much of your connected subscriptions is left and when each limit resets." : "Manage the AI providers and coding CLIs your agents use."}
+        description={source === "quota" ? "How much of your connected subscriptions is left and when each limit resets." : "Connect an account, choose how your agents work, or check your remaining quota."}
         actions={
           source !== "providers" ? undefined : (
             <div className="flex flex-wrap items-center gap-2">
@@ -86,7 +79,7 @@ export default function ModelsPage({ tab, cli, account, onWhere }: { tab?: Where
               <button
                 type="button"
                 className="btn btn-primary btn-sm rounded-xl gap-2 shadow-xs active:scale-95 transition-all"
-                onClick={() => setAdding(true)}
+                onClick={() => setAdding("direct")}
               >
                 <Plus size={16} /> Add Provider
               </button>
@@ -126,11 +119,15 @@ export default function ModelsPage({ tab, cli, account, onWhere }: { tab?: Where
       {source === "quota" ? <ProviderQuota profiles={list} agents={agents} account={account} /> : null}
       {source === "clis" ? <CodingClis open={cli} onOpen={(open) => onWhere?.(open ? { tab: "clis", cli: open } : { tab: "clis" })} /> : null}
 
+      {source === "providers" && !adding && (
+        <ConnectionPaths bundled={gatewayPage(setup.data)} running={!!setup.data?.bundledGateway?.available}
+          onApps={() => setSource("clis")} onGateway={() => setAdding("gateway")} onProvider={() => setAdding("direct")} />
+      )}
       {source === "providers" && adding && (
-        <ProviderForm
-          onClose={() => setAdding(false)}
+        <ProviderForm key={adding} gateway={adding === "gateway"}
+          onClose={() => setAdding(null)}
           onSaved={() => {
-            setAdding(false);
+            setAdding(null);
             void refresh();
           }}
         />
@@ -153,8 +150,7 @@ export default function ModelsPage({ tab, cli, account, onWhere }: { tab?: Where
               key={profile.name}
               profile={profile}
               usedBy={(status.data?.agents ?? [])
-                .filter((agent) => agent.provider === profile.name)
-                .map((agent) => agent.id)}
+                .filter((agent) => agent.provider === profile.name)}
               onChanged={refresh}
             />
           ))}
@@ -172,7 +168,7 @@ function ProfileCard({
   onChanged,
 }: {
   profile: ProviderProfileView;
-  usedBy: string[];
+  usedBy: AgentSummary[];
   onChanged: () => void;
 }) {
   const [editing, setEditing] = useState(false);
@@ -195,7 +191,7 @@ function ProfileCard({
       title={profile.name}
       description={profile.baseUrl}
       actions={
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           {/*
             Only for a nougate reachable from wherever this page is open. The bundled gateway binds
             loopback and serves no console, so `nougateConsoleUrl` returns null for it rather than
@@ -228,7 +224,7 @@ function ProfileCard({
             type="button"
             className="btn btn-ghost btn-xs rounded-lg text-error hover:bg-error/10"
             disabled={usedBy.length > 0}
-            title={usedBy.length > 0 ? `Used by: ${usedBy.join(", ")}` : "Delete provider"}
+            title={usedBy.length > 0 ? `Used by: ${usedBy.map((agent) => agent.displayName || agent.id).join(", ")}` : "Delete provider"}
             aria-label={`Delete provider ${profile.name}`}
             onClick={async () => {
               const yes = await ask({
@@ -257,18 +253,18 @@ function ProfileCard({
           embedded
         />
       ) : (
-        <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3 text-sm">
+        <dl className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1fr_2fr] text-sm *:min-w-0">
           <div className="p-3 rounded-xl bg-base-200/40 border border-base-content/[0.05]">
             <dt className="text-[11px] font-bold uppercase tracking-wider text-base-content/65 mb-1 font-mono">
               Kind
             </dt>
-            <dd className="font-semibold capitalize text-base-content">{profile.kind}</dd>
+            <dd className="font-semibold text-base-content">{profile.kind === "openai" ? "OpenAI compatible" : "Anthropic"}</dd>
           </div>
           <div className="p-3 rounded-xl bg-base-200/40 border border-base-content/[0.05]">
             <dt className="text-[11px] font-bold uppercase tracking-wider text-base-content/65 mb-1 font-mono">
               Key Saved As
             </dt>
-            <dd className="font-mono text-xs text-base-content/85 font-medium">{profile.apiKeySecret}</dd>
+            <dd className="font-mono text-xs text-base-content/85 font-medium [overflow-wrap:anywhere]">{profile.apiKeySecret}</dd>
           </div>
           <div className="p-3 rounded-xl bg-base-200/40 border border-base-content/[0.05]">
             <dt className="text-[11px] font-bold uppercase tracking-wider text-base-content/65 mb-1 font-mono">
@@ -276,7 +272,14 @@ function ProfileCard({
             </dt>
             <dd className="font-medium">
               {usedBy.length > 0 ? (
-                <span className="text-primary font-semibold">{usedBy.join(", ")}</span>
+                <span className="flex flex-wrap gap-x-3">
+                  {usedBy.map((agent) => (
+                    <Link key={agent.id} to={agent.external ? "/agents/$agentId/cli" : "/agents/$agentId/model"} params={{ agentId: agent.id }}
+                      className="inline-flex min-h-9 items-center font-semibold text-secondary underline-offset-4 [overflow-wrap:anywhere] hover:underline">
+                      {agent.displayName || agent.id}
+                    </Link>
+                  ))}
+                </span>
               ) : (
                 <span className="text-base-content/65">No agent</span>
               )}
@@ -286,160 +289,6 @@ function ProfileCard({
       )}
       <ErrorNote error={remove.error} />
       {dialog}
-    </Card>
-  );
-}
-
-function ProviderForm({
-  existing,
-  onClose,
-  onSaved,
-  embedded = false,
-}: {
-  existing?: ProviderProfileView;
-  onClose: () => void;
-  onSaved: () => void;
-  embedded?: boolean;
-}) {
-  const draft = useProviderDraft({ name: existing?.name ?? "", kind: existing?.kind ?? "openai", baseUrl: existing?.baseUrl ?? KINDS[1]?.baseUrl ?? "", ...(existing ? { headers: existing.headers, saved: true } : {}) });
-  const { kind, setKind, name, setName, baseUrl, setBaseUrl } = draft;
-  const [apiKey, setApiKey] = useState("");
-
-  const probe = useShownMutation({ mutationFn: () => api.probe({ kind, baseUrl, apiKey }) });
-  const saved = useSaved();
-  const save = useShownMutation({
-    mutationFn: () =>
-      api.saveProviderProfile({
-        name,
-        kind,
-        baseUrl,
-        ...(apiKey.trim() ? { apiKey: apiKey.trim() } : {}),
-        headers: draft.sentHeaders(),
-      }),
-    onSuccess: (answer) => {
-      saved(answer, `Provider ${name}`, "The next call through it uses these.");
-      onSaved();
-    },
-  });
-
-  const body = (
-    <form
-      className="space-y-4"
-      onSubmit={(e) => {
-        e.preventDefault();
-        save.mutate();
-      }}
-    >
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Field
-          label="Name"
-          hint="How agents refer to it."
-        >
-          <input
-            className="input w-full rounded-xl text-sm"
-            value={name}
-            disabled={Boolean(existing)}
-            placeholder="e.g. anthropic-main, openai-default"
-            onChange={(e) => setName(e.target.value)}
-            required
-          />
-        </Field>
-
-        <Field label="Kind" hint="How Nouride talks to it.">
-          <select
-            className="select w-full rounded-xl text-sm"
-            value={kind}
-            onChange={(e) => {
-              const next = e.target.value as "openai" | "anthropic";
-              setKind(next);
-              const preset = KINDS.find((entry) => entry.id === next);
-              if (preset && !existing) setBaseUrl(preset.baseUrl);
-            }}
-          >
-            {KINDS.map((entry) => (
-              <option key={entry.id} value={entry.id}>
-                {entry.label}
-              </option>
-            ))}
-          </select>
-        </Field>
-      </div>
-
-      <Field label="Base URL">
-        <input
-          className="input w-full font-mono text-sm rounded-xl"
-          value={baseUrl}
-          onChange={(e) => setBaseUrl(e.target.value)}
-          placeholder="https://api.openai.com/v1"
-          required
-        />
-      </Field>
-
-      <Field
-        label="API Key"
-        hint={
-          existing
-            ? "Leave it empty to keep the key saved."
-            : "Kept safe on this server and never shown again."
-        }
-      >
-        <input
-          className="input w-full font-mono text-sm rounded-xl"
-          type="password"
-          autoComplete="off"
-          placeholder={existing ? "•••••••••••• (unchanged)" : ""}
-          value={apiKey}
-          onChange={(e) => setApiKey(e.target.value)}
-        />
-      </Field>
-
-      {/* Where a key comes from and what it costs; a line's "Use it" points the form at that service (`useProviderDraft`). */}
-      <KeyHints onUse={(hint) => draft.point({ kind: hint.kind, baseUrl: hint.baseUrl, name: hint.id, ...(hint.headers ? { headers: hint.headers } : {}) })} />
-      <ExtraHeaders value={draft.headers} onChange={draft.setHeaders} saved={Boolean(existing)} />
-
-      {probe.data && (
-        <div className={`alert ${probe.data.ok ? "alert-success bg-success/10 border-success/30 text-success" : "alert-error bg-error/10 border-error/30 text-error"} text-xs rounded-xl p-3`}>
-          {probe.data.ok ? (
-            <div className="flex items-center gap-2 font-medium">
-              <Check size={16} />
-              <span>Connected: it offers {probe.data.models.length} models.</span>
-            </div>
-          ) : (
-            <span>{probe.data.plain ?? probe.data.error ?? "It did not answer."}</span>
-          )}
-        </div>
-      )}
-      <ErrorNote error={save.error} />
-
-      <div className="flex flex-wrap items-center gap-2 pt-1">
-        <button
-          type="submit"
-          className="btn btn-primary btn-sm rounded-xl shadow-xs active:scale-95 transition-all"
-          disabled={save.isPending}
-        >
-          {save.isPending ? <span className="loading loading-spinner loading-xs" /> : null}
-          {existing ? "Save Changes" : "Add Profile"}
-        </button>
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm rounded-xl"
-          disabled={!apiKey.trim() || !baseUrl.trim() || probe.isPending}
-          onClick={() => probe.mutate()}
-        >
-          {probe.isPending ? <span className="loading loading-spinner loading-xs" /> : null}
-          Test Connection
-        </button>
-        <button type="button" className="btn btn-ghost btn-sm rounded-xl" onClick={onClose}>
-          Cancel
-        </button>
-      </div>
-    </form>
-  );
-
-  if (embedded) return body;
-  return (
-    <Card title="Add a Provider" className="border-primary/30 shadow-lg">
-      {body}
     </Card>
   );
 }

@@ -38,7 +38,7 @@ test("over Logs for someone who is not an admin, the page that holds the window:
 
 test("over Update for someone who is not an admin, with its card under Settings; an admin has neither", async () => {
   const me = WIRE["/auth/me"] as { user: Record<string, unknown> } & Record<string, unknown>;
-  const cards = (host: HTMLElement) => [...host.querySelectorAll('main a[href="/dashboard/update"]')].filter((a) => a.textContent?.includes("The newest version of Nouride")).length;
+  const cards = (host: HTMLElement) => [...host.querySelectorAll('main a[href="/dashboard/update"]')].filter((a) => a.textContent?.includes("Read what changed in Dawgster")).length;
   answer({ "/auth/me": { status: 200, body: { ...me, role: "operator", user: { ...me.user, role: "operator" } } } });
   let seen = { back: -1, tabs: -1, card: -1 };
   await renderPage("/update", async (host) => {
