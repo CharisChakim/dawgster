@@ -14,7 +14,8 @@ import { useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Cpu, Terminal, X } from "lucide-react";
 import type { AgentSummary } from "@nouride/wire";
 import { api } from "@/commons/lib/api";
-import { offeredProfiles } from "@/commons/lib/bundled-gateway";
+import { useProviderModels } from "@/modules/agents/lib/use-provider-models";
+import { modelChoiceIssue, offeredProfiles } from "@/commons/lib/bundled-gateway";
 import { chatModels } from "@/commons/lib/model-kind";
 import { CliWay, type ChosenCli } from "@/commons/components/agents/CliWay";
 import { Combobox } from "@/commons/components/ui/Combobox";
@@ -26,7 +27,7 @@ import { useWide } from "@/commons/hooks/use-wide";
 import { nougateStanding, ProviderWays } from "./NougateStanding";
 
 type Step = "kind" | "cli" | "model" | "check";
-type To = { kind: "cli"; cli: ChosenCli } | { kind: "model"; provider: string; model: string };
+type To = { kind: "cli"; cli: ChosenCli } | { kind: "model"; provider: string; model: string; shared?: boolean };
 
 /** What answers an agent now, as one line says it. */
 export function answeredByWords(agent: Pick<AgentSummary, "external" | "provider" | "model">): string {
@@ -53,6 +54,12 @@ export function ChangeAnsweredBy({ agent, onClose }: { agent: AgentSummary; onCl
   const change = useMutation({
     mutationFn: async (next: To) => {
       if (next.kind === "cli") return api.setAnsweredBy(agent.id, { cli: next.cli.cli, profile: next.cli.account });
+      // A sign-out can happen while the review step is open. Never detach the coding app on a stale choice.
+      if (next.shared) {
+        const listing = await api.providerModels(next.provider);
+        queryClient.setQueryData(["provider-models", next.provider], listing);
+        if (!listing.ok || !listing.models.includes(next.model)) throw new Error("This model is no longer connected. Go back and choose another model.");
+      }
       // Its model first: an agent made on a coding app alone has none, and is not left with nothing to answer it.
       if (agent.provider !== next.provider || agent.model !== next.model) await api.saveAgentModel(agent.id, { provider: next.provider, model: next.model });
       return agent.external ? api.setAnsweredBy(agent.id, { cli: null }) : { ok: true as const };
@@ -103,8 +110,8 @@ export function ChangeAnsweredBy({ agent, onClose }: { agent: AgentSummary; onCl
         <div ref={setBody} className="-mr-2 min-h-0 flex-1 space-y-4 overflow-y-auto pr-2" data-dialog-body>
         {step === "kind" ? (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Kind icon={<Terminal size={16} aria-hidden="true" />} title="A coding app" words="Claude Code, Codex and the others, on a subscription." now={agent.external !== undefined} onPick={() => setStep("cli")} />
-            <Kind icon={<Cpu size={16} aria-hidden="true" />} title="A model" words="A model provider with an API key, or Nougate." now={agent.external === undefined} onPick={() => setStep("model")} />
+            <Kind icon={<Terminal size={16} aria-hidden="true" />} title="A coding app" words="Use the app’s own tools and sign in with your subscription." now={agent.external !== undefined} onPick={() => setStep("cli")} />
+            <Kind icon={<Cpu size={16} aria-hidden="true" />} title="A model" words="Share Nougate across agents or connect directly to a provider." now={agent.external === undefined} onPick={() => setStep("model")} />
           </div>
         ) : null}
 
@@ -121,8 +128,8 @@ export function ChangeAnsweredBy({ agent, onClose }: { agent: AgentSummary; onCl
         {step === "model" ? (
           <ModelStep
             agent={agent}
-            onReady={(provider, model) => {
-              setTo({ kind: "model", provider, model });
+            onReady={(provider, model, shared) => {
+              setTo({ kind: "model", provider, model, shared });
               setStep("check");
             }}
           />
@@ -136,6 +143,7 @@ export function ChangeAnsweredBy({ agent, onClose }: { agent: AgentSummary; onCl
               <span>{toWords(to)}</span>
             </p>
             <div className="text-base-content/75 space-y-1 text-sm">
+              {to.kind === "model" && to.shared && <p>Nougate sends this agent’s messages to the selected provider. Check the account and its pricing before switching.</p>}
               <p>Stays: its chats, its memory, its files and its skills.</p>
               {agent.external && !(to.kind === "cli" && to.cli.cli === agent.external.cli) ? (
                 <p>Not carried over: what {agent.external.name ?? agent.external.cli} itself remembered of its sessions.</p>
@@ -168,15 +176,19 @@ function Kind({ icon, title, words, now, onPick }: { icon: React.ReactNode; titl
 }
 
 /** A provider and a model: the agent's own where it has them, since one that ran on a model once keeps its settings. */
-function ModelStep({ agent, onReady }: { agent: AgentSummary; onReady: (provider: string, model: string) => void }) {
+function ModelStep({ agent, onReady }: { agent: AgentSummary; onReady: (provider: string, model: string, shared: boolean) => void }) {
   const wide = useWide();
   const providers = useQuery({ queryKey: ["providers"], queryFn: api.providers, retry: false });
-  const profiles = offeredProfiles(providers.data?.providers ?? [], agent.provider || undefined).filter((one) => one.hasCredential);
+  const profiles = offeredProfiles(providers.data?.providers ?? []).filter((one) => one.hasCredential);
   const [provider, setProvider] = useState<string | null>(null);
   const [model, setModel] = useState<string | null>(null);
   const currentProvider = provider ?? (profiles.some((one) => one.name === agent.provider) ? agent.provider : (profiles[0]?.name ?? ""));
   const currentModel = model ?? (currentProvider === agent.provider ? (agent.model ?? "") : "");
-  const list = useQuery({ queryKey: ["provider-models", currentProvider], queryFn: () => api.providerModels(currentProvider), enabled: currentProvider !== "", staleTime: 5 * 60 * 1000 });
+  const selected = profiles.find((one) => one.name === currentProvider);
+  const shared = selected?.bundled === "ready";
+  const list = useProviderModels(selected);
+  const issue = modelChoiceIssue(selected, currentModel, list);
+  const ready = !!selected && !!currentModel.trim() && !issue;
 
   if (providers.isPending) return <p className="text-base-content/65 text-sm">Looking at your model providers…</p>;
   if (profiles.length === 0) {
@@ -199,7 +211,7 @@ function ModelStep({ agent, onReady }: { agent: AgentSummary; onReady: (provider
       className="space-y-4"
       onSubmit={(event) => {
         event.preventDefault();
-        if (currentProvider && currentModel.trim()) onReady(currentProvider, currentModel.trim());
+        if (ready) onReady(currentProvider, currentModel.trim(), shared);
       }}
     >
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -215,16 +227,17 @@ function ModelStep({ agent, onReady }: { agent: AgentSummary; onReady: (provider
           >
             {profiles.map((one) => (
               <option key={one.name} value={one.name}>
-                {one.name}
+                {one.name}{one.bundled === "ready" ? " · Shared Nougate" : ""}
               </option>
             ))}
           </select>
         </Field>
-        <Field label="Model Name" hint="Search or enter a model name this provider takes.">
+        <Field label="Model Name" hint={shared ? "Models from connected accounts." : "Search or enter a model name this provider takes."}>
           <Combobox options={list.data?.ok ? chatModels(list.data.models) : []} loading={list.isLoading} value={currentModel} onChange={setModel} listOnPress={wide} />
         </Field>
       </div>
-      <button type="submit" className="btn btn-primary btn-sm w-full rounded-xl font-semibold" disabled={!currentProvider || !currentModel.trim()}>
+      {shared && <p className="text-base-content/75 text-sm" role="status">{issue ?? "Shared Nougate runs in Dawgster. This agent won’t need its own coding app."}</p>}
+      <button type="submit" className="btn btn-primary btn-sm w-full rounded-xl font-semibold" disabled={!ready}>
         Continue
       </button>
     </form>

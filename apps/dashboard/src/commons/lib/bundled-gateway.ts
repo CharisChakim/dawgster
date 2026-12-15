@@ -100,6 +100,23 @@ export function nougateConsoleUrl(baseUrl: string): string | null {
  * on with an account signed in there. Off, it would be picked first on a new install (it is listed first) and answer
  * nothing. The one the agent is on now stays, so its page shows what it uses.
  */
-export function offeredProfiles<T extends { name: string; bundled?: "off" | "no-account" | "ready" }>(profiles: readonly T[], current?: string): T[] {
-  return profiles.filter((profile) => !profile.bundled || profile.bundled === "ready" || profile.name === current);
+export function offeredProfiles<T extends { name: string; hasCredential?: boolean; bundled?: "off" | "no-account" | "ready" }>(profiles: readonly T[], current?: string): T[] {
+  const visible = profiles.filter((profile) => !profile.bundled || (profile.bundled === "ready" && profile.hasCredential !== false) || profile.name === current);
+  if (current) return visible;
+  // Sort a copy so opening a picker never changes the order of the provider settings.
+  return visible.sort((a, b) => Number(b.bundled === "ready") - Number(a.bundled === "ready"));
+}
+
+/** A shared route must belong to a connected account. Direct providers still accept unlisted model IDs. */
+export function modelChoiceIssue(
+  profile: { bundled?: "off" | "no-account" | "ready"; hasCredential: boolean } | undefined,
+  model: string,
+  listing: { isFetching: boolean; isError: boolean; data?: { ok: boolean; models: string[] } },
+): string | null {
+  if (!profile?.bundled) return null;
+  if (profile.bundled !== "ready" || !profile.hasCredential) return "Check the connection in Models before choosing a model.";
+  if (listing.isFetching) return "Checking connected models…";
+  if (listing.isError || !listing.data?.ok) return "Could not check Nougate. Open Models to check the connection.";
+  if (!listing.data.models.length) return "No models connected. Open Models to check your Nougate account.";
+  return model.trim() && !listing.data.models.includes(model.trim()) ? "Choose a connected model from the list." : null;
 }

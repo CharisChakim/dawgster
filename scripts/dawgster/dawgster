@@ -1,0 +1,33 @@
+#!/bin/sh
+set -eu
+umask 077
+export DAWGSTER_DESKTOP=1
+app=$(dirname "$(readlink -f "$0")")
+if [ "${1:-}" = uninstall ]; then exec sh "$app/remove.sh" --uninstall; fi
+export NOURIDE_HOME="$HOME/.local/share/dawgster"
+export HOST=127.0.0.1 PORT=18254 NOURIDE_PORT=18254
+unset NOURIDE_CONFIG NOURIDE_DATA_DIR NOURIDE_AGENTS_DIR NOUGATE_HOME NOUGATE_IN_PROCESS
+mkdir -p "$NOURIDE_HOME/.nouride"
+cd "$NOURIDE_HOME"
+if [ ! -e .nouride/config.toml ] && [ ! -e .nouride/data ] && [ ! -e config.toml ]; then
+  (set -C; printf '[nougate]\nin_process = true\n' >.nouride/config.toml)
+fi
+if [ "$#" = 0 ]; then set -- start; fi
+if [ "$1" = start ]; then
+  echo "Dawgster   http://127.0.0.1:18254/dashboard/"
+  echo "Keep this window open. Press Ctrl+C to stop."
+  if [ -z "${DAWGSTER_NO_OPEN:-}" ] && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && command -v curl >/dev/null && command -v xdg-open >/dev/null; then
+    pid=$$
+    (
+      for n in $(seq 1 30); do
+        sleep 1
+        kill -0 "$pid" || exit 0
+        if curl --noproxy '*' --max-time 2 -fsS http://127.0.0.1:18254/dashboard/ | grep -qi Dawgster; then
+          xdg-open http://127.0.0.1:18254/dashboard/
+          break
+        fi
+      done
+    ) </dev/null >/dev/null 2>&1 &
+  fi
+fi
+exec "$app/dawgster-bin" "$@"

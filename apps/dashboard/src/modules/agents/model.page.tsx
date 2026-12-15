@@ -8,7 +8,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useShownMutation } from "@/commons/hooks/use-shown-mutation";
 import { useState } from "react";
 import { Check, RefreshCw, Sparkles } from "lucide-react";
-import { offeredProfiles } from "@/commons/lib/bundled-gateway";
+import { useProviderModels } from "@/modules/agents/lib/use-provider-models";
+import { modelChoiceIssue, offeredProfiles } from "@/commons/lib/bundled-gateway";
 import { api } from "@/commons/lib/api";
 import { canWrite, useMe } from "@/commons/lib/session";
 import { Card, ErrorNote, Field } from "@/commons/components/ui/ui";
@@ -53,23 +54,19 @@ export default function AgentModelPage({ agentId }: { agentId: string }) {
     },
   });
 
-  const modelList = useQuery({
-    queryKey: ["provider-models", currentProvider],
-    queryFn: () => api.providerModels(currentProvider),
-    enabled: !!currentProvider,
-    staleTime: 5 * 60 * 1000,
-    retry: false,
-  });
+  const modelList = useProviderModels(profile);
 
   const fetchModels = useMutation({
-    mutationFn: () => api.providerModels(currentProvider),
-    onSuccess: (data) => {
-      queryClient.setQueryData(["provider-models", currentProvider], data);
+    mutationFn: (name: string) => api.providerModels(name),
+    onSuccess: (data, name) => {
+      queryClient.setQueryData(["provider-models", name], data);
     },
   });
 
   const models = modelList.data?.ok ? chatModels(modelList.data.models) : [];
+  const issue = modelChoiceIssue(profile, currentModel, modelList);
   const dirty = currentProvider !== agent?.provider || currentModel !== agent?.model;
+  const canSave = editable && dirty && !!profile && !!currentModel.trim() && !issue && !save.isPending;
 
   return (
     <div className="space-y-6">
@@ -87,7 +84,7 @@ export default function AgentModelPage({ agentId }: { agentId: string }) {
           className="space-y-5"
           onSubmit={(e) => {
             e.preventDefault();
-            if (dirty) save.mutate();
+            if (canSave) save.mutate();
           }}
         >
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -99,12 +96,12 @@ export default function AgentModelPage({ agentId }: { agentId: string }) {
                 className="select w-full rounded-xl text-sm"
                 value={currentProvider}
                 disabled={!editable}
-                onChange={(e) => setProvider(e.target.value)}
+                onChange={(e) => { setProvider(e.target.value); setModel(e.target.value === agent?.provider ? null : ""); }}
               >
                 {profiles.length === 0 && <option value={currentProvider}>{currentProvider}</option>}
                 {profiles.map((entry) => (
                   <option key={entry.name} value={entry.name}>
-                    {entry.name} {entry.hasCredential ? "" : "(No API key)"}
+                    {entry.name}{entry.bundled === "ready" ? " · Shared Nougate" : ""} {entry.hasCredential ? "" : "(No API key)"}
                   </option>
                 ))}
               </select>
@@ -125,25 +122,26 @@ export default function AgentModelPage({ agentId }: { agentId: string }) {
 
           <AgentWindow agent={agent} />
 
-          {profile && !profile.hasCredential && (
+          {!issue && profile && !profile.hasCredential && (
             <div className="alert alert-warning bg-warning/10 border border-warning/30 text-warning text-xs rounded-xl p-3">
               <span>This provider has no API key yet. Add one on the Models page.</span>
             </div>
           )}
 
-          {modelList.data && !modelList.data.ok && (
+          {!issue && modelList.data && !modelList.data.ok && (
             <p className="text-base-content/65 text-xs">
               Could not list its models ({modelList.data.plain ?? modelList.data.error ?? "no answer"}). You can type the model's exact name instead.
             </p>
           )}
 
+          {issue && <p role="status" className="text-sm text-base-content/75">{issue}</p>}
           <ErrorNote error={save.error} />
 
           <div className="flex flex-wrap items-center gap-3 pt-2">
             <button
               type="submit"
               className="btn btn-primary btn-sm rounded-xl gap-1.5 shadow-xs active:scale-95 transition-all"
-              disabled={!editable || !dirty || save.isPending}
+              disabled={!canSave}
             >
               {save.isPending ? <span className="loading loading-spinner loading-xs" /> : <Sparkles size={14} />}
               Save & Reload
@@ -152,7 +150,7 @@ export default function AgentModelPage({ agentId }: { agentId: string }) {
               type="button"
               className="btn btn-ghost btn-sm rounded-xl gap-2 font-medium active:scale-95 transition-all"
               disabled={!profile || fetchModels.isPending}
-              onClick={() => fetchModels.mutate()}
+              onClick={() => fetchModels.mutate(currentProvider)}
             >
               {fetchModels.isPending ? (
                 <span className="loading loading-spinner loading-xs" />

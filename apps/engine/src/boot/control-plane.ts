@@ -303,7 +303,7 @@ export async function startControlPlane(deps: {
         // build actually has — including one added after this line was written.
         builtinToolNames: () => [...builtinTools.keys(), ...TURN_GIVEN_TOOLS],
         ...(deps.state ? { state: deps.state } : {}),
-        ...(deps.gateway ? { bundledGateway: () => deps.gateway?.current() ?? null } : {}),
+        ...(deps.gateway ? { bundledGateway: () => deps.gateway?.current() ?? null, gatewayCarried: deps.gateway.carried } : {}),
       })
     : undefined;
 
@@ -499,7 +499,11 @@ export async function startControlPlane(deps: {
  * it is bound to every interface, its LAN addresses too — found on a Pi installed with `--host 0.0.0.0`:
  * the banner said only `http://localhost:18254`, which no other device can open.
  */
-function firstRunUrls(dashboard: { host: string; publicUrl: string }, port: number): { url: string; alsoAt?: string[] } {
+function firstRunUrls(dashboard: { host: string; publicUrl: string }, port: number): { url: string; alsoAt?: string[]; desktop?: boolean } {
+  // Use the launcher's origin so the browser opens the same session as the link in the terminal.
+  if (process.env.DAWGSTER_DESKTOP === "1" && dashboard.host === "127.0.0.1") {
+    return { desktop: true, url: `http://127.0.0.1:${port}/dashboard/` };
+  }
   const overview = dashboardLink(dashboard, { kind: "overview" });
   if (overview) return { url: overview };
   const url = `http://localhost:${port}/dashboard/`;

@@ -120,7 +120,7 @@ export default function ModelsPage({ tab, cli, account, onWhere }: { tab?: Where
       {source === "clis" ? <CodingClis open={cli} onOpen={(open) => onWhere?.(open ? { tab: "clis", cli: open } : { tab: "clis" })} /> : null}
 
       {source === "providers" && !adding && (
-        <ConnectionPaths bundled={gatewayPage(setup.data)} running={!!setup.data?.bundledGateway?.available}
+        <ConnectionPaths bundled={gatewayPage(setup.data)} running={!!setup.data?.bundledGateway?.available} ready={list.some((p) => p.bundled === "ready" && p.hasCredential)}
           onApps={() => setSource("clis")} onGateway={() => setAdding("gateway")} onProvider={() => setAdding("direct")} />
       )}
       {source === "providers" && adding && (

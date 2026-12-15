@@ -221,6 +221,10 @@ test("Nougate's page is opened from Models whenever the build carries it, not fr
   expect(page).toMatch(/>Off</);
   expect(page).not.toContain("No Key Set");
   expect(await models(OFF, [{ ...off, bundled: "no-account" }])).toContain("No account");
+  const ready = await models(ON, [{ ...off, bundled: "ready", hasCredential: true }]);
+  expect(ready).toContain("Shared Nougate");
+  expect(ready).toContain("Choose a connected model in the agent");
+  expect(ready).not.toContain("Add an account to Nougate");
 });
 
 test("a container under the image's old name is told the new one, and a dismissed notice stays dismissed for the session", async () => {

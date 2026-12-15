@@ -2,7 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useShownMutation } from "@/commons/hooks/use-shown-mutation";
 import { HeadlineField } from "@/commons/components/ui/HeadlineField";
 import { useEffect, useRef, useState } from "react";
-import { offeredProfiles } from "@/commons/lib/bundled-gateway";
+import { useProviderModels } from "@/modules/agents/lib/use-provider-models";
+import { modelChoiceIssue, offeredProfiles } from "@/commons/lib/bundled-gateway";
 import { api } from "@/commons/lib/api";
 import { Card, ErrorNote, Field } from "@/commons/components/ui/ui";
 import { Combobox } from "@/commons/components/ui/Combobox";
@@ -110,19 +111,14 @@ export function NewAgentForm({
     setProvider((profiles.find((entry) => entry.hasCredential) ?? profiles[0])!.name);
   }, [profiles, provider]);
 
-  const modelList = useQuery({
-    queryKey: ["provider-models", provider],
-    queryFn: () => api.providerModels(provider),
-    enabled: !!provider,
-    staleTime: 5 * 60 * 1000,
-    retry: false,
-  });
+  const modelList = useProviderModels(cli ? undefined : profile);
   const models = modelList.data?.ok ? chatModels(modelList.data.models) : [];
 
   // The daemon's own rule for an id (`setup/service.ts`), so the button says what the save would refuse.
   const idOk = /^[a-z][a-z0-9-]{1,31}$/.test(id.trim().toLowerCase());
   // Nothing to send until it has an id, a name and a model: Create was pressed on an empty form.
-  const ready = idOk && displayName.trim() !== "" && (cli !== null ? /^[a-z0-9][a-z0-9-]{0,23}$/.test(account) : model.trim() !== "");
+  const issue = modelChoiceIssue(profile, model, modelList);
+  const ready = idOk && displayName.trim() !== "" && (cli !== null ? /^[a-z0-9][a-z0-9-]{0,23}$/.test(account) : !!profile && !issue && model.trim() !== "");
 
   const create = useShownMutation({
     mutationFn: () =>
@@ -152,7 +148,7 @@ export function NewAgentForm({
         className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
-          create.mutate();
+          if (ready && !create.isPending) create.mutate();
         }}
       >
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -198,12 +194,12 @@ export function NewAgentForm({
               <select
                 className="select w-full rounded-xl text-sm"
                 value={provider}
-                onChange={(e) => setProvider(e.target.value)}
+                onChange={(e) => { setProvider(e.target.value); setModel(""); }}
               >
                 {profiles.length === 0 && <option value="">No provider set up</option>}
                 {profiles.map((entry) => (
                   <option key={entry.name} value={entry.name}>
-                    {entry.name} {entry.hasCredential ? "" : "(No API key)"}
+                    {entry.name}{entry.bundled === "ready" ? " · Shared Nougate" : ""} {entry.hasCredential ? "" : "(No API key)"}
                   </option>
                 ))}
               </select>
@@ -213,13 +209,14 @@ export function NewAgentForm({
             <ModelName models={models} loading={modelList.isLoading} value={model} onChange={setModel} />
           </div>
 
-          {profile && !profile.hasCredential && (
+          {issue && <p role="status" className="text-sm text-base-content/75">{issue}</p>}
+          {!issue && profile && !profile.hasCredential && (
             <div className="alert alert-warning bg-warning/10 border border-warning/30 text-warning text-xs rounded-xl p-3">
               <span>This provider has no API key yet. Add one on the Models page.</span>
             </div>
           )}
 
-          {modelList.data && !modelList.data.ok && (
+          {!issue && modelList.data && !modelList.data.ok && (
             <p className="text-base-content/65 text-xs">
               Could not list its models ({modelList.data.plain ?? modelList.data.error ?? "no answer"}). Type the model's exact
               name instead; any name is accepted.

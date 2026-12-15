@@ -2,11 +2,43 @@
 
 Run a team of AI agents on your home server. Open the Office to see who is working, pick a dog to resume a conversation, or check the Inbox for decisions that need your attention.
 
-[Run locally](#run-from-source) · [Connect a model](#connect-a-model) · [Customize an agent](#customize-an-agent) · [Rust prototype](https://github.com/CharisChakim/dawgster/tree/main)
+[Install Dawgster](#install-dawgster) · [Run from source](#run-from-source) · [Connect a model](#connect-a-model) · [Customize an agent](#customize-an-agent) · [Rust prototype](https://github.com/CharisChakim/dawgster/tree/main)
 
 ![Dawgster Home showing Scout, the team list, Office and Inbox with sample data](./docs/preview/dawgster.png)
 
 You are on `dawgster-dev`, the Bun edition of Dawgster. It builds on [Nouride](https://github.com/nouverse/nouride) with a dashboard designed around personal agents. The Rust prototype on `main` has its own setup and data format.
+
+## Install Dawgster
+
+The desktop packages include the dashboard, runtime, skills and Nougate. You do not need Docker, Bun or a separate gateway. Both packages install for your user account. Close Dawgster before installing an update.
+
+**Windows x64**. Open `Dawgster-Windows-x64.exe` on Windows 10 or 11. Select **Open Dawgster** at the end of setup. You can reopen it from Start. The installer is unsigned. Compare the result of `Get-FileHash .\Dawgster-Windows-x64.exe` in PowerShell with the supplied `SHA256SUMS.txt` before running it.
+
+**Linux x64**. Use a Linux desktop or server with glibc. Open a terminal in the download directory. Compare the first command’s output with `SHA256SUMS.txt`, then install and start Dawgster.
+
+```sh
+sha256sum Dawgster-Linux-x64.run
+sh Dawgster-Linux-x64.run
+"$HOME/.local/bin/dawgster"
+```
+
+Keep the terminal open. Sign in at [your dashboard](http://127.0.0.1:18254/dashboard/) with the username and temporary password shown there. Change the password when prompted. Press Ctrl+C to stop the server.
+
+New desktop installations start Nougate on the same computer. Open **Models** to connect an account. Dawgster suggests a connected gateway profile for new agents. You can choose a direct endpoint or a coding app instead. Installing an update keeps your existing settings. The dashboard and gateway use local ports `18254` and `18256`.
+
+To remove the app, use Windows **Installed apps** or run `"$HOME/.local/bin/dawgster" uninstall` on Linux. Both leave your agents, settings and history in place. Back up the data folder before upgrading.
+
+* Windows uses `%LOCALAPPDATA%\Dawgster\Data`.
+* Linux uses `~/.local/share/dawgster`.
+
+<details>
+<summary>Build both installers from source</summary>
+
+Use Linux x64 with Git, the pinned Bun version, Python 3, Bash, GNU coreutils, tar, gzip and NSIS. Install the workspace dependencies and build the Nougate frontend as described below. Run `bash scripts/dawgster/package.sh` from the repository root. The script builds both executables and writes the installers and SHA256 checksums to `dist/installers/`. The first Windows build downloads the matching runtime.
+
+To test a package, install it in a clean user account, connect a local test model and send a chat. Close the app, install the same package again, and confirm the agent can continue the chat. Uninstall and check that the data directory remains.
+
+</details>
 
 ## Run from source
 
@@ -38,7 +70,7 @@ Dawgster keeps the database, agent files, configuration and Vault under `.nourid
 | --- | --- | --- |
 | Coding app | You already use a supported provider CLI | Open **Models**, select the app and follow its sign in flow. Assign the account to an agent. |
 | Direct endpoint | You run a local model or have an API account | Add the endpoint and choose its model. API use may be billed separately from your subscription. |
-| Nougate | Several agents use a gateway profile | Connect an existing gateway or build the optional local gateway below. |
+| Nougate | Several agents use a gateway profile | Use the gateway included with the desktop installer, connect an existing server or build the optional gateway below. |
 
 Check what your provider allows for your account. A subscription does not automatically include API or gateway access. A quota ring shows the limits reported by the provider. Open the ring to see each window and its reset time, then choose **View account** for details. **Usage** shows recorded calls, tokens and estimated costs.
 
@@ -90,7 +122,7 @@ bun run test
 bun run build:dashboard
 ```
 
-[Architecture](./docs/ARCHITECTURE.md) covers the runtime and module boundaries. The [contributing guide](./docs/CONTRIBUTING.md) covers testing. The upstream installers and images install Nouride. Use this branch’s source instructions for Dawgster.
+[Architecture](./docs/ARCHITECTURE.md) covers the runtime and module boundaries. The [contributing guide](./docs/CONTRIBUTING.md) covers testing. The upstream installers and images install Nouride. Use the [Dawgster packages](#install-dawgster) or build this branch from source.
 
 ## Licence and credits
 

@@ -1,8 +1,8 @@
 import { ArrowUpRight, KeyRound, Network, Terminal } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 
-export function ConnectionPaths({ bundled, running, onApps, onGateway, onProvider }: {
-  bundled: boolean; running: boolean; onApps: () => void; onGateway: () => void; onProvider: () => void;
+export function ConnectionPaths({ bundled, running, ready, onApps, onGateway, onProvider }: {
+  bundled: boolean; running: boolean; ready: boolean; onApps: () => void; onGateway: () => void; onProvider: () => void;
 }) {
   const tile = "workspace-control flex min-w-0 flex-col items-start gap-2 rounded-2xl border border-base-content/10 bg-base-100 p-4 text-left hover:border-secondary/40";
   return (
@@ -16,8 +16,8 @@ export function ConnectionPaths({ bundled, running, onApps, onGateway, onProvide
         {bundled ? (
           <Link to="/llm-gateway" className={tile}>
             <Network size={21} className="text-secondary" aria-hidden="true" />
-            <strong className="flex flex-wrap items-center gap-2">Nougate <span className="badge badge-sm font-mono">{running ? "On" : "Off"}</span></strong>
-            <span className="text-sm leading-relaxed text-base-content/75">Share one connection across agents. Check that your plan allows access through Nougate.</span>
+            <strong className="flex flex-wrap items-center gap-2">Shared Nougate <span className="badge badge-sm font-mono">{!running ? "Off" : ready ? "Ready" : "On"}</span></strong>
+            <span className="text-sm leading-relaxed text-base-content/75">{!running ? "Turn on Nougate to share one connection across agents. Check that your plan allows it." : ready ? "Choose a connected model in the agent’s settings. Agents share one process on this server." : "Add an account to Nougate to make its models available to agents."}</span>
           </Link>
         ) : (
           <button type="button" onClick={onGateway} data-connect-gateway="" className={tile}>

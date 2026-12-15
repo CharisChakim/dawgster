@@ -35,7 +35,7 @@ export const BUDGET: Record<string, Budget> = {
     why: "the dashboard chat's routes together: upload, send with its page and model, live with a running call's line, transcripts with asked agents' answers, files, delete, each held to its type and owner",
   },
   "apps/engine/src/modules/external-agents/index.ts": {
-    lines: 756,
+    lines: 745,
     why: "the idle sweep retains a warm worker per CLI, shortens resumable sessions under memory pressure and leaves active turns and background work alone",
   },
   "apps/engine/src/modules/external-agents/runner.ts": {
@@ -112,8 +112,8 @@ export const BUDGET: Record<string, Budget> = {
     why: "the one place a message's files become what the agent gets (stored, shown, described, heard, transcribed, or put in a CLI's folder) and the note that says which, so note and parts agree",
   },
   "scripts/build/core.ts": {
-    lines: 435,
-    why: "the release build in the order a tarball is made: compile, check what is embedded, stage what goes beside the binary, pack, say what was built; staging is the seam; a Mac's own SQLite staged as lib/",
+    lines: 446,
+    why: "Windows desktop uses the same temporary plugin links, compiler flags and inclusion checks as the server. Each installer stages its own files outside this module.",
   },
   "scripts/check-sql.ts": {
     lines: 503,
@@ -128,8 +128,8 @@ export const BUDGET: Record<string, Budget> = {
 /** Test files over `MAX_TEST_CODE_LINES`; new cases go in a file of their own. */
 export const TEST_BUDGET: Record<string, Budget> = {
   "apps/engine/tests/external-agents/runner.test.ts": {
-    lines: 1_323,
-    why: "one fake CLI setup exercises turns, account limits and tools, including the two agent idle sweep, independent sessions, resumption and protected commands",
+    lines: 1_346,
+    why: "the same CLI fixture checks active holds, background commands and session recovery when an agent moves to a shared model and back",
   },
   "apps/engine/tests/pipeline/pipeline.test.ts": {
     lines: 3_853,

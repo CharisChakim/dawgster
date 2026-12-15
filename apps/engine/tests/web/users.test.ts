@@ -406,6 +406,18 @@ describe("bootstrap", () => {
     expect(banner).toContain("INITIAL_ADMIN_USERNAME");
   });
 
+  test("desktop setup points to one dashboard for login and model connections", () => {
+    const banner = firstRunBanner({
+      desktop: true, username: "admin", password: "test-only", url: "http://127.0.0.1:18254/dashboard/",
+      gatewayUrl: "http://127.0.0.1:18256",
+    });
+    expect(banner).toContain("Dawgster");
+    expect(banner).toContain("18254/dashboard/");
+    expect(banner).toContain("Models");
+    expect(banner).not.toContain("18256");
+    expect(banner).not.toContain("Nouride");
+  });
+
   test("the banner names the gateway only when the gateway shares the credential", () => {
     const shared = firstRunBanner({
       username: "admin",

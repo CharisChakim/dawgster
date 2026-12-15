@@ -47,18 +47,18 @@ const noNetwork = (async () => {
   throw new Error("the network was used");
 }) as unknown as typeof fetch;
 
-async function service(gateway?: ReturnType<typeof fakeGateway>["gateway"] | (() => ReturnType<typeof fakeGateway>["gateway"] | null)) {
+async function service(gateway?: ReturnType<typeof fakeGateway>["gateway"] | (() => ReturnType<typeof fakeGateway>["gateway"] | null), fetchImpl = noNetwork) {
   const config = structuredClone(DEFAULT_CONFIG);
   config.daemon.dataDir = dataDir;
   config.daemon.agentsDir = agentsDir;
   config.providers = {};
   const secrets = await SecretStore.open(dataDir, {});
-  const providers = new ProviderRegistry(config.providers, secrets);
+  const providers = new ProviderRegistry(config.providers, secrets, { fetchImpl });
   const registry = await AgentRegistry.create({ agentsDir, llmDefaults: config.llm.defaults, knownProviders: () => providers.names() });
   const setup = new SetupService({
     config, configPath, dataDir, agentsDir, secrets, providers, registry,
     userCount: () => 1,
-    fetchImpl: noNetwork,
+    gatewayCarried: !!gateway,
     ...(gateway ? { bundledGateway: typeof gateway === "function" ? gateway : () => gateway } : {}),
   });
   return { setup, secrets, config };
@@ -223,4 +223,57 @@ describe("Use Nougate LLM Gateway", () => {
     const result = await setup.listModels();
     expect(result.ok).toBe(false);
   });
+});
+
+test("a hosted model picker checks the key and offers only models from connected accounts", async () => {
+  const ids = ["studio:active"];
+  const { gateway } = fakeGateway(ids);
+  const fetchImpl = (async (_url, init) => {
+    if (new Headers(init?.headers).get("authorization") !== "Bearer fixture") return new Response("{}", { status: 401 });
+    return Response.json({ data: [{ id: "absent:example" }, { id: "studio:active" }] });
+  }) as typeof fetch;
+  const { setup } = await service(gateway, fetchImpl);
+  const input = { kind: "openai" as const, apiKey: "fixture", baseUrl: gateway.url + "/openai/v1" };
+  expect(await setup.probe(input)).toEqual({ ok: true, models: ids });
+  expect(await setup.probe({ ...input, apiKey: "wrong" })).toMatchObject({ ok: false, why: "unauthorized" });
+  ids.length = 0;
+  expect(await setup.probe(input)).toEqual({ ok: true, models: [] });
+  expect((await setup.probe({ ...input, baseUrl: gateway.url.slice(0, -1) + "/openai/v1" })).models).toHaveLength(2);
+});
+
+test("a local profile without accounts cannot hide a configured provider in the wizard", async () => {
+  const { gateway } = fakeGateway([]);
+  const fetchImpl = (async (url) => Response.json({ data: [{ id: String(url).includes("remote.test") ? "remote-chat" : "disconnected" }] })) as typeof fetch;
+  const { setup, config, secrets } = await service(gateway, fetchImpl);
+  await secrets.set("fixture", "test-only");
+  config.providers.default = { kind: "openai", baseUrl: gateway.url + "/openai/v1", apiKeySecret: "fixture" };
+  expect((await setup.listModels()).ok).toBe(false);
+  config.providers.remote = { kind: "openai", baseUrl: "https://remote.test/v1", apiKeySecret: "fixture" };
+  expect(await setup.listModels()).toEqual({ ok: true, models: ["remote-chat"] });
+});
+
+test("a stored key cannot make a switched off local gateway the default", async () => {
+  const { setup, config, secrets } = await service(() => null);
+  const baseUrl = "http://127.0.0.1:" + config.nougate.port + "/openai/v1";
+  config.providers.default = { baseUrl, kind: "openai", apiKeySecret: "local" };
+  await secrets.set("local", "fixture");
+  expect(setup.state().hasProvider).toBe(false);
+  expect((await setup.listModels()).ok).toBe(false);
+  expect((await setup.probe({ baseUrl, kind: "openai", apiKey: "fixture" })).error).toContain("Nougate is off");
+});
+
+test("setup prefers a connected shared model over an incidental profile but respects an explicit default", async () => {
+  const { gateway } = fakeGateway(["team:chat"]);
+  const fetchImpl = (async (url) => {
+    expect(String(url)).toBe("https://remote.test/v1/models");
+    return Response.json({ data: [{ id: "direct-chat" }] });
+  }) as typeof fetch;
+  const { setup, config, secrets } = await service(gateway, fetchImpl);
+  await secrets.set("fixture", "test-only");
+  const direct = { kind: "openai" as const, baseUrl: "https://remote.test/v1", apiKeySecret: "fixture" };
+  config.providers.first = direct;
+  config.providers.shared = { ...direct, baseUrl: gateway.url + "/openai/v1" };
+  expect(await setup.listModels()).toEqual({ ok: true, models: ["team:chat"] });
+  config.providers.default = direct;
+  expect(await setup.listModels()).toEqual({ ok: true, models: ["direct-chat"] });
 });

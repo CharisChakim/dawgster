@@ -196,6 +196,7 @@ export function seedSharedInitialAdmin(input: {
  * not go. Returned as a string so it can be tested without capturing console output.
  */
 export function firstRunBanner(input: {
+  desktop?: boolean;
   username: string;
   password: string;
   url: string;
@@ -208,7 +209,7 @@ export function firstRunBanner(input: {
   return [
     "",
     line,
-    "  Nouride is ready. Open the dashboard to finish setting it up:",
+    input.desktop ? "  Welcome to Dawgster. Sign in here to get started." : "  Nouride is ready. Open the dashboard to finish setting it up:",
     "",
     `    ${input.url}`,
     ...(input.alsoAt?.length ? ["", "  or from another device on this network:", ...input.alsoAt.map((url) => `    ${url}`)] : []),
@@ -220,7 +221,9 @@ export function firstRunBanner(input: {
     "  straight away. The daemon keeps only its hash, but this text stays in",
     "  wherever this log goes (the journal, a log file) until the password is changed.",
     "  Set INITIAL_ADMIN_USERNAME and INITIAL_ADMIN_PASSWORD to choose your own.",
-    ...(input.gatewayUrl
+    ...(input.desktop
+      ? ["", "  Use Models to connect a provider. Keep this window open while using Dawgster."]
+      : input.gatewayUrl
       ? [
           "",
           "  The bundled LLM gateway took the same username and password:",

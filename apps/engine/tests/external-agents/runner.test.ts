@@ -54,7 +54,7 @@ const row = (mode = "", efforts?: Record<string, string[]>): CliRow => ({
   instructionFile: "AGENTS.md",
 });
 
-function setup(options: { memoryPressure?: () => boolean; fetch?: typeof fetch; authenticateMs?: number; row?: Partial<CliRow>; heldQuietMs?: number; tokens?: Record<string, string>; external?: Record<string, unknown>; mode?: string; efforts?: Record<string, string[]>; effort?: string; answer?: ApprovalOutcome; permissions?: "folder" | "risky" | "all"; model?: string; persona?: Record<string, string>; onText?: (delta: string) => void; onPreamble?: ExecutorDeps["onPreamble"]; stopGraceMs?: number; profileInstruction?: boolean; quietMs?: number; commandsUnder?: (pid: number) => number; kept?: Record<string, string>; left?: { load(): Record<string, OwnChat>; save(left: Record<string, OwnChat>): void }; onAsk?: () => void; orchestrator?: string; scan?: (row: CliRow) => Promise<ScannedCli> } = {}) {
+function setup(options: { agentsOn?: (cli: string) => string[]; memoryPressure?: () => boolean; fetch?: typeof fetch; authenticateMs?: number; row?: Partial<CliRow>; heldQuietMs?: number; tokens?: Record<string, string>; external?: Record<string, unknown>; mode?: string; efforts?: Record<string, string[]>; effort?: string; answer?: ApprovalOutcome; permissions?: "folder" | "risky" | "all"; model?: string; persona?: Record<string, string>; onText?: (delta: string) => void; onPreamble?: ExecutorDeps["onPreamble"]; stopGraceMs?: number; profileInstruction?: boolean; quietMs?: number; commandsUnder?: (pid: number) => number; kept?: Record<string, string>; left?: { load(): Record<string, OwnChat>; save(left: Record<string, OwnChat>): void }; onAsk?: () => void; orchestrator?: string; scan?: (row: CliRow) => Promise<ScannedCli> } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "external-runner-"));
   dirs.push(dir);
   // The agent's own folder, which boot makes for every agent.
@@ -76,6 +76,7 @@ function setup(options: { memoryPressure?: () => boolean; fetch?: typeof fetch; 
     ...(options.heldQuietMs !== undefined ? { heldQuietMs: options.heldQuietMs } : {}),
     ...(options.commandsUnder ? { commandsUnder: options.commandsUnder } : {}),
     ...(options.left ? { leftRunning: options.left } : {}),
+    ...(options.agentsOn ? { agentsOn: options.agentsOn } : {}),
     ...(options.memoryPressure ? { memoryPressure: options.memoryPressure } : {}),
     ...(options.fetch ? { fetch: options.fetch } : {}),
     ...(options.authenticateMs !== undefined ? { authenticateMs: options.authenticateMs } : {}),
@@ -750,6 +751,29 @@ describe("a turn of an external agent", () => {
       return existsSync(join(profile, ".fake", "skills", "nouride", "SKILL.md"));
     };
     expect([await copied("coder", ["nouride"]), await copied("someone-else", ["nouride"]), await copied("someone-else", ["send_file"])]).toEqual([true, true, false]);
+  });
+
+  test("moving to a model frees only the retired worker, after its work ends", async () => {
+    let assigned = true;
+    let commands = 0;
+    const { service, runner, req, agent } = setup({ agentsOn: () => assigned ? ["coder"] : [], commandsUnder: () => commands });
+    await runner.run(req("a message"));
+    const connection = await service.connection(agent);
+    const release = connection.hold();
+    assigned = false;
+    expect(await service.stopIdle()).toBe(0);
+    release();
+    commands = 1;
+    expect(await service.stopIdle()).toBe(0);
+    commands = 0;
+    assigned = true;
+    expect(await service.stopIdle()).toBe(0);
+    assigned = false;
+    expect(await service.stopIdle()).toBe(1);
+    expect(connection.closed).toBeTruthy();
+    assigned = true;
+    expect((await runner.run(req("resumed"))).text).toContain("resumed");
+    expect((await service.connection(agent)).stderrTail.join(" ")).toContain("loaded:s1");
   });
 
   test("a second resumable worker frees the cold one while keeping its own agent and the older chat intact", async () => {

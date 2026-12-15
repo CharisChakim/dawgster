@@ -147,9 +147,18 @@ export async function writeTextFileAtomic(path: string, content: string, options
  * secrets at all. A failure is an error, as the write's own would be.
  */
 function syncFile(path: string): void {
-  const fd = openSync(path, "r");
+  let fd = openSync(path, "r");
   try {
-    fsyncSync(fd);
+    try {
+      fsyncSync(fd);
+    } catch (err) {
+      // FlushFileBuffers needs a writable handle. Keep read-only source modes working on Unix.
+      if ((err as { code?: string }).code !== "EPERM") throw err;
+      const writable = openSync(path, "r+");
+      closeSync(fd);
+      fd = writable;
+      fsyncSync(fd);
+    }
   } finally {
     closeSync(fd);
   }

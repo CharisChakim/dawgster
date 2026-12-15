@@ -150,3 +150,14 @@ describe("offeredProfiles", () => {
     expect(offeredProfiles([profile("nougate-openai", "off"), profile("openai")], "nougate-openai").map((one) => one.name)).toEqual(["nougate-openai", "openai"]);
   });
 });
+
+test("a new agent starts on a ready shared profile without moving an existing agent", () => {
+  const list = [
+    { name: "direct", hasCredential: true },
+    { name: "missing", bundled: "ready" as const, hasCredential: false },
+    { name: "shared", bundled: "ready" as const, hasCredential: true },
+  ];
+  expect(offeredProfiles(list)[0]?.name).toBe("shared");
+  expect(offeredProfiles(list, "direct")[0]?.name).toBe("direct");
+  expect(list[0]?.name).toBe("direct");
+});

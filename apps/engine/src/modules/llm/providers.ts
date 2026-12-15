@@ -106,6 +106,11 @@ export class ProviderRegistry {
     });
   }
 
+  /** The picker and model clients use the same transport, including changes to the local gateway at runtime. */
+  get modelFetch(): typeof fetch {
+    return this.http?.fetchImpl ?? fetch;
+  }
+
   /**
    * Client for a profile name, created on first use.
    *

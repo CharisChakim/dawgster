@@ -36,6 +36,7 @@ import type { ExecutorDeps, TurnBrain, TurnRequest } from "@/modules/llm/executo
 import type { PlanStep } from "@/modules/notes/store.ts";
 import type { CliModel } from "@/commons/daemon-state.ts";
 import type { AuditPort } from "@/commons/audit.store.ts";
+import { idleTimeouts } from "./idle.ts";
 import { CliConnection, signedOut, unavailableReason, type ChildrenOf, type Spawn } from "./connection.ts";
 import { OfferedModels, offeredModels, renewLists } from "./models.ts";
 import { KeptOwnModels } from "./session-model.ts";
@@ -71,8 +72,6 @@ import type { CliAnswering } from "@/modules/pipeline/brain.ts";
 
 const log = createLogger("external-agents");
 
-/** A CLI with no prompt running this long, and no command of its own, is stopped; the next message starts it again. */
-const IDLE_MS = 5 * 60_000;
 /** A sign-in nobody finished is stopped after this long: a device code is good for about fifteen minutes. */
 const LOGIN_MS = 15 * 60_000;
 /** How long a scan's answer stands: a CLI is installed or updated by hand, minutes apart, not seconds. */
@@ -1064,24 +1063,13 @@ export class ExternalAgents implements RunnerHost {
   async stopIdle(now = (this.deps.now ?? Date.now)()): Promise<number> {
     let stopped = 0;
     const pressure = this.running.size > 0 && this.deps.idleMs === undefined && this.deps.memoryPressure?.();
-    // Keep one warm worker per CLI. Never pass another agent its files, sign-in or permission callbacks.
-    const warm = new Map<string, CliConnection>();
-    for (const worker of this.running.values()) {
-      if (worker.closed || !worker.info?.agentCapabilities?.loadSession) continue;
-      const prior = warm.get(worker.row.id);
-      if (!prior || prior.lastUsed <= worker.lastUsed) warm.set(worker.row.id, worker);
-    }
+    const idleFor = idleTimeouts(this.running, this.deps.agentsOn, !!pressure, this.deps.idleMs);
     for (const [agentId, connection] of this.running) {
       if (connection.closed) {
         this.running.delete(agentId);
         continue;
       }
-      let idle = this.deps.idleMs ?? IDLE_MS;
-      if (this.deps.idleMs === undefined && connection.info?.agentCapabilities?.loadSession) {
-        if (pressure) idle = 60_000;
-        else if (warm.get(connection.row.id) !== connection) idle = 120_000;
-      }
-      if (connection.busy || connection.held || now - connection.lastUsed < idle) continue;
+      if (connection.busy || connection.held || now - connection.lastUsed < idleFor(agentId, connection)) continue;
       // A command it left running in the background would end with it, and what it says when that ends never come.
       if (this.left.commandsOf(connection) > 0) continue;
       this.left.ended(agentId);

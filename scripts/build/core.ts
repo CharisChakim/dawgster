@@ -859,3 +859,16 @@ for (const target of targets) {
   );
 }
 }
+
+/** Keep the desktop executable on the same plugin and privacy checks as the server build. */
+export async function buildWindowsDesktop(selected: EditionSpec): Promise<void> {
+  const edition = editionToBuild(selected, ["--require-gateway"], false);
+  await assertDashboardBuilt();
+  await mkdir(DIST, { recursive: true });
+  const out = join(DIST, "dawgster.exe");
+  await withPluginsResolvable(edition, () =>
+    run(["bun", "build", ...compileFlags(edition), "--target=bun-windows-x64", "--outfile", out, ENTRY], "compile windows"),
+  );
+  await assertEmbedded(edition, out);
+  await assertAbsent(edition, out);
+}

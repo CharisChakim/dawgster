@@ -145,6 +145,32 @@ describe("an atomic write syncs the new file before the rename and its folder af
     expect(readFileSync(path, "utf8")).toBe("new\n");
   });
 
+  test("a filesystem requiring a writable handle still flushes the file before rename", async () => {
+    const dir = fresh();
+    const path = join(dir, "config.toml");
+    const open = fs.openSync;
+    const sync = fs.fsyncSync;
+    const handles = new Map<number, string | number>();
+    const modes: (string | number)[] = [];
+    spies.push(
+      spyOn(fs, "openSync").mockImplementation((file, flags, mode) => {
+        const fd = open(file, flags, mode);
+        if (String(file).endsWith(".tmp")) handles.set(fd, flags);
+        else handles.delete(fd);
+        return fd;
+      }),
+      spyOn(fs, "fsyncSync").mockImplementation((fd) => {
+        const mode = handles.get(fd);
+        if (mode !== undefined) modes.push(mode);
+        if (mode === "r") throw Object.assign(new Error("EPERM: fsync"), { code: "EPERM" });
+        sync(fd);
+      }),
+    );
+    await writeTextFileAtomic(path, "saved");
+    expect(modes).toEqual(["r", "r+"]);
+    expect(readFileSync(path, "utf8")).toBe("saved");
+  });
+
   test("a folder that cannot be synced is not an error: the write is as atomic as it was", async () => {
     const dir = fresh();
     const path = join(dir, "secrets.json");

@@ -16,7 +16,7 @@ import { cleanHeadline, HEADLINE_MAX } from "./identity-headline.ts";
 import { LOCAL_GATEWAY_ID, TERMINAL_SENDER } from "@/modules/gateways/local.ts";
 import { join, listDir, parseToml, removePath, writeTextFileAtomic } from "@nouride/runtime";
 import { editDaemonConfig } from "@/modules/config/config-file.ts";
-import { keyBundledProfiles, NOUGATE_PROFILES, writeNougateProfiles } from "@/modules/config/nougate-profiles.ts";
+import { bundledOrigin, keyBundledProfiles, NOUGATE_PROFILES, writeNougateProfiles } from "@/modules/config/nougate-profiles.ts";
 import { saveProvider as saveProfile } from "@/modules/config/settings/providers.ts";
 import { createLogger, type AgentAccess, type GlobalConfig } from "@nouride/shared";
 import type { SecretStore } from "@nouride/secrets";
@@ -125,7 +125,13 @@ export interface SetupDeps {
    * without anybody typing a key (`useBundledGateway`). Asked at each use: the wizard turns it on after boot.
    */
   bundledGateway?: () => Pick<EmbeddedGateway, "url" | "ensureHostKey" | "connectedModels"> | null;
+  gatewayCarried?: boolean;
   fetchImpl?: typeof fetch;
+}
+
+/** A nearby port, a remote Nougate and unrelated routes on this host have their own catalogues. */
+function hostedProfile(baseUrl: string, origin?: string): boolean {
+  return !!origin && NOUGATE_PROFILES.some(({ path }) => baseUrl.replace(/\/+$/, "") === origin + path);
 }
 
 export class SetupService {
@@ -225,9 +231,7 @@ export class SetupService {
     // its profiles at its first start and their key resolves the moment it runs, so the wizard, told a provider was
     // there, went on to the agent with no sign-in and no model to offer, and did again at each reload. Only while
     // there is no agent: an install that has one is set up, whatever its gateway's accounts are doing today.
-    const gateway = hasAgent ? null : (this.deps.bundledGateway?.() ?? null);
-    const emptyGateway = gateway !== null && gateway.connectedModels().length === 0 ? gateway.url : null;
-    const hasProvider = this.deps.providers.available().some((p) => p.hasCredential && !(emptyGateway !== null && p.baseUrl.startsWith(emptyGateway)));
+    const hasProvider = hasAgent ? this.deps.providers.available().some((p) => p.hasCredential) : this.usableProfile() !== null;
     // An agent a coding CLI answers needs no provider: an install with one and no key is set up, where it was sent
     // back to the first step for good.
     const onCli = this.deps.registry.all().some((agent) => agent.config.external !== undefined);
@@ -244,11 +248,19 @@ export class SetupService {
    * Check an endpoint without saving anything. The wizard calls this to fill its model picker; a saved profile's
    * listing passes the profile's own `headers`, which its every request carries.
    */
-  probe(input: { kind: ProviderKind; baseUrl: string; apiKey: string; headers?: Record<string, string> }): Promise<ProbeResult> {
-    return probeProvider({
+  async probe(input: { kind: ProviderKind; baseUrl: string; apiKey: string; headers?: Record<string, string> }): Promise<ProbeResult> {
+    const gateway = this.deps.bundledGateway?.();
+    if (!gateway && this.deps.gatewayCarried && hostedProfile(input.baseUrl, bundledOrigin(this.deps.config))) {
+      return { ok: false, models: [], error: "Nougate is off. Turn it on in Models." };
+    }
+    const result = await probeProvider({
       ...input,
-      ...(this.deps.fetchImpl ? { fetchImpl: this.deps.fetchImpl } : {}),
+      fetchImpl: this.deps.fetchImpl ?? this.deps.providers.modelFetch,
     });
+    // Keep the normal key and header checks. The gateway catalogue also lists providers without accounts.
+    if (!result.ok || !gateway || !hostedProfile(input.baseUrl, gateway.url)) return result;
+    const connected = new Set(gateway.connectedModels());
+    return { ...result, models: result.models.filter((id) => connected.has(id)) };
   }
 
   /** What the settings writers need, from this service's own deps. */
@@ -350,9 +362,8 @@ export class SetupService {
     // The hosted gateway's `/models` lists every model of every provider, signed in or not, and the
     // picker's first entry would then be one no account serves. The gateway knows which it can.
     const gateway = this.deps.bundledGateway?.() ?? null;
-    if (gateway && entry.baseUrl.startsWith(gateway.url)) {
-      const connected = gateway.connectedModels();
-      if (connected.length > 0) return { ok: true, models: connected };
+    if (gateway && hostedProfile(entry.baseUrl, gateway.url)) {
+      return { ok: true, models: gateway.connectedModels() };
     }
 
     const saved = this.deps.config.providers[profile]!;
@@ -383,9 +394,13 @@ export class SetupService {
    * loads and then fails on its first message, which is the harder failure to trace of the two.
    */
   private usableProfile(): string | null {
-    const credentialed = this.deps.providers.available().filter((p) => p.hasCredential);
+    const gateway = this.deps.bundledGateway?.();
+    const origin = gateway?.url ?? (this.deps.gatewayCarried ? bundledOrigin(this.deps.config) : undefined);
+    const unavailable = origin && !gateway?.connectedModels().length ? origin : undefined;
+    const credentialed = this.deps.providers.available().filter((p) => p.hasCredential && !hostedProfile(p.baseUrl, unavailable));
     if (credentialed.some((p) => p.name === SETUP_PROFILE)) return SETUP_PROFILE;
-    return credentialed[0]?.name ?? null;
+    // Only suggest the local gateway when its key and at least one account are present.
+    return credentialed.find((p) => hostedProfile(p.baseUrl, gateway?.url))?.name ?? credentialed[0]?.name ?? null;
   }
 
   /**

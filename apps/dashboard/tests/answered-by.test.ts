@@ -226,6 +226,19 @@ describe("changing what answers an agent", () => {
     expect(await said("no-account")).toEqual(["Nougate is on, with no account signed in to it yet, and no other model provider has a key. Sign in to an account there, or add another provider.", [["Sign in to Nougate", "/dashboard/llm-gateway"], ["Add another provider", "/dashboard/models"]], true]);
   });
 
+  test("a disconnected former profile cannot be offered when moving away from a coding app", async () => {
+    answer({ "/status": status({ ...ON_CLAUDE, provider: "gate", model: "prior" }), ...CLIS, ...BRAIN_PAGE,
+      "/providers": ok({ providers: [{ name: "gate", kind: "openai", hasCredential: true, bundled: "no-account" }], editable: true }),
+    });
+    await renderPage("/agents/nouva/cli", async (host) => {
+      await open(host);
+      dialog(host)!.querySelector<HTMLButtonElement>('[data-kind="A model"]')!.click();
+      await eventually(() => dialog(host)!.querySelector("[data-no-provider], select") !== null, 3_000, "the connection");
+      expect(dialog(host)!.querySelector("[data-no-provider]")).not.toBeNull();
+      expect(inDialog(host, "Continue")).toBeUndefined();
+    });
+  });
+
   test("Nougate with an account signed in is a provider to move it to, as any provider with a key is", async () => {
     answer({ "/status": status(ON_CLAUDE), ...CLIS, ...BRAIN_PAGE, "/providers": ok({ providers: [{ name: "nougate-openai", kind: "openai", baseUrl: "http://127.0.0.1:18255/openai/v1", apiKeySecret: "nougate_local_key", hasCredential: true, builtIn: false, headers: {}, bundled: "ready" }], editable: true }), "/providers/nougate-openai/models": ok({ ok: true, models: ["model-one"] }) });
     await renderPage("/agents/nouva/cli", async (host) => {
@@ -234,7 +247,38 @@ describe("changing what answers an agent", () => {
       await eventually(() => dialog(host)!.querySelector('select[aria-label="Provider"]') !== null, 3_000, "the provider");
       expect(dialog(host)!.querySelector<HTMLSelectElement>('select[aria-label="Provider"]')!.value).toBe("nougate-openai");
       expect(dialog(host)!.querySelector("[data-no-provider]")).toBeNull();
+      expect(text(dialog(host))).toContain("Shared Nougate");
     });
+  });
+
+  test("a shared choice must still be connected when switching, before any change is written", async () => {
+    const listing = (models: string[]) => ({ "/providers/local-name/models": ok({ ok: true, models }) });
+    answer({ ...BRAIN_PAGE, ...CLIS, "/status": status({ ...ON_CLAUDE, provider: "", model: "" }),
+      "/providers": ok({ providers: [{ name: "local-name", kind: "openai", hasCredential: true, bundled: "ready" }], editable: true }),
+      ...listing(["studio:active"]),
+    });
+    const record = recordPosts({ "/agents/nouva/answered-by": ok({ ok: true }), "/agents/nouva/model": ok({ ok: true }) });
+    try {
+      await renderPage("/agents/nouva/cli", async (host) => {
+        await open(host);
+        dialog(host)!.querySelector<HTMLButtonElement>('[data-kind="A model"]')!.click();
+        const input = () => dialog(host)!.querySelector<HTMLInputElement>('input[role="combobox"]');
+        await eventually(() => !!input(), 3_000, "the picker");
+        typeIn(input()!, "old:model");
+        await eventually(() => text(dialog(host)).includes("Choose a connected model"), 3_000, "a disconnected model");
+        expect(inDialog(host, "Continue")!.disabled).toBe(true);
+        typeIn(input()!, "studio:active");
+        await eventually(() => !inDialog(host, "Continue")!.disabled, 3_000, "connected");
+        inDialog(host, "Continue")!.click();
+        await eventually(() => !!inDialog(host, "Switch"), 3_000, "confirmation");
+        answer(listing([]));
+        inDialog(host, "Switch")!.click();
+        await eventually(() => text(dialog(host)).includes("no longer connected"), 3_000, "the account changed");
+        expect(sent(record)).toEqual([]);
+      });
+    } finally {
+      record.restore();
+    }
   });
 
   test("the daemon's refusal is shown where the switch was pressed, and the dialog stays", async () => {
