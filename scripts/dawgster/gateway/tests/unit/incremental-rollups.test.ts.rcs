@@ -1,0 +1,152 @@
+a0 151
+import { afterEach, beforeEach, expect, test as unit } from 'bun:test';
+import { Database } from 'bun:sqlite';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { closeDb, dialect, getDb, initDb, t } from '@/core/db';
+import { ddl } from '@/core/db/ddl/sqlite';
+import { runPruning, runRollup } from '@/core/metrics/maintenance';
+import { retentionDays } from '@/core/metrics/retention';
+
+const test = unit.skipIf(dialect !== 'sqlite');
+const DAY = 86_400_000;
+const today = Date.UTC(2026, 0, 1);
+const noon = today + DAY / 2;
+const yesterday = today - DAY;
+const old = today - (retentionDays().detail + 1) * DAY;
+const stamp = (timestamp: number) => new Date(timestamp).toISOString().slice(0, 10);
+let dir: string;
+let path: string;
+let previous: string | undefined;
+let previousUrl: string | undefined;
+
+beforeEach(async () => {
+  await closeDb();
+  dir = mkdtempSync(join(tmpdir(), 'nougate-rollups-'));
+  previous = process.env.NOUGATE_DB_PATH;
+  previousUrl = process.env.DB_URL;
+  delete process.env.DB_URL;
+  path = process.env.NOUGATE_DB_PATH = join(dir, 'test.db');
+});
+
+afterEach(async () => {
+  await closeDb();
+  if (previous === undefined) delete process.env.NOUGATE_DB_PATH;
+  else process.env.NOUGATE_DB_PATH = previous;
+  if (previousUrl === undefined) delete process.env.DB_URL;
+  else process.env.DB_URL = previousUrl;
+  rmSync(dir, { recursive: true, force: true });
+});
+
+function sample(timestamp: number, apiKeyId: string | null = null) {
+  return {
+    timestamp, apiKeyId, clientId: 'a', provider: 'local', model: 'model', fullModelName: 'local:model',
+    inputTokens: 7, outputTokens: 5, tokensSaved: 4, cachedInputTokens: 3,
+    inputCost: 1, outputCost: 2, costSaved: 3, cacheCostSaved: 4,
+  };
+}
+
+const totals = () => getDb().select().from(t.tokenUsageDailyRollups);
+
+test('only changed UTC days are folded, exactly once across restart and overlapping runs', async () => {
+  await initDb();
+  await getDb().insert(t.tokenUsageLogs).values([
+    sample(today), sample(today - 1), sample(yesterday, 'a'), sample(yesterday - 1),
+  ]);
+  expect(await runRollup(noon)).toBe(3);
+  expect(await runRollup(noon)).toBe(0);
+  await closeDb();
+  await initDb();
+  expect(await runRollup(noon)).toBe(0);
+  await getDb().insert(t.tokenUsageLogs).values(sample(yesterday));
+  const runs = await Promise.all([runRollup(noon), runRollup(noon)]);
+  expect(runs[0] + runs[1]).toBe(1);
+  const rows = await totals();
+  expect(rows).toHaveLength(3);
+  expect(rows.find((r) => r.date === stamp(yesterday) && !r.apiKeyId)).toMatchObject({
+    totalRequests: 2, totalInputTokens: 14, totalOutputTokens: 10, totalTokensSaved: 8,
+    totalCachedInputTokens: 6, totalInputCost: 2, totalOutputCost: 4, totalCostSaved: 6,
+    totalCacheCostSaved: 8,
+  });
+});
+
+test('pruning only removes complete, accounted UTC days and a late log adds to an archived day', async () => {
+  await initDb();
+  await getDb().insert(t.tokenUsageLogs).values([sample(old), sample(old + DAY - 1), sample(old + DAY)]);
+  expect((await runPruning(noon)).prunedLogs).toBe(0);
+  await runRollup(noon);
+  await getDb().insert(t.tokenUsageLogs).values(sample(old));
+  expect((await runPruning(noon)).prunedLogs).toBe(0);
+  await runRollup(noon);
+  expect((await runPruning(noon)).prunedLogs).toBe(3);
+  await getDb().insert(t.tokenUsageLogs).values(sample(old));
+  await runRollup(noon);
+  expect((await runPruning(noon)).prunedLogs).toBe(1);
+  expect((await totals()).find((r) => r.date === stamp(old))?.totalRequests).toBe(4);
+  expect(await getDb().select().from(t.tokenUsageLogs)).toHaveLength(1);
+});
+
+test('the rollup retention boundary advances at midnight UTC', async () => {
+  await initDb();
+  const firstKeptDay = today - retentionDays().rollup * DAY;
+  await getDb().insert(t.tokenUsageLogs).values([sample(firstKeptDay - 1), sample(firstKeptDay)]);
+  await runRollup(noon);
+  expect(await runPruning(today + DAY - 1)).toEqual({ prunedLogs: 2, prunedRollups: 1 });
+  expect((await totals()).map((row) => row.date)).toEqual([stamp(firstKeptDay)]);
+  expect(await runPruning(today + DAY)).toEqual({ prunedLogs: 0, prunedRollups: 1 });
+});
+
+test('failure while saving a day leaves the entire day replayable after restart', async () => {
+  await initDb();
+  await getDb().insert(t.tokenUsageLogs).values([sample(old), sample(old, 'b')]);
+  const db = new Database(path);
+  db.exec(`CREATE TRIGGER fail_rollup BEFORE INSERT ON token_usage_daily_rollups
+    WHEN NEW.api_key_id = 'b' BEGIN SELECT RAISE(ABORT, 'simulated failure'); END`);
+  db.close();
+  await expect(runRollup(noon)).rejects.toThrow();
+  expect(await totals()).toHaveLength(0);
+  expect((await runPruning(noon)).prunedLogs).toBe(0);
+  await closeDb();
+  const restart = new Database(path);
+  restart.exec('DROP TRIGGER fail_rollup');
+  restart.close();
+  await initDb();
+  expect(await runRollup(noon)).toBe(2);
+  expect(await runRollup(noon)).toBe(0);
+  expect((await runPruning(noon)).prunedLogs).toBe(2);
+});
+
+test('a pre-upgrade day can be fully covered, partly pruned, or still waiting to be folded', async () => {
+  const db = new Database(path);
+  for (const sql of ddl) {
+    if (/CREATE TABLE IF NOT EXISTS token_usage_(logs|daily_rollups) /.test(sql)) {
+      db.exec(sql.replace(/\s+rolled INTEGER,/, ''));
+    }
+  }
+  const detail = db.prepare(`INSERT INTO token_usage_logs
+    (timestamp, provider, model, full_model_name, client_id, input_tokens)
+    VALUES (?, 'local', 'model', 'local:model', 'a', 7)`);
+  detail.run(yesterday);
+  detail.run(old);
+  detail.run(old + DAY);
+  const rollup = db.prepare(`INSERT INTO token_usage_daily_rollups
+    (date, provider, model, full_model_name, client_id, total_requests, total_input_tokens)
+    VALUES (?, 'local', 'model', 'local:model', 'a', ?, ?)`);
+  rollup.run(stamp(yesterday), 1, 7);
+  rollup.run(stamp(old), 9, 63);
+  rollup.run(stamp(old - DAY), 10, 70);
+  db.close();
+  await initDb();
+  await getDb().insert(t.tokenUsageLogs).values([sample(old), sample(old - DAY), sample(yesterday)]);
+  await closeDb();
+  await initDb();
+  await runRollup(noon);
+  expect(await runRollup(noon)).toBe(0);
+  const rows = await totals();
+  for (const [timestamp, count] of [[yesterday, 2], [old + DAY, 1], [old, 10], [old - DAY, 11]]) {
+    expect(rows.find((r) => r.date === stamp(timestamp))).toMatchObject({
+      totalRequests: count, totalInputTokens: count * 7,
+    });
+  }
+});

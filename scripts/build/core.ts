@@ -44,6 +44,7 @@ import { BRIDGE_EXTERNALS, NATIVE_LOADER_MARKERS } from "../bridge-externals.ts"
 import { checkoutPathsIn, noBuildPathFlags } from "./build-path.ts";
 import { nourideRunFor, rustTarget } from "./nouride-run.ts";
 import { carriesSqlite, sqliteForMac } from "./sqlite-mac.ts";
+import { prepareGateway } from "./dawgster-gateway.ts";
 import { copySkills } from "./skills.ts";
 import { artifactName as name, assertKnownFlags, parseTargets, type Edition } from "../targets.ts";
 import {
@@ -266,7 +267,8 @@ async function linkPlugin(edition: EditionSpec, plugin: PluginSpec): Promise<str
   const link = join(ROOT, "node_modules", name);
   await mkdir(join(link, ".."), { recursive: true });
   await rm(link, { recursive: true, force: true });
-  await symlink(target, link);
+  const backend = plugin === NOUGATE ? await prepareGateway(target, await scratchDir("gateway-")) : target;
+  await symlink(backend, link);
   return link;
 }
 

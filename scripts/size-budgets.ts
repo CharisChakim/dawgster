@@ -112,8 +112,8 @@ export const BUDGET: Record<string, Budget> = {
     why: "the one place a message's files become what the agent gets (stored, shown, described, heard, transcribed, or put in a CLI's folder) and the note that says which, so note and parts agree",
   },
   "scripts/build/core.ts": {
-    lines: 446,
-    why: "Windows desktop uses the same temporary plugin links, compiler flags and inclusion checks as the server. Each installer stages its own files outside this module.",
+    lines: 448,
+    why: "The plugin linker stages gateway edits in the build scratch directory. Windows uses the same links, compiler flags and inclusion checks as the server.",
   },
   "scripts/check-sql.ts": {
     lines: 503,

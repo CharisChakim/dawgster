@@ -1,0 +1,13 @@
+a34 2
+    // NULL until this request and its daily totals have committed together.
+    rolled: integer('rolled'),
+a61 1
+    index('idx_token_logs_pending').on(table.timestamp).where(sql`${table.rolled} IS NULL`),
+a68 5
+export const tokenUsageBaseline = pgTable('token_usage_baseline', {
+  id: integer('id').notNull().primaryKey(),
+  legacyMaxId: integer('legacy_max_id').notNull(),
+});
+
+a203 1
+  tokenUsageBaseline,

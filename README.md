@@ -10,7 +10,7 @@ You are on `dawgster-dev`, the Bun edition of Dawgster. It builds on [Nouride](h
 
 ## Install Dawgster
 
-The desktop packages include the dashboard, runtime, skills and Nougate. You do not need Docker, Bun or a separate gateway. Both packages install for your user account. Close Dawgster before installing an update.
+The desktop packages include the dashboard, runtime, skills and Nougate. You do not need Docker, Bun or a separate gateway. Both packages install for your user account. Check `Dawgster-version.txt` in the application folder to identify the desktop build.
 
 **Windows x64**. Open `Dawgster-Windows-x64.exe` on Windows 10 or 11. Select **Open Dawgster** at the end of setup. You can reopen it from Start. The installer is unsigned. Compare the result of `Get-FileHash .\Dawgster-Windows-x64.exe` in PowerShell with the supplied `SHA256SUMS.txt` before running it.
 
@@ -31,10 +31,12 @@ To remove the app, use Windows **Installed apps** or run `"$HOME/.local/bin/dawg
 * Windows uses `%LOCALAPPDATA%\Dawgster\Data`.
 * Linux uses `~/.local/share/dawgster`.
 
+**Updating from an earlier desktop build**. Stop Dawgster and back up the entire data folder before you install the update. If you use a separate PostgreSQL database for Nougate, back that up too. The first launch adds a marker to the usage log so each request counts once. Let the first maintenance pass finish before comparing daily totals. To return to the old build, restore its matching backup. Running both versions against the same database can distort usage totals.
+
 <details>
 <summary>Build both installers from source</summary>
 
-Use Linux x64 with Git, the pinned Bun version, Python 3, Bash, GNU coreutils, tar, gzip and NSIS. Install the workspace dependencies and build the Nougate frontend as described below. Run `bash scripts/dawgster/package.sh` from the repository root. The script builds both executables and writes the installers and SHA256 checksums to `dist/installers/`. The first Windows build downloads the matching runtime.
+Use Linux x64 with Git, the pinned Bun version, Python 3, Bash, GNU coreutils, tar, gzip and NSIS. Install the workspace dependencies and follow the optional gateway instructions through the frontend build. Run `bash scripts/dawgster/package.sh` from the repository root. The script builds both executables and writes the installers and SHA256 checksums to `dist/installers/`. The first Windows build downloads the matching runtime.
 
 To test a package, install it in a clean user account, connect a local test model and send a chat. Close the app, install the same package again, and confirm the agent can continue the chat. Uninstall and check that the data directory remains.
 
@@ -76,6 +78,8 @@ Check what your provider allows for your account. A subscription does not automa
 
 Agents on a shared provider profile reuse a client. With the bundled gateway enabled, supported model requests go directly to its handler with the usual key checks. Remote gateways use HTTP. Coding apps run separately with their own session and permission boundaries. Dawgster can stop idle processes that support resuming a conversation. The first reply after a restart may take longer.
 
+The bundled gateway reads each authenticated chat payload once. It updates daily usage totals in SQLite or PostgreSQL for completed UTC days with new activity. A late request updates the original day. If a write fails, that day stays pending for the next pass.
+
 <details>
 <summary>Build with the optional Nougate gateway</summary>
 
@@ -85,9 +89,12 @@ This requires access to the pinned [Nougate](https://github.com/nouverse/nougate
 git submodule update --init --depth=1 -- internals/nougate
 (cd internals/nougate && bun install --frozen-lockfile --ignore-scripts)
 (cd internals/nougate/apps/frontend && bun run build)
+bash scripts/dawgster/test-gateway.sh
 bun run build:dashboard
 bun run scripts/build-binary.ts --require-gateway
 ```
+
+The build applies the edits in [the gateway directory](./scripts/dawgster/gateway) to a temporary copy. The submodule stays untouched. Each `.rcs` file contains the output of `diff -n` between the pinned source and the edited file. [The manifest](./scripts/dawgster/gateway/manifest.json) records the SHA256 digest of both versions. If a digest differs, the build stops. Check the submodule revision before updating the edits.
 
 Stop the source server before starting the packaged server with the same data directory.
 
@@ -117,14 +124,16 @@ Open **Agents**, select a teammate and choose **Look**. Preview the same dog at 
 ## Development
 
 ```sh
+bun run build:dashboard
 bun run lint:check
 bun run test
-bun run build:dashboard
 ```
 
 [Architecture](./docs/ARCHITECTURE.md) covers the runtime and module boundaries. The [contributing guide](./docs/CONTRIBUTING.md) covers testing. The upstream installers and images install Nouride. Use the [Dawgster packages](#install-dawgster) or build this branch from source.
 
 ## Licence and credits
+
+[Nougate](https://github.com/nouverse/nougate#license) lists internal use only. Check distribution rights with Nouverse before sharing a build that includes it. The standard source build works without Nougate.
 
 Dawgster’s Bun edition is based on [Nouride 0.8.64](https://github.com/nouverse/nouride/tree/5ab528c68f068c231341282dededfc519bda8d5c), copyright 2026 Nouverse Technologies. See the [Functional Source License 1.1, ALv2 Future License](./LICENSE) and its notices for components with separate terms.
 

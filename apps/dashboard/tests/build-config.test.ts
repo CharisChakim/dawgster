@@ -75,7 +75,8 @@ describe("a real build", () => {
 
   beforeAll(() => {
     out = mkdtempSync(join(tmpdir(), "nouride-dashboard-build-"));
-    const build = spawnSync("bun", ["x", "vite", "build", "--outDir", out, "--emptyOutDir", "--logLevel", "error"], { cwd: ROOT, encoding: "utf8" });
+    // A fresh checkout has no public icons until the build copies the shared artwork.
+    const build = spawnSync("bun", ["run", "build", "--outDir", out, "--emptyOutDir", "--logLevel", "error"], { cwd: ROOT, encoding: "utf8" });
     built = { status: build.status, stderr: build.stderr };
   }, 120_000);
 

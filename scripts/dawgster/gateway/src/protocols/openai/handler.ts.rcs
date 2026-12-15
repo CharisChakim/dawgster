@@ -1,0 +1,13 @@
+d5 1
+a5 1
+import { readProtocolBody, type RequestContext } from "@/core/request-context";
+d120 4
+a123 2
+    const parsed = ctx.parsedBody ?? await readProtocolBody(ctx.req);
+    if (!parsed.ok) {
+d127 1
+a127 1
+            message: parsed.message,
+d145 1
+a145 1
+    const { body: compressedBody, compression } = await prepareRequestPayload(parsed.value);

@@ -12,9 +12,17 @@ mkdir -p "$dest" "$temp/files"
 bun run build:dashboard
 bun run scripts/build-binary.ts --require-gateway
 bun run scripts/dawgster/windows.ts
+# A successful compile of the upstream backend alone would silently lose both desktop fixes.
+for binary in dist/nouride dist/dawgster.exe; do
+  for marker in 'idx_token_logs_pending' 'Expected a JSON object'; do
+    LC_ALL=C grep -aFq "$marker" "$binary" || { echo "Missing gateway change in $binary: $marker" >&2; exit 1; }
+  done
+done
 for asset in dashboard/index.html frontend/index.html dashboard/icons/icon-192.png; do test -s "dist/$asset"; done
 cp -R dist/dashboard dist/frontend dist/skills LICENSE "$temp/files/"
 cp internals/nougate/NOTICE "$temp/files/NOTICE-Nougate.txt"
+version="$(bun -e 'console.log(require("./apps/engine/package.json").version)')-dawgster.2"
+printf 'Dawgster %s\n' "$version" > "$temp/files/Dawgster-version.txt"
 printf 'Dawgster Desktop\n' > "$temp/files/.dawgster-app"
 cp "$src/dawgster" "$temp/files/"
 sed '/^__DAWGSTER_PAYLOAD__$/,$d' "$src/linux.sh" > "$temp/files/remove.sh"
@@ -33,7 +41,6 @@ rm "$temp/files/"{dawgster,dawgster-bin,remove.sh}
 cp dist/dawgster.exe "$temp/files/"
 for cmd in Dawgster open; do sed 's/$/\r/' "$src/$cmd.cmd" > "$temp/files/$cmd.cmd"; done
 cp "$src/setup.nsi" "$temp"
-version=$(bun -e 'console.log(require("./apps/engine/package.json").version)')
 cd "$temp"
 # Wrap the existing PNG in an ICO container. Remove only files we actually shipped.
 python3 - <<'PY'

@@ -1,0 +1,16 @@
+a1 1
+import { readProtocolBody } from "@/core/request-context";
+d17 15
+d145 1
+a145 3
+    // A clone tees the entire chat history. Route and execute from the same authenticated read.
+    const parsedBody = req.method === "POST" ? await readProtocolBody(req) : undefined;
+    const body = parsedBody?.ok ? parsedBody.value : {};
+d153 1
+a153 1
+    const model = String(body.model || `${getDefaultProvider().id}:models`);
+a158 1
+        parsedBody,
+d163 1
+a163 1
+        sessionId: buildSessionId(body, clientId),

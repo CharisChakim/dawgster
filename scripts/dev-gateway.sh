@@ -63,8 +63,10 @@ say() { printf '\033[1m▸\033[0m %s\n' "$1"; }
 # alias that resolves to nothing from here — sixteen errors, so `lint:types` fails, so the
 # pre-commit hook and CI fail, on a tree where nothing is wrong. Leaving it behind would mean every
 # commit after a dev session is blocked by a symlink nobody remembers making.
+GATEWAY_BUILD=$(mktemp -d)
 cleanup() {
   rm -f "$ROOT/node_modules/@nouverse/nougate-backend"
+  rm -rf -- "$GATEWAY_BUILD"
   # The daemon is a child, and a shell that is signalled does not take its children with it.
   [ -n "${CHILD:-}" ] && kill "$CHILD" 2>/dev/null
   return 0
@@ -78,8 +80,9 @@ if [ ! -f "$ROOT/internals/nougate/apps/backend/package.json" ]; then
   exit 1
 fi
 mkdir -p "$ROOT/node_modules/@nouverse"
-ln -sfn "$ROOT/internals/nougate/apps/backend" "$ROOT/node_modules/@nouverse/nougate-backend"
-echo "  @nouverse/nougate-backend → internals/nougate/apps/backend"
+bun "$ROOT/scripts/build/dawgster-gateway.ts" "$GATEWAY_BUILD"
+ln -sfn "$GATEWAY_BUILD/backend" "$ROOT/node_modules/@nouverse/nougate-backend"
+echo "  @nouverse/nougate-backend → Dawgster build"
 
 # ── The dashboard, which is a build and not a watcher ───────────────────────
 #

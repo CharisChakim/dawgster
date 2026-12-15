@@ -1,0 +1,11 @@
+d5 1
+a5 1
+import { readProtocolBody, type RequestContext } from "@/core/request-context";
+d108 5
+a112 3
+    const parsed = ctx.parsedBody ?? await readProtocolBody(ctx.req);
+    if (!parsed.ok) {
+      return createErrorResponse(parsed.message, "invalid_request_error", 400);
+d124 1
+a124 1
+    const { body: compressedBody, compression } = await prepareRequestPayload(parsed.value);

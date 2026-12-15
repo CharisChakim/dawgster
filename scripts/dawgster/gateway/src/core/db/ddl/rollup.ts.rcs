@@ -1,0 +1,72 @@
+a0 71
+import type { Database } from 'bun:sqlite';
+import type { SQL } from 'bun';
+
+// Only run after addMissingColumns: the index cannot reference rolled on the old schema.
+// Remember which rows predate incremental accounting, even across a restart before the first pass.
+// This boundary is never used to advance progress: Postgres may commit inserts out of ID order.
+export const rollupDdl = [
+  `CREATE INDEX IF NOT EXISTS idx_token_logs_pending ON token_usage_logs (timestamp) WHERE rolled IS NULL`,
+  `INSERT INTO token_usage_baseline (id, legacy_max_id)
+   VALUES (1, (SELECT COALESCE(MAX(id), 0) FROM token_usage_logs))
+   ON CONFLICT (id) DO NOTHING`,
+];
+
+const totals = [
+  'total_requests', 'total_input_tokens', 'total_output_tokens', 'total_tokens_saved',
+  'total_input_cost', 'total_output_cost', 'total_cost_saved', 'total_cached_input_tokens',
+  'total_cache_cost_saved',
+];
+
+// Rebuild pre-upgrade totals only where the old pruner left the entire group.
+// New requests are deltas, including a late event for a date with no detail left.
+function merge(source: string, date: string, legacy: boolean): string {
+  const assignments = totals.map((name) => {
+    const prior = legacy ? '' : `COALESCE(token_usage_daily_rollups.${name}, 0) + `;
+    return `${name} = ${prior}excluded.${name}`;
+  });
+  return `INSERT INTO token_usage_daily_rollups (
+      date, provider, model, full_model_name, client_id, api_key_id, ${totals.join(', ')}
+    )
+    SELECT ${date}, MIN(provider), MIN(model), full_model_name, client_id, COALESCE(api_key_id, ''),
+      COUNT(*), SUM(input_tokens), SUM(output_tokens), SUM(tokens_saved),
+      SUM(input_cost), SUM(output_cost), SUM(cost_saved),
+      COALESCE(SUM(cached_input_tokens), 0), COALESCE(SUM(cache_cost_saved), 0)
+    FROM ${source}
+    GROUP BY full_model_name, client_id, COALESCE(api_key_id, '')
+    ON CONFLICT (date, full_model_name, client_id, api_key_id)
+    DO UPDATE SET ${assignments.join(', ')}
+    ${legacy ? 'WHERE excluded.total_requests >= token_usage_daily_rollups.total_requests' : ''}`;
+}
+
+export function foldSqliteDay(db: Database, start: number, end: number, date: string, boundary: number) {
+  // No await inside a Bun SQLite transaction: the callback must finish synchronously.
+  return db.transaction(() => {
+    let changed = 0;
+    for (const legacy of boundary ? [true, false] : [false]) {
+      const filter = `rolled IS NULL AND timestamp >= ? AND timestamp < ? AND id ${legacy ? '<=' : '>'} ?`;
+      const aggregate = merge(`token_usage_logs WHERE ${filter}`, '?', legacy);
+      changed += db.query(aggregate).run(date, start, end, boundary).changes;
+      db.query(`UPDATE token_usage_logs SET rolled = 1 WHERE ${filter}`).run(start, end, boundary);
+    }
+    return changed;
+  }).immediate();
+}
+
+export async function foldPostgresDay(db: SQL, start: number, end: number, date: string, boundary: number) {
+  return db.begin(async (tx) => {
+    let changed = 0;
+    for (const legacy of boundary ? [true, false] : [false]) {
+      // Only fold the rows we claimed. A concurrent insert remains pending for the next pass.
+      const query = `WITH claimed AS (
+        UPDATE token_usage_logs SET rolled = 1
+        WHERE rolled IS NULL AND timestamp >= $1 AND timestamp < $2 AND id ${legacy ? '<=' : '>'} $3
+        RETURNING provider, model, full_model_name, client_id, api_key_id, input_tokens, output_tokens,
+          tokens_saved, input_cost, output_cost, cost_saved, cached_input_tokens, cache_cost_saved
+      ) ${merge('claimed', '$4', legacy)}`;
+      const result = await tx.unsafe(query, [start, end, boundary, date]);
+      changed += result.count;
+    }
+    return changed;
+  });
+}

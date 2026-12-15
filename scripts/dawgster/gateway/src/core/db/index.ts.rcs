@@ -1,0 +1,16 @@
+a9 1
+import { foldPostgresDay, foldSqliteDay, rollupDdl } from '@/core/db/ddl/rollup';
+a162 4
+  for (const statement of rollupDdl) {
+    if (pgClient) await pgClient.unsafe(statement);
+    else sqliteHandle!.exec(statement);
+  }
+a166 6
+export async function foldUsageDay(start: number, end: number, boundary: number): Promise<number> {
+  const date = new Date(start).toISOString().slice(0, 10);
+  if (pgClient) return await foldPostgresDay(pgClient, start, end, date, boundary);
+  return foldSqliteDay(sqliteHandle!, start, end, date, boundary);
+}
+
+a179 1
+  { table: 'token_usage_logs', column: 'rolled', type: 'INTEGER' },

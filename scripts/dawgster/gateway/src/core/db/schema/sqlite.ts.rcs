@@ -1,0 +1,13 @@
+a16 2
+    // NULL until this request and its daily totals have committed together.
+    rolled: integer('rolled'),
+a43 1
+    index('idx_token_logs_pending').on(table.timestamp).where(sql`${table.rolled} IS NULL`),
+a50 5
+export const tokenUsageBaseline = sqliteTable('token_usage_baseline', {
+  id: integer('id').notNull().primaryKey(),
+  legacyMaxId: integer('legacy_max_id').notNull(),
+});
+
+a177 1
+  tokenUsageBaseline,

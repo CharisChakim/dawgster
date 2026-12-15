@@ -1,0 +1,7 @@
+a17 1
+    rolled INTEGER,
+a46 4
+  `CREATE TABLE IF NOT EXISTS token_usage_baseline (
+    id INTEGER NOT NULL PRIMARY KEY,
+    legacy_max_id INTEGER NOT NULL
+  )`,

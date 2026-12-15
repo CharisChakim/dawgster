@@ -1,0 +1,157 @@
+a0 156
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const previous = { NOUGATE_DB_PATH: process.env.NOUGATE_DB_PATH, CONFIG_FILE: process.env.CONFIG_FILE };
+const state = mkdtempSync(join(tmpdir(), 'nougate-protocol-body-'));
+process.env.NOUGATE_DB_PATH = join(state, 'gateway.db');
+process.env.CONFIG_FILE = join(state, 'config.json');
+
+const { loadProxyConfig } = await import('@/config/manager');
+const { initDb, closeDb } = await import('@/core/db');
+const { beatNow } = await import('@/core/db/heartbeat');
+const { createApiKey, initApiKeys } = await import('@/auth/api-keys');
+const { registerHandler, registerProvider, unregisterProvider } = await import('@/core/registry');
+const { OpenAIProtocolHandler, buildSessionId } = await import('@/protocols/openai/handler');
+const { AnthropicProtocolHandler } = await import('@/protocols/anthropic/handler');
+const { handleRequest } = await import('@/router');
+
+let key: string;
+const seen = new Map<Request, { session: string; text: string; signal: AbortSignal }>();
+const stream = 'data: {"type":"message_stop"}\n\ndata: [DONE]\n\n';
+
+beforeAll(async () => {
+  await loadProxyConfig();
+  await initDb();
+  await initApiKeys();
+  key = (await createApiKey({ name: 'protocol-test' })).key;
+  // The default handles model listing and requests whose JSON could not be decoded.
+  registerProvider({
+    id: 'antigravity',
+    displayName: 'Test',
+    init: async () => {},
+    getJitterConfig: () => ({ jitterEnabled: false, jitterMinMs: 0, jitterMaxMs: 0 }),
+    getBestAccount: async () => null,
+    getAccounts: () => [],
+    updateAccountUsage: async () => {},
+    getSupportedModels: () => ['local'],
+    getModelRegistry: () => ({
+      listModelIds: () => ['local'],
+      getSpec: (modelId) => modelId === 'local'
+        ? { modelId, pool: 'cli', isThinking: false, maxOutputTokens: 32 }
+        : null,
+    }),
+    execute: async ({ ctx, body }) => {
+      seen.set(ctx.req, { session: ctx.sessionId, text: body.messages[0].content, signal: ctx.req.signal });
+      const headers = { 'content-type': 'text/event-stream' };
+      if (body.messages[0].content === 'wait') {
+        const source = new ReadableStream({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode('data: {}\n\n'));
+            ctx.req.signal.addEventListener('abort', () => controller.close(), { once: true });
+          },
+        });
+        return new Response(source, { headers });
+      }
+      return new Response(stream, { headers });
+    },
+  });
+  // Registration is process-wide. Keep the Playground test's standalone POST handler independent.
+  for (const handler of [new OpenAIProtocolHandler(), new AnthropicProtocolHandler()]) {
+    handler.paths[0] = '/test-body' + handler.paths[0];
+    registerHandler(handler);
+  }
+});
+
+afterAll(async () => {
+  unregisterProvider('antigravity');
+  await beatNow();
+  await closeDb();
+  for (const [name, value] of Object.entries(previous)) {
+    if (value === undefined) delete process.env[name];
+    else process.env[name] = value;
+  }
+  rmSync(state, { recursive: true, force: true });
+});
+
+function counted(path: string, body?: string, authorized = true) {
+  const controller = new AbortController();
+  const req = new Request('http://localhost:3000/' + path, {
+    method: body === undefined ? 'GET' : 'POST',
+    headers: authorized ? { 'x-api-key': key } : {},
+    body,
+    signal: controller.signal,
+  });
+  const reads = { clones: 0, json: 0 };
+  const clone = req.clone.bind(req);
+  const json = req.json.bind(req);
+  req.clone = () => { reads.clones++; return clone(); };
+  req.json = () => { reads.json++; return json(); };
+  return { req, reads, controller };
+}
+
+for (const [protocol, path] of [
+  ['openai', 'test-body/openai/v1/chat/completions'],
+  ['anthropic', 'test-body/anthropic/v1/messages'],
+]) {
+  describe(protocol + ' request body', () => {
+    test('one parse per chat, with independent sessions, streams and abort signals', async () => {
+      const calls = await Promise.all(['first', 'second'].map(async (user) => {
+        const identity = protocol === 'openai' ? { user } : { metadata: { user_id: user } };
+        const text = 'hello'.repeat(8192);
+        const body = { ...identity, model: 'antigravity:local', messages: [{ role: 'user', content: text }], stream: true };
+        const call = counted(path, JSON.stringify(body));
+        const response = await handleRequest(call.req);
+        expect(response.status).toBe(200);
+        expect(await response.text()).toBe(stream);
+        expect(response.headers.get('x-nougate-model')).toBe('local');
+        const result = seen.get(call.req)!;
+        expect(result.session).toBe(buildSessionId(body, 'protocol-test'));
+        expect(result.text === text).toBe(true);
+        expect(call.reads).toEqual({ clones: 0, json: 1 });
+        return { ...call, ...result };
+      }));
+      expect(calls[0].session).not.toBe(calls[1].session);
+      calls[0].controller.abort();
+      expect(calls[0].signal.aborted).toBe(true);
+      expect(calls[1].signal.aborted).toBe(false);
+    });
+
+    test('client abort reaches the provider while a stream is still open', async () => {
+      const body = { model: 'antigravity:local', stream: true, messages: [{ role: 'user', content: 'wait' }] };
+      const { req, controller } = counted(path, JSON.stringify(body));
+      const response = await handleRequest(req);
+      const reader = response.body!.getReader();
+      expect((await reader.read()).done).toBe(false);
+      controller.abort();
+      expect(seen.get(req)!.signal.aborted).toBe(true);
+      expect((await reader.read()).done).toBe(true);
+    });
+
+    test('malformed and non-object input return the protocol error without a second read', async () => {
+      for (const input of ['{', 'null', '[]']) {
+        const { req, reads } = counted(path, input);
+        const response = await handleRequest(req);
+        expect(response.status).toBe(400);
+        expect(response.headers.get('access-control-allow-origin')).toBe('*');
+        const error = await response.json() as { type?: string; error: { type: string; code?: string } };
+        expect(error.error.type).toBe('invalid_request_error');
+        if (protocol === 'openai') expect(error.error.code).toBe('invalid_json');
+        else expect(error.type).toBe('error');
+        expect(seen.has(req)).toBe(false);
+        expect(reads).toEqual({ clones: 0, json: 1 });
+      }
+    });
+
+    test('authentication and GET /models never consume a body', async () => {
+      const denied = counted(path, '{', false);
+      expect((await handleRequest(denied.req)).status).toBe(401);
+      expect(denied.reads).toEqual({ clones: 0, json: 0 });
+      const models = counted(protocol + '/v1/models');
+      expect((await handleRequest(models.req)).status).toBe(200);
+      expect(models.reads).toEqual({ clones: 0, json: 0 });
+    });
+  });
+}

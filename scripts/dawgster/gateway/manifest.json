@@ -1,0 +1,54 @@
+{
+  "src/core/db/ddl/pg.ts": [
+    "de9926c93badb6136d051ed772c802dc769a72ffbec80aac522bbb7135ad5b5e",
+    "e85ec9f13785e165a51f09122f9348cbc0ca4164e151f0c481e6634534d86b16"
+  ],
+  "src/core/db/ddl/rollup.ts": [
+    null,
+    "f12666966cbbcd940be1c0507b20c5185b8229a9bc0c434cf1d395d7ff941fc5"
+  ],
+  "src/core/db/ddl/sqlite.ts": [
+    "77f0367951b8c7fac44ec0aea0b841eff3f83f7c71b046dc4d3c26c7a9bfcdb6",
+    "f91192ff7ef5a5b85c7834c16ed7577292a99aa024c6e3197cdd5232bfee8e62"
+  ],
+  "src/core/db/index.ts": [
+    "61600369c80a14182eeb36db4135a2ca50ece68e1a12645aa76fc6ad2d249080",
+    "6f7997619d40066db722c935f5983a11960e755a294f574f94aa998c29e9bb4b"
+  ],
+  "src/core/db/schema/pg.ts": [
+    "001827c5fe02170b00e6fecbb191b1da453b0c15553321ce232fe3f7b4421c8b",
+    "fcebb2c9b3b333577a7e6df141915a882dcffb2cd735bd8313209f642a45e8b4"
+  ],
+  "src/core/db/schema/sqlite.ts": [
+    "384294274e5021d3c0bffbffe17bd939d10c1d65b0c545e3b77fd7c23aaf858b",
+    "2be85bef7e8e792d85a130065e92cd4f78958df287a4f004a43c073d3746edba"
+  ],
+  "src/core/metrics/maintenance.ts": [
+    "5cfddfae92c42252c36b12a25904ff68a8e5b0b983fa2af3731f47ed8d846b2c",
+    "e357b9867cbdb08629d070294aa0846eddce903b0eb8d435f20beb456c8c4e0d"
+  ],
+  "src/core/request-context.ts": [
+    "5e7a049049fc6fc83329b0556954ae599ace3e8573f30cf890af4bb1993c4a4e",
+    "4a0a2a3205f18ac49a6a5acfbd95c5713adceb62a96560bb359f9e20768a9962"
+  ],
+  "src/protocols/anthropic/handler.ts": [
+    "f119f126e4c51238efb171e2b8e53ed64d2781d19d2c11be4a841cc535be27c5",
+    "02d9985df4d16d021f058a9d4368854015a58e23ac2c3a4511b1be848545fa36"
+  ],
+  "src/protocols/openai/handler.ts": [
+    "884eee12ad8a91fbeeef5c3a439abb76c2151bf6e4c87563a5c7e75ab56e8e80",
+    "553ea2b90d08728639e4fb49169aab0dd5301730688045de583a0f934d53ddb2"
+  ],
+  "src/router/index.ts": [
+    "d29f5b2066ef25bcef2999485a7dcb0ad33989d5e40673054835f6299960337a",
+    "8f2ab72eb7fbfe72ce6de0b8a209a8008ed837c6fdb7bbdcc341bf3c5491b566"
+  ],
+  "tests/unit/incremental-rollups.test.ts": [
+    null,
+    "fc82ea4858c82d9765e669ca61cfc39c5e7d2bf3c7a200761fd6bc94cca9c4ba"
+  ],
+  "tests/unit/protocol-body.test.ts": [
+    null,
+    "fe3419cbe47ff9c2ff35e46849609930def05b12745cfb18c4cfa832d465e5fe"
+  ]
+}

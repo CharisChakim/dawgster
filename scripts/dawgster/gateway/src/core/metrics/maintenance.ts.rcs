@@ -1,0 +1,60 @@
+d1 2
+a2 2
+import { and, asc, eq, gte, isNull, lt, notExists, sql } from 'drizzle-orm';
+import { foldUsageDay, getDb, t } from '@/core/db';
+d10 38
+a47 2
+const DAY = 86_400_000;
+const utcStart = (ms: number) => Math.floor(ms / DAY) * DAY;
+d49 2
+a50 29
+/** Seek to the next pending UTC day through the partial index, never loading the groups into Bun. */
+export async function runRollup(now = Date.now()): Promise<number> {
+  const logs = t.tokenUsageLogs;
+  const today = utcStart(now);
+  const [baseline] = await getDb()
+    .select()
+    .from(t.tokenUsageBaseline)
+    .where(eq(t.tokenUsageBaseline.id, 1));
+  if (!baseline) throw new Error('Missing usage baseline. Initialise the database before maintenance.');
+
+  let changed = 0;
+  let cursor: number | undefined;
+  while (true) {
+    const [pending] = await getDb()
+      .select({ timestamp: logs.timestamp })
+      .from(logs)
+      .where(and(
+        isNull(logs.rolled),
+        lt(logs.timestamp, today),
+        cursor === undefined ? undefined : gte(logs.timestamp, cursor),
+      ))
+      .orderBy(asc(logs.timestamp))
+      .limit(1);
+    if (!pending) return changed;
+    const start = utcStart(pending.timestamp);
+    cursor = start + DAY;
+    changed += await foldUsageDay(start, cursor, baseline.legacyMaxId);
+    // Give requests a turn between days when catching up after a long shutdown.
+    await new Promise<void>((resolve) => setImmediate(resolve));
+d52 38
+d92 7
+a98 2
+/** Only prune complete UTC days. A late arrival between passes defers pruning until it is counted. */
+export async function runPruning(now = Date.now()): Promise<{ prunedLogs: number; prunedRollups: number }> {
+d100 5
+a104 7
+  const cutoff = utcStart(now - detail * DAY);
+  const rollupCutoff = new Date(now - rollup * DAY).toISOString().slice(0, 10);
+  const logs = t.tokenUsageLogs;
+  const pending = getDb().select({ id: logs.id }).from(logs)
+    .where(and(lt(logs.timestamp, cutoff), isNull(logs.rolled)));
+  const oldLogs = and(lt(logs.timestamp, cutoff), eq(logs.rolled, 1), notExists(pending));
+  const oldRollups = and(lt(t.tokenUsageDailyRollups.date, rollupCutoff), notExists(pending));
+d107 14
+a120 5
+  const [logCount] = await getDb().select({ total: sql<number>`count(*)` }).from(logs).where(oldLogs);
+  const [rollupCount] = await getDb().select({ total: sql<number>`count(*)` })
+    .from(t.tokenUsageDailyRollups).where(oldRollups);
+  await getDb().delete(logs).where(oldLogs);
+  await getDb().delete(t.tokenUsageDailyRollups).where(oldRollups);

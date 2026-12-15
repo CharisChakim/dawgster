@@ -1,0 +1,21 @@
+a2 17
+type ProtocolBody =
+  | { ok: true; value: Record<string, unknown> }
+  | { ok: false; message: string };
+
+/** Keep parse failures too: each protocol formats its own 400 without reading the body again. */
+export async function readProtocolBody(req: Request): Promise<ProtocolBody> {
+  try {
+    const value: unknown = await req.json();
+    if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+      return { ok: false, message: 'Expected a JSON object' };
+    }
+    return { ok: true, value: value as Record<string, unknown> };
+  } catch (error) {
+    return { ok: false, message: error instanceof Error && error.message ? error.message : 'Invalid JSON body' };
+  }
+}
+
+a7 2
+  /** Supplied by the router for chat. Direct handler calls can still pass an unread request. */
+  parsedBody?: ProtocolBody;
